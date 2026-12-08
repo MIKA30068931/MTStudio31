@@ -164,7 +164,7 @@ setInterval(async () => {
   const now = new Date(); const hhmm = now.toTimeString().slice(0, 5);
   const stamp = now.toDateString() + hhmm; if (stamp === lastMinute) return; lastMinute = stamp;
   for (const s of state.schedules) {
-    if (s.time !== hhmm || !s.days.includes(now.getDay())) continue;
+    if (s.enabled === false || s.time !== hhmm || !s.days.includes(now.getDay())) continue;
     const dev = config.devices.find(d => d.id === s.device); if (!dev) continue;
     try { await writeDevice(dev, s.command); } catch (e) { console.error('Programmation :', e.message); }
   }
@@ -204,11 +204,20 @@ http.createServer(async (req, res) => {
         if (req.method === 'POST') {
           const s = await body(req);
           if (!config.devices.some(d => d.id === s.device) || !/^\d\d:\d\d$/.test(s.time) || !Array.isArray(s.days) || !s.command) return send(res, 400, { error: 'Programmation invalide' });
-          state.schedules.push({ id: crypto.randomUUID(), device: s.device, time: s.time, days: s.days.map(Number).filter(d => d >= 0 && d <= 6), command: s.command });
+          state.schedules.push({ id: crypto.randomUUID(), device: s.device, time: s.time, days: s.days.map(Number).filter(d => d >= 0 && d <= 6), command: s.command, enabled: true });
           saveState(); return send(res, 200, state.schedules);
         }
       }
       m = url.pathname.match(/^\/api\/schedules\/([\w-]+)$/);
+      if (m && req.method === 'PATCH') {
+        const s = state.schedules.find(x => x.id === m[1]); if (!s) return send(res, 404, { error: 'Programmation inconnue' });
+        const p = await body(req);
+        if (p.enabled !== undefined) s.enabled = !!p.enabled;
+        if (p.time !== undefined) { if (!/^\d\d:\d\d$/.test(p.time)) return send(res, 400, { error: 'Heure invalide' }); s.time = p.time; }
+        if (Array.isArray(p.days)) s.days = p.days.map(Number).filter(d => d >= 0 && d <= 6);
+        if (p.command && typeof p.command === 'object') s.command = p.command;
+        saveState(); return send(res, 200, state.schedules);
+      }
       if (m && req.method === 'DELETE') { state.schedules = state.schedules.filter(s => s.id !== m[1]); saveState(); return send(res, 200, state.schedules); }
       return send(res, 404, { error: 'Introuvable' });
     }
