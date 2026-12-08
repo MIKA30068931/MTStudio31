@@ -18,8 +18,10 @@ const PORT = Number(process.env.PORT || config.port || 8080);
 if (!PASSWORD) { console.error('APP_PASSWORD manquant : définissez un mot de passe (variable d\'environnement).'); process.exit(1); }
 
 // ---------- état persistant (consignes radiateurs, programmation) ----------
-let state = { radiators: {}, schedules: [], lastMode: {}, temps: config.radiatorTemps || { comfort: 20, eco: 17, frost: 7 } };
+let state = { radiators: {}, schedules: [], lastMode: {}, usage: {}, energy: {}, temps: config.radiatorTemps || { comfort: 20, eco: 17, frost: 7 } };
 try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch {}
+const DEFAULT_ENERGY = { radiatorWatts: 1500, hvacWatts: 700, duty: { comfort: 0.5, eco: 0.25, frost: 0.05, off: 0 }, price: 0.25, monthlyBudgetKwh: null, surface: null };
+state.energy = { ...DEFAULT_ENERGY, ...state.energy, duty: { ...DEFAULT_ENERGY.duty, ...(state.energy || {}).duty } };
 function saveState() {
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
   fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
@@ -171,6 +173,45 @@ setInterval(async () => {
 }, 15000);
 
 // ---------- HTTP ----------
+
+// ---------- suivi de consommation (ESTIMATION : temps passé par mode × puissance supposée) ----------
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+setInterval(async () => {
+  const day = (state.usage[dayKey(new Date())] ||= {});
+  for (const dev of config.devices) {
+    let mode;
+    try {
+      if (dev.type === 'radiator') mode = state.radiators[dev.id] || 'eco';
+      else mode = (await readDevice(dev)).power ? 'on' : 'off';
+    } catch { continue; }
+    const rec = (day[dev.id] ||= {}); rec[mode] = (rec[mode] || 0) + 1;
+  }
+  const cutoff = dayKey(new Date(Date.now() - 400 * 864e5));
+  for (const k of Object.keys(state.usage)) if (k < cutoff) delete state.usage[k];
+  saveState();
+}, 60000);
+
+const watts = (dev, mode) => dev.type === 'radiator'
+  ? (dev.watts ?? state.energy.radiatorWatts) * (state.energy.duty[mode] ?? 0)
+  : (mode === 'on' ? (dev.watts ?? state.energy.hvacWatts) : 0);
+
+function usageReport(nbDays) {
+  const days = [];
+  for (let i = nbDays - 1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const rec = state.usage[dayKey(d)] || {};
+    const devices = {}; let total = 0, minutes = 0;
+    for (const dev of config.devices) {
+      const r = rec[dev.id] || {};
+      const kwh = Object.entries(r).reduce((a, [mode, min]) => a + min * watts(dev, mode) / 60000, 0);
+      devices[dev.id] = Math.round(kwh * 1000) / 1000; total += kwh;
+      minutes = Math.max(minutes, Object.values(r).reduce((a, b) => a + b, 0));
+    }
+    days.push({ date: dayKey(d), devices, total: Math.round(total * 1000) / 1000, coverage: Math.min(1, minutes / 1440) });
+  }
+  return { estimated: true, settings: state.energy, names: Object.fromEntries(config.devices.map(d => [d.id, d.name])), days };
+}
+
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const body = req => new Promise((ok, ko) => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ko(e); } }); });
@@ -198,6 +239,16 @@ http.createServer(async (req, res) => {
         const t = await body(req);
         for (const k of ['comfort', 'eco', 'frost']) if (t[k] !== undefined) state.temps[k] = clamp(t[k], 5, 30);
         saveState(); return send(res, 200, state.temps);
+      }
+      if (url.pathname === '/api/usage' && req.method === 'GET')
+        return send(res, 200, usageReport(Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 30))));
+      if (url.pathname === '/api/usage/settings' && req.method === 'POST') {
+        const p = await body(req), e = state.energy;
+        const num = (v, a, b) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? clamp(v, a, b) : undefined);
+        for (const [k, a, b] of [['radiatorWatts', 100, 5000], ['hvacWatts', 50, 5000], ['price', 0.01, 2]]) { const v = num(p[k], a, b); if (v !== undefined) e[k] = v; }
+        for (const [k, a, b] of [['monthlyBudgetKwh', 1, 20000], ['surface', 5, 1000]]) { if (p[k] === null) e[k] = null; else { const v = num(p[k], a, b); if (v !== undefined) e[k] = v; } }
+        for (const m of ['comfort', 'eco', 'frost']) { const v = num((p.duty || {})[m], 0, 1); if (v !== undefined) e.duty[m] = v; }
+        saveState(); return send(res, 200, e);
       }
       if (url.pathname === '/api/schedules') {
         if (req.method === 'GET') return send(res, 200, state.schedules);
