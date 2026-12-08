@@ -1,0 +1,17 @@
+{
+  "port": 8080,
+  "driver": "real",
+  "devices": [
+    { "id": "pac", "name": "Pompe à chaleur", "type": "hvac", "driver": "melcloud", "melcloudDeviceId": null },
+    { "id": "rad1", "name": "Radiateur 1", "type": "radiator", "driver": "homeassistant",
+      "ha": {
+        "comfort": { "service": "climate/set_preset_mode", "data": { "entity_id": "climate.radiateur_1", "preset_mode": "comfort" } },
+        "eco":     { "service": "climate/set_preset_mode", "data": { "entity_id": "climate.radiateur_1", "preset_mode": "eco" } },
+        "frost":   { "service": "climate/set_preset_mode", "data": { "entity_id": "climate.radiateur_1", "preset_mode": "away" } },
+        "off":     { "service": "climate/set_hvac_mode",   "data": { "entity_id": "climate.radiateur_1", "hvac_mode": "off" } }
+      } },
+    { "id": "rad2", "name": "Radiateur 2", "type": "radiator", "driver": "homeassistant", "ha": {} },
+    { "id": "rad3", "name": "Radiateur 3", "type": "radiator", "driver": "homeassistant", "ha": {} }
+  ],
+  "radiatorTemps": { "comfort": 20, "eco": 17, "frost": 7 }
+}

@@ -1,0 +1,183 @@
+// Serveur de pilotage du chauffage — aucune dépendance (Node 18+).
+// Secrets uniquement via variables d'environnement (voir README.md).
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ROOT = __dirname;
+const CONFIG_FILE = process.env.CONFIG_FILE || path.join(ROOT, 'config.json');
+const STATE_FILE = process.env.STATE_FILE || path.join(ROOT, 'data', 'state.json');
+const config = JSON.parse(fs.readFileSync(
+  fs.existsSync(CONFIG_FILE) ? CONFIG_FILE : path.join(ROOT, 'config.example.json'), 'utf8'));
+const FORCE_DEMO = (process.env.DRIVER || config.driver) === "demo";
+const PASSWORD = process.env.APP_PASSWORD || '';
+const PORT = Number(process.env.PORT || config.port || 8080);
+
+if (!PASSWORD) { console.error('APP_PASSWORD manquant : définissez un mot de passe (variable d\'environnement).'); process.exit(1); }
+
+// ---------- état persistant (consignes radiateurs, programmation) ----------
+let state = { radiators: {}, schedules: [], temps: config.radiatorTemps || { comfort: 20, eco: 17, frost: 7 } };
+try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch {}
+function saveState() {
+  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+}
+
+// ---------- pilotes ----------
+const PRESETS = ['comfort', 'eco', 'frost', 'off'];
+const demoHvac = { power: true, mode: 'heat', target: 21, fan: 0, room: 19.5 };
+
+const melcloud = {
+  base: 'https://app.melcloud.com/Mitsubishi.EN',
+  key: null, cache: null,
+  async login() {
+    const r = await fetch(this.base + '/Login/ClientLogin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ Email: process.env.MELCLOUD_EMAIL, Password: process.env.MELCLOUD_PASSWORD,
+        Language: 0, AppVersion: '1.34.12.0', Persist: true, CaptchaResponse: null })
+    });
+    const j = await r.json();
+    if (!j.LoginData || !j.LoginData.ContextKey) throw new Error('Connexion MELCloud refusée');
+    this.key = j.LoginData.ContextKey;
+  },
+  async call(p, opts = {}, retry = true) {
+    if (!this.key) await this.login();
+    const r = await fetch(this.base + p, { ...opts, headers: { 'Content-Type': 'application/json', 'X-MitsContextKey': this.key, ...(opts.headers || {}) } });
+    if (r.status === 401 && retry) { this.key = null; return this.call(p, opts, false); }
+    if (!r.ok) throw new Error('MELCloud HTTP ' + r.status);
+    return r.json();
+  },
+  async devices() {
+    const list = await this.call('/User/ListDevices');
+    const out = [];
+    for (const b of list) {
+      const s = b.Structure || {};
+      const all = [...(s.Devices || []), ...(s.Areas || []).flatMap(a => a.Devices || []),
+        ...(s.Floors || []).flatMap(f => [...(f.Devices || []), ...(f.Areas || []).flatMap(a => a.Devices || [])])];
+      for (const d of all) out.push({ id: d.DeviceID, building: d.BuildingID, name: d.DeviceName, d: d.Device });
+    }
+    return out;
+  },
+  async pick(dev) {
+    const all = await this.devices();
+    const d = dev.melcloudDeviceId ? all.find(x => x.id === dev.melcloudDeviceId) : all[0];
+    if (!d) throw new Error('Aucun appareil MELCloud trouvé');
+    return d;
+  },
+  async get(dev) {
+    const d = await this.pick(dev);
+    return { power: d.d.Power, mode: ({ 1: 'heat', 2: 'dry', 3: 'cool', 7: 'fan', 8: 'auto' })[d.d.OperationMode] || 'auto',
+      target: d.d.SetTemperature, fan: d.d.SetFanSpeed, room: d.d.RoomTemperature };
+  },
+  async set(dev, c) {
+    const d = await this.pick(dev);
+    const modes = { heat: 1, dry: 2, cool: 3, fan: 7, auto: 8 };
+    let flags = 0; const body = { DeviceID: d.id, HasPendingCommand: true };
+    if (c.power !== undefined) { body.Power = !!c.power; flags |= 0x01; }
+    if (c.mode !== undefined && modes[c.mode]) { body.OperationMode = modes[c.mode]; flags |= 0x02; }
+    if (c.target !== undefined) { body.SetTemperature = clamp(Math.round(c.target * 2) / 2, 10, 31); flags |= 0x04; }
+    if (c.fan !== undefined) { body.SetFanSpeed = clamp(Math.round(c.fan), 0, 5); flags |= 0x08; }
+    body.EffectiveFlags = flags;
+    await this.call('/Device/SetAta', { method: 'POST', body: JSON.stringify(body) });
+  }
+};
+
+const homeassistant = {
+  async setPreset(dev, preset) {
+    const spec = (dev.ha || {})[preset];
+    if (!spec) throw new Error(`Preset « ${preset} » non configuré pour ${dev.name}`);
+    const [domain, service] = spec.service.split('/');
+    const r = await fetch(`${process.env.HA_URL.replace(/\/$/, '')}/api/services/${domain}/${service}`, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + process.env.HA_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify(spec.data || {})
+    });
+    if (!r.ok) throw new Error('Home Assistant HTTP ' + r.status);
+  }
+};
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, Number(v)));
+
+async function readDevice(dev) {
+  if (dev.type === 'hvac') {
+    const live = FORCE_DEMO || dev.driver === 'demo' ? { ...demoHvac } : await melcloud.get(dev);
+    return { id: dev.id, name: dev.name, type: 'hvac', ...live };
+  }
+  const preset = state.radiators[dev.id] || 'eco';
+  return { id: dev.id, name: dev.name, type: 'radiator', preset, temp: state.temps[preset] ?? null };
+}
+
+async function writeDevice(dev, c) {
+  if (dev.type === 'hvac') {
+    if (FORCE_DEMO || dev.driver === 'demo') { Object.assign(demoHvac, pick(c, ['power', 'mode', 'target', 'fan'])); return; }
+    return melcloud.set(dev, c);
+  }
+  if (!PRESETS.includes(c.preset)) throw new Error('Preset invalide');
+  if (!FORCE_DEMO && dev.driver === 'homeassistant') await homeassistant.setPreset(dev, c.preset);
+  state.radiators[dev.id] = c.preset; saveState();
+}
+const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
+
+// ---------- programmation (vérifiée chaque minute) ----------
+let lastMinute = '';
+setInterval(async () => {
+  const now = new Date(); const hhmm = now.toTimeString().slice(0, 5);
+  const stamp = now.toDateString() + hhmm; if (stamp === lastMinute) return; lastMinute = stamp;
+  for (const s of state.schedules) {
+    if (s.time !== hhmm || !s.days.includes(now.getDay())) continue;
+    const dev = config.devices.find(d => d.id === s.device); if (!dev) continue;
+    try { await writeDevice(dev, s.command); } catch (e) { console.error('Programmation :', e.message); }
+  }
+}, 15000);
+
+// ---------- HTTP ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+const body = req => new Promise((ok, ko) => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ko(e); } }); });
+const authed = req => {
+  const t = (req.headers.authorization || '').replace(/^Bearer /, '');
+  const a = crypto.createHash('sha256').update(t).digest(), b = crypto.createHash('sha256').update(PASSWORD).digest();
+  return crypto.timingSafeEqual(a, b);
+};
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (url.pathname.startsWith('/api/')) {
+      if (!authed(req)) return send(res, 401, { error: 'Non autorisé' });
+      if (req.method === 'GET' && url.pathname === '/api/devices') {
+        const devices = await Promise.all(config.devices.map(d => readDevice(d).catch(e => ({ id: d.id, name: d.name, type: d.type, error: e.message }))));
+        return send(res, 200, { devices, temps: state.temps, demo: FORCE_DEMO });
+      }
+      let m = url.pathname.match(/^\/api\/devices\/([\w-]+)$/);
+      if (m && req.method === 'POST') {
+        const dev = config.devices.find(d => d.id === m[1]); if (!dev) return send(res, 404, { error: 'Appareil inconnu' });
+        await writeDevice(dev, await body(req)); return send(res, 200, await readDevice(dev));
+      }
+      if (url.pathname === '/api/temps' && req.method === 'POST') {
+        const t = await body(req);
+        for (const k of ['comfort', 'eco', 'frost']) if (t[k] !== undefined) state.temps[k] = clamp(t[k], 5, 30);
+        saveState(); return send(res, 200, state.temps);
+      }
+      if (url.pathname === '/api/schedules') {
+        if (req.method === 'GET') return send(res, 200, state.schedules);
+        if (req.method === 'POST') {
+          const s = await body(req);
+          if (!config.devices.some(d => d.id === s.device) || !/^\d\d:\d\d$/.test(s.time) || !Array.isArray(s.days) || !s.command) return send(res, 400, { error: 'Programmation invalide' });
+          state.schedules.push({ id: crypto.randomUUID(), device: s.device, time: s.time, days: s.days.map(Number).filter(d => d >= 0 && d <= 6), command: s.command });
+          saveState(); return send(res, 200, state.schedules);
+        }
+      }
+      m = url.pathname.match(/^\/api\/schedules\/([\w-]+)$/);
+      if (m && req.method === 'DELETE') { state.schedules = state.schedules.filter(s => s.id !== m[1]); saveState(); return send(res, 200, state.schedules); }
+      return send(res, 404, { error: 'Introuvable' });
+    }
+    // fichiers statiques
+    const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    const file = path.join(ROOT, 'public', path.normalize(rel).replace(/^(\.\.[\/\\])+/, ''));
+    if (!file.startsWith(path.join(ROOT, 'public')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  } catch (e) { console.error(e); send(res, 500, { error: e.message }); }
+}).listen(PORT, () => console.log(`Chauffage : http://localhost:${PORT} (${FORCE_DEMO ? 'mode démo' : 'mode réel'})`));
