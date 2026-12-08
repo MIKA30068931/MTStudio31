@@ -2,7 +2,7 @@
   "port": 8080,
   "driver": "real",
   "devices": [
-    { "id": "pac", "name": "Pompe à chaleur", "type": "hvac", "driver": "melcloud", "melcloudDeviceId": null },
+    { "id": "pac", "name": "Pompe à chaleur", "type": "hvac", "driver": "esphome", "esphome": { "url": "http://pac.local", "entity": "pompe_a_chaleur" } },
     { "id": "rad1", "name": "Radiateur 1", "type": "radiator", "driver": "homeassistant",
       "ha": {
         "comfort": { "service": "climate/set_preset_mode", "data": { "entity_id": "climate.radiateur_1", "preset_mode": "comfort" } },

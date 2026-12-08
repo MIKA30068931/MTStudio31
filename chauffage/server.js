@@ -18,7 +18,7 @@ const PORT = Number(process.env.PORT || config.port || 8080);
 if (!PASSWORD) { console.error('APP_PASSWORD manquant : définissez un mot de passe (variable d\'environnement).'); process.exit(1); }
 
 // ---------- état persistant (consignes radiateurs, programmation) ----------
-let state = { radiators: {}, schedules: [], temps: config.radiatorTemps || { comfort: 20, eco: 17, frost: 7 } };
+let state = { radiators: {}, schedules: [], lastMode: {}, temps: config.radiatorTemps || { comfort: 20, eco: 17, frost: 7 } };
 try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch {}
 function saveState() {
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
@@ -84,6 +84,42 @@ const melcloud = {
   }
 };
 
+
+// Module ESP32 + ESPHome branché sur le CN105 (API REST du web_server ESPHome, réseau local).
+const esphome = {
+  fans: ['auto', 'quiet', 'low', 'medium', 'high', 'high'],
+  modes: { heat: 'heat', cool: 'cool', dry: 'dry', fan: 'fan_only', auto: 'heat_cool' },
+  url(dev, p) { return `${dev.esphome.url.replace(/\/$/, '')}/climate/${encodeURIComponent(dev.esphome.entity)}${p}`; },
+  headers() {
+    const u = process.env.ESPHOME_USER;
+    return u ? { Authorization: 'Basic ' + Buffer.from(u + ':' + (process.env.ESPHOME_PASSWORD || '')).toString('base64') } : {};
+  },
+  async get(dev) {
+    const r = await fetch(this.url(dev, ''), { headers: this.headers(), signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error('ESPHome HTTP ' + r.status);
+    const j = await r.json();
+    const m = String(j.mode || j.state || 'off').toLowerCase();
+    const back = Object.fromEntries(Object.entries(this.modes).map(([k, v]) => [v, k]));
+    if (m !== 'off') state.lastMode[dev.id] = back[m] || 'heat';
+    return { power: m !== 'off', mode: back[m] || state.lastMode[dev.id] || 'heat',
+      target: j.target_temperature, room: j.current_temperature,
+      fan: Math.max(0, this.fans.indexOf(String(j.fan_mode || 'auto').toLowerCase())) };
+  },
+  async set(dev, c) {
+    const q = new URLSearchParams();
+    if (c.power === false) q.set('mode', 'off');
+    else {
+      const mode = c.mode || (c.power ? state.lastMode[dev.id] || 'heat' : undefined);
+      if (mode && this.modes[mode]) { q.set('mode', this.modes[mode]); state.lastMode[dev.id] = mode; saveState(); }
+    }
+    if (c.target !== undefined) q.set('target_temperature', String(clamp(Math.round(c.target * 2) / 2, 16, 31)));
+    if (c.fan !== undefined) q.set('fan_mode', this.fans[clamp(Math.round(c.fan), 0, 5)]);
+    if (![...q.keys()].length) return;
+    const r = await fetch(this.url(dev, '/set?' + q), { method: 'POST', headers: this.headers(), signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error('ESPHome HTTP ' + r.status);
+  }
+};
+
 const homeassistant = {
   async setPreset(dev, preset) {
     const spec = (dev.ha || {})[preset];
@@ -99,9 +135,11 @@ const homeassistant = {
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, Number(v)));
 
+const hvacDriver = dev => FORCE_DEMO || dev.driver === 'demo' ? {} : dev.driver === 'esphome' ? esphome : melcloud;
+
 async function readDevice(dev) {
   if (dev.type === 'hvac') {
-    const live = FORCE_DEMO || dev.driver === 'demo' ? { ...demoHvac } : await melcloud.get(dev);
+    const live = hvacDriver(dev).get ? await hvacDriver(dev).get(dev) : { ...demoHvac };
     return { id: dev.id, name: dev.name, type: 'hvac', ...live };
   }
   const preset = state.radiators[dev.id] || 'eco';
@@ -110,8 +148,9 @@ async function readDevice(dev) {
 
 async function writeDevice(dev, c) {
   if (dev.type === 'hvac') {
-    if (FORCE_DEMO || dev.driver === 'demo') { Object.assign(demoHvac, pick(c, ['power', 'mode', 'target', 'fan'])); return; }
-    return melcloud.set(dev, c);
+    const drv = hvacDriver(dev);
+    if (!drv.set) { Object.assign(demoHvac, pick(c, ['power', 'mode', 'target', 'fan'])); return; }
+    return drv.set(dev, c);
   }
   if (!PRESETS.includes(c.preset)) throw new Error('Preset invalide');
   if (!FORCE_DEMO && dev.driver === 'homeassistant') await homeassistant.setPreset(dev, c.preset);

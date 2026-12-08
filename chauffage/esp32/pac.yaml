@@ -1,0 +1,36 @@
+# Firmware ESPHome pour ESP32 branché sur le connecteur CN105 d'une PAC Mitsubishi.
+# Non testé sur du matériel réel. Flash : voir ../GUIDE-BRICOLAGE.md
+esphome:
+  name: pac
+
+esp32:
+  board: esp32dev
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+logger:
+  baud_rate: 0        # libère l'UART0 ; la PAC utilise UART2 (GPIO16 = RX, GPIO17 = TX)
+
+api:                  # optionnel (ESPHome Dashboard / Home Assistant)
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# Interface REST utilisée par l'application (réseau local uniquement)
+web_server:
+  port: 80
+  version: 2
+  auth:
+    username: !secret web_user
+    password: !secret web_password
+
+external_components:
+  - source: github://geoffdavis/esphome-mitsubishiheatpump
+
+climate:
+  - platform: mitsubishi_heatpump
+    name: "Pompe a chaleur"     # => entité « pompe_a_chaleur » dans l'URL
+    hardware_uart: UART2
+    update_interval: 4s
