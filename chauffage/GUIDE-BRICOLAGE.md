@@ -9,6 +9,11 @@
 - 1 **câble CN105 prêt à l'emploi** (connecteur JST PA 5 broches, 2,0 mm) avec fils Dupont, ~5–8 €. Évitez de sertir vous-même.
 - Une alimentation USB 5 V n'est **pas** nécessaire si vous alimentez l'ESP32 par la broche 5 V du CN105.
 
+## Points à vérifier avant de commander (recherches du 8 déc. 2026)
+- **Niveau de tension :** des utilisateurs signalent que les broches d'un ESP32 supportent mal le 5 V. Si la ligne TX de la pompe à chaleur sort en 5 V, ajoutez un **adaptateur de niveau logique** (environ 2 €) ou un pont diviseur sur cette ligne avant de la brancher à l'ESP32. Vérifiez la tension de votre unité avec un multimètre.
+- **Firmware :** le composant `geoffdavis/esphome-mitsubishiheatpump` utilisé dans `esp32/pac.yaml` est indiqué comme **plus maintenu** par son auteur. ESPHome propose maintenant un composant natif `mitsubishi_cn105` (https://esphome.io/components/climate/mitsubishi_cn105/). Je n'ai pas pu lire sa documentation depuis cet environnement : `esp32/pac.yaml` n'a donc pas été migré. À faire avant de flasher.
+- **Compatibilité MSZ-HR35VF :** non confirmée. Les modèles testés par les projets sont surtout MSZ-SF, GL, AP ; seul un dépôt cite un MSZ-HR (HR25VF). Une unité compatible avec l'interface Mitsubishi Kumo Cloud utilise le même connecteur et protocole : c'est un bon indice.
+
 ## Branchement (connecteur CN105, repère 5 broches, vérifiez avec votre unité)
 | CN105 | Rôle | ESP32 |
 |---|---|---|
