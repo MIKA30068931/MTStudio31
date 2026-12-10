@@ -1,0 +1,122 @@
+//@version=6
+// ─────────────────────────────────────────────────────────────────────────────
+// BTC Investisseur – Pack d'indicateurs de cycle (style "investisseur long terme")
+// À utiliser sur BTCUSD / BTCUSDT. Fonctionne sur n'importe quelle unité de temps :
+// les moyennes sont calculées sur des bougies Journalières / Hebdo puis projetées.
+// Contenu :
+//   1. 200 Week MA (SMA 200 semaines) – plancher historique
+//   2. Mayer Multiple (prix / SMA 200 jours) – zones 0.8 / 2.4
+//   3. Pi Cycle Top (SMA 111j vs 2 x SMA 350j)
+//   4. Golden Ratio Multiplier (SMA 350j x 1.6 / 2 / 3 / 5 / 8 / 13 / 21)
+//   5. 2-Year MA Multiplier (SMA 2 ans et x5)
+//   6. Golden Cross hebdo (SMA 50 sem / SMA 200 sem)
+//   7. Halvings (repères verticaux)
+// Aucun conseil financier : ce sont des repères historiques, pas des garanties.
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("BTC Investisseur – Indicateurs de cycle", shorttitle="BTC Cycle", overlay=true, max_labels_count=500, max_lines_count=500)
+
+// ── Options ──────────────────────────────────────────────────────────────────
+gA = "Affichage"
+showWMA   = input.bool(true,  "200 Week MA",                group=gA)
+showMayer = input.bool(true,  "Mayer Multiple (SMA 200j + bandes)", group=gA)
+showPi    = input.bool(true,  "Pi Cycle Top",               group=gA)
+showGRM   = input.bool(false, "Golden Ratio Multiplier",    group=gA)
+show2Y    = input.bool(true,  "2-Year MA Multiplier",       group=gA)
+showGC    = input.bool(false, "Golden Cross hebdo 50/200",  group=gA)
+showHalv  = input.bool(true,  "Halvings",                   group=gA)
+showTable = input.bool(true,  "Tableau de synthèse",        group=gA)
+
+gM = "Mayer Multiple"
+mayerHigh = input.float(2.4, "Seuil surchauffe", step=0.1, group=gM)
+mayerLow  = input.float(0.8, "Seuil sous-évaluation", step=0.1, group=gM)
+
+// ── Données (bougies D / W, sans repainting) ────────────────────────────────
+dClose = request.security(syminfo.tickerid, "D", close,                    lookahead=barmerge.lookahead_off)
+sma111 = request.security(syminfo.tickerid, "D", ta.sma(close, 111),       lookahead=barmerge.lookahead_off)
+sma200 = request.security(syminfo.tickerid, "D", ta.sma(close, 200),       lookahead=barmerge.lookahead_off)
+sma350 = request.security(syminfo.tickerid, "D", ta.sma(close, 350),       lookahead=barmerge.lookahead_off)
+sma730 = request.security(syminfo.tickerid, "D", ta.sma(close, 730),       lookahead=barmerge.lookahead_off)
+wma200 = request.security(syminfo.tickerid, "W", ta.sma(close, 200),       lookahead=barmerge.lookahead_off)
+wma50  = request.security(syminfo.tickerid, "W", ta.sma(close, 50),        lookahead=barmerge.lookahead_off)
+
+// ── 1. 200 Week MA ───────────────────────────────────────────────────────────
+plot(showWMA ? wma200 : na, "200 Week MA", color=color.new(#00e676, 0), linewidth=3)
+
+// ── 2. Mayer Multiple ────────────────────────────────────────────────────────
+mayer = close / sma200
+plot(showMayer ? sma200 : na,              "SMA 200j",               color=color.new(color.orange, 0), linewidth=2)
+plot(showMayer ? sma200 * mayerHigh : na,  "Mayer haut (surchauffe)", color=color.new(color.red, 20))
+plot(showMayer ? sma200 * mayerLow  : na,  "Mayer bas (value)",       color=color.new(color.aqua, 20))
+
+// ── 3. Pi Cycle Top ──────────────────────────────────────────────────────────
+pi111 = sma111
+pi350 = sma350 * 2
+plot(showPi ? pi111 : na, "Pi Cycle 111 SMA",   color=color.new(color.fuchsia, 0), linewidth=2)
+plot(showPi ? pi350 : na, "Pi Cycle 2x350 SMA", color=color.new(color.yellow, 0),  linewidth=2)
+piTop = ta.crossover(pi111, pi350)
+plotshape(showPi and piTop, "Pi Cycle Top", shape.labeldown, location.abovebar, color=color.red, textcolor=color.white, text="Pi Top", size=size.small)
+
+// ── 4. Golden Ratio Multiplier ───────────────────────────────────────────────
+plot(showGRM ? sma350        : na, "GRM 350 SMA", color=color.new(color.white, 0), linewidth=2)
+plot(showGRM ? sma350 * 1.6  : na, "GRM x1.6",    color=color.new(#8bc34a, 20))
+plot(showGRM ? sma350 * 2    : na, "GRM x2",      color=color.new(#cddc39, 20))
+plot(showGRM ? sma350 * 3    : na, "GRM x3",      color=color.new(#ffc107, 20))
+plot(showGRM ? sma350 * 5    : na, "GRM x5",      color=color.new(#ff9800, 20))
+plot(showGRM ? sma350 * 8    : na, "GRM x8",      color=color.new(#ff5722, 20))
+plot(showGRM ? sma350 * 13   : na, "GRM x13",     color=color.new(#f44336, 20))
+plot(showGRM ? sma350 * 21   : na, "GRM x21",     color=color.new(#b71c1c, 20))
+
+// ── 5. 2-Year MA Multiplier ──────────────────────────────────────────────────
+plot(show2Y ? sma730      : na, "2Y MA",    color=color.new(color.blue, 0), linewidth=2)
+plot(show2Y ? sma730 * 5  : na, "2Y MA x5", color=color.new(color.red, 0),  linewidth=2)
+
+// ── 6. Golden Cross hebdo ────────────────────────────────────────────────────
+plot(showGC ? wma50 : na, "50 Week MA", color=color.new(color.teal, 0), linewidth=2)
+gcUp = ta.crossover(wma50, wma200)
+gcDn = ta.crossunder(wma50, wma200)
+plotshape(showGC and gcUp, "Golden Cross", shape.labelup,   location.belowbar, color=color.green, textcolor=color.white, text="Golden X", size=size.small)
+plotshape(showGC and gcDn, "Death Cross",  shape.labeldown, location.abovebar, color=color.red,   textcolor=color.white, text="Death X",  size=size.small)
+
+// ── 7. Halvings ──────────────────────────────────────────────────────────────
+// Dates : 28/11/2012, 09/07/2016, 11/05/2020, 20/04/2024
+isHalving(ts) => time >= ts and time[1] < ts
+h1 = isHalving(timestamp("UTC", 2012, 11, 28, 0, 0))
+h2 = isHalving(timestamp("UTC", 2016,  7,  9, 0, 0))
+h3 = isHalving(timestamp("UTC", 2020,  5, 11, 0, 0))
+h4 = isHalving(timestamp("UTC", 2024,  4, 20, 0, 0))
+anyH = h1 or h2 or h3 or h4
+if showHalv and anyH
+    line.new(bar_index, low, bar_index, high, extend=extend.both, color=color.new(color.gray, 30), style=line.style_dashed)
+    label.new(bar_index, high, "Halving", style=label.style_label_down, color=color.new(color.gray, 20), textcolor=color.white, size=size.small)
+
+// ── Tableau de synthèse ──────────────────────────────────────────────────────
+mayerTxt = mayer >= mayerHigh ? "Surchauffe" : mayer <= mayerLow ? "Sous-évalué" : "Neutre"
+mayerCol = mayer >= mayerHigh ? color.red : mayer <= mayerLow ? color.green : color.gray
+x200w    = dClose / wma200
+x2y      = dClose / sma730
+piGap    = pi111 / pi350                 // 1.0 = croisement (signal de top)
+
+var table t = table.new(position.top_right, 3, 5, bgcolor=color.new(color.black, 20), border_width=1, border_color=color.new(color.gray, 60))
+if showTable and barstate.islast
+    table.cell(t, 0, 0, "Indicateur",     text_color=color.white, text_size=size.small)
+    table.cell(t, 1, 0, "Valeur",         text_color=color.white, text_size=size.small)
+    table.cell(t, 2, 0, "Lecture",        text_color=color.white, text_size=size.small)
+    table.cell(t, 0, 1, "Mayer Multiple", text_color=color.white, text_size=size.small)
+    table.cell(t, 1, 1, str.tostring(mayer, "#.00"), text_color=color.white, text_size=size.small)
+    table.cell(t, 2, 1, mayerTxt,         text_color=mayerCol, text_size=size.small)
+    table.cell(t, 0, 2, "Prix / 200W MA", text_color=color.white, text_size=size.small)
+    table.cell(t, 1, 2, str.tostring(x200w, "#.00") + "x", text_color=color.white, text_size=size.small)
+    table.cell(t, 2, 2, x200w < 1.2 ? "Zone d'accumulation" : x200w > 4 ? "Euphorie" : "Normal", text_color=x200w < 1.2 ? color.green : x200w > 4 ? color.red : color.gray, text_size=size.small)
+    table.cell(t, 0, 3, "Prix / 2Y MA",   text_color=color.white, text_size=size.small)
+    table.cell(t, 1, 3, str.tostring(x2y, "#.00") + "x", text_color=color.white, text_size=size.small)
+    table.cell(t, 2, 3, x2y < 1 ? "Value (<1x)" : x2y > 5 ? "Top (>5x)" : "Normal", text_color=x2y < 1 ? color.green : x2y > 5 ? color.red : color.gray, text_size=size.small)
+    table.cell(t, 0, 4, "Pi Cycle (111/2x350)", text_color=color.white, text_size=size.small)
+    table.cell(t, 1, 4, str.tostring(piGap * 100, "#") + "%", text_color=color.white, text_size=size.small)
+    table.cell(t, 2, 4, piGap >= 1 ? "Signal de top" : piGap > 0.9 ? "Proche" : "Loin", text_color=piGap >= 1 ? color.red : piGap > 0.9 ? color.orange : color.gray, text_size=size.small)
+
+// ── Alertes ──────────────────────────────────────────────────────────────────
+alertcondition(piTop, "Pi Cycle Top", "Pi Cycle Top : la SMA 111j croise la SMA 350j x2")
+alertcondition(mayer >= mayerHigh and mayer[1] < mayerHigh, "Mayer surchauffe", "Mayer Multiple au-dessus du seuil de surchauffe")
+alertcondition(mayer <= mayerLow and mayer[1] > mayerLow, "Mayer sous-évalué", "Mayer Multiple sous le seuil de sous-évaluation")
+alertcondition(gcUp, "Golden Cross hebdo", "SMA 50 sem croise au-dessus de la SMA 200 sem")
+alertcondition(close < wma200 and close[1] >= wma200, "Cassure 200W MA", "Le prix passe sous la 200 Week MA")
