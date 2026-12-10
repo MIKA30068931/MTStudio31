@@ -1,0 +1,149 @@
+//@version=6
+// ─────────────────────────────────────────────────────────────────────────────
+// Volume Profile – Visible Range (à gauche, Up/Down, Value Area, POC)
+// Reproduit le VPVR vu sur le graphique : histogramme horizontal du volume par
+// niveau de prix, calculé sur la portion VISIBLE du graphique (il se recalcule
+// quand tu zoomes ou fais défiler).
+// Limites : portée max 5000 bougies ; recalcul sur la dernière bougie.
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Volume Profile Visible Range", shorttitle="VPVR", overlay=true, max_boxes_count=500, max_lines_count=50, max_labels_count=50, max_bars_back=5000)
+
+gP = "Profil"
+rows      = input.int(100, "Nombre de lignes (Row Size)", minval=10, maxval=240, group=gP)
+widthPct  = input.int(30, "Largeur max (% de la zone visible)", minval=5, maxval=80, group=gP)
+vaPct     = input.float(70.0, "Value Area (%)", minval=10, maxval=100, group=gP)
+placeLeft = input.string("Gauche", "Placement", options=["Gauche", "Droite"], group=gP)
+splitUD   = input.bool(true, "Volume Up/Down (2 couleurs)", group=gP)
+
+gC = "Couleurs"
+upCol   = input.color(color.new(#26c6da, 30), "Up (haussier)", group=gC)
+dnCol   = input.color(color.new(#ec407a, 30), "Down (baissier)", group=gC)
+vaUp    = input.color(color.new(#26c6da, 5),  "Up dans Value Area", group=gC)
+vaDn    = input.color(color.new(#ec407a, 5),  "Down dans Value Area", group=gC)
+pocCol  = input.color(color.new(#ffeb3b, 0),  "POC", group=gC)
+vaLnCol = input.color(color.new(#90a4ae, 30), "VAH / VAL", group=gC)
+
+showPOC = input.bool(true, "Ligne POC", group="Lignes")
+showVA  = input.bool(true, "Lignes VAH / VAL", group="Lignes")
+
+var array<box>   boxes = array.new<box>()
+var array<line>  lines = array.new<line>()
+var array<label> lbls  = array.new<label>()
+
+if barstate.islast
+    // nettoyage
+    for b in boxes
+        box.delete(b)
+    boxes.clear()
+    for l in lines
+        line.delete(l)
+    lines.clear()
+    for lb in lbls
+        label.delete(lb)
+    lbls.clear()
+
+    leftT  = chart.left_visible_bar_time
+    rightT = chart.right_visible_bar_time
+    maxLook = math.min(bar_index, 4999)
+
+    // 1) bornes de la zone visible
+    float hi = na
+    float lo = na
+    int firstOff = na   // décalage (i) de la bougie visible la plus à gauche
+    int lastOff  = na   // décalage de la bougie visible la plus à droite
+    for i = 0 to maxLook
+        t = time[i]
+        if t < leftT
+            break
+        if t <= rightT
+            hi := na(hi) ? high[i] : math.max(hi, high[i])
+            lo := na(lo) ? low[i]  : math.min(lo, low[i])
+            firstOff := i
+            if na(lastOff)
+                lastOff := i
+
+    if not na(hi) and hi > lo
+        rowH = (hi - lo) / rows
+        upV = array.new<float>(rows, 0.0)
+        dnV = array.new<float>(rows, 0.0)
+
+        // 2) répartition du volume par ligne de prix
+        for i = lastOff to firstOff
+            a = math.max(0, math.min(rows - 1, int(math.floor((low[i]  - lo) / rowH))))
+            b = math.max(0, math.min(rows - 1, int(math.floor((high[i] - lo) / rowH))))
+            share = nz(volume[i]) / (b - a + 1)
+            isUp = close[i] >= open[i]
+            for r = a to b
+                if isUp
+                    upV.set(r, upV.get(r) + share)
+                else
+                    dnV.set(r, dnV.get(r) + share)
+
+        // 3) POC et total
+        float maxV = 0.0
+        float total = 0.0
+        int poc = 0
+        for r = 0 to rows - 1
+            v = upV.get(r) + dnV.get(r)
+            total += v
+            if v > maxV
+                maxV := v
+                poc := r
+
+        // 4) Value Area : on étend autour du POC en prenant le côté le plus volumineux
+        int vl = poc
+        int vh = poc
+        float acc = maxV
+        while acc < total * vaPct / 100.0 and (vl > 0 or vh < rows - 1)
+            nextDn = vl > 0 ? upV.get(vl - 1) + dnV.get(vl - 1) : -1.0
+            nextUp = vh < rows - 1 ? upV.get(vh + 1) + dnV.get(vh + 1) : -1.0
+            if nextUp >= nextDn
+                vh += 1
+                acc += nextUp
+            else
+                vl -= 1
+                acc += nextDn
+
+        // 5) dessin
+        int leftIdx  = bar_index - firstOff
+        int rightIdx = bar_index - lastOff
+        int span     = rightIdx - leftIdx + 1
+        float maxW   = math.max(1.0, span * widthPct / 100.0)
+
+        for r = 0 to rows - 1
+            bot = lo + r * rowH
+            top = bot + rowH
+            u = upV.get(r)
+            d = dnV.get(r)
+            inVA = r >= vl and r <= vh
+            cu = inVA ? vaUp : upCol
+            cd = inVA ? vaDn : dnCol
+            wTot = (u + d) / maxV * maxW
+            if splitUD
+                wD = d / maxV * maxW
+                wU = u / maxV * maxW
+                if placeLeft == "Gauche"
+                    x0 = leftIdx
+                    boxes.push(box.new(x0, top, x0 + int(math.round(wD)), bot, border_color=na, bgcolor=cd))
+                    boxes.push(box.new(x0 + int(math.round(wD)), top, x0 + int(math.round(wD + wU)), bot, border_color=na, bgcolor=cu))
+                else
+                    x1 = rightIdx
+                    boxes.push(box.new(x1 - int(math.round(wD)), top, x1, bot, border_color=na, bgcolor=cd))
+                    boxes.push(box.new(x1 - int(math.round(wD + wU)), top, x1 - int(math.round(wD)), bot, border_color=na, bgcolor=cu))
+            else
+                if placeLeft == "Gauche"
+                    boxes.push(box.new(leftIdx, top, leftIdx + int(math.round(wTot)), bot, border_color=na, bgcolor=cu))
+                else
+                    boxes.push(box.new(rightIdx - int(math.round(wTot)), top, rightIdx, bot, border_color=na, bgcolor=cu))
+
+        pocY = lo + (poc + 0.5) * rowH
+        vahY = lo + (vh + 1) * rowH
+        valY = lo + vl * rowH
+        if showPOC
+            lines.push(line.new(leftIdx, pocY, rightIdx, pocY, color=pocCol, width=1, extend=extend.right))
+            lbls.push(label.new(rightIdx, pocY, "POC " + str.tostring(pocY, format.mintick), style=label.style_label_left, color=color.new(pocCol, 20), textcolor=color.black, size=size.tiny))
+        if showVA
+            lines.push(line.new(leftIdx, vahY, rightIdx, vahY, color=vaLnCol, style=line.style_dashed))
+            lines.push(line.new(leftIdx, valY, rightIdx, valY, color=vaLnCol, style=line.style_dashed))
+            lbls.push(label.new(rightIdx, vahY, "VAH " + str.tostring(vahY, format.mintick), style=label.style_label_left, color=color.new(vaLnCol, 40), textcolor=color.white, size=size.tiny))
+            lbls.push(label.new(rightIdx, valY, "VAL " + str.tostring(valY, format.mintick), style=label.style_label_left, color=color.new(vaLnCol, 40), textcolor=color.white, size=size.tiny))
