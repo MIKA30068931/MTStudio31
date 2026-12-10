@@ -1,0 +1,258 @@
+//@version=6
+// ─────────────────────────────────────────────────────────────────────────────
+// BTC Investisseur – Cycle + Volume Profile (script unique, 1 seul emplacement)
+// Partie 1 : 200W MA, Mayer Multiple, Pi Cycle, Golden Ratio, 2Y MA, Golden Cross,
+//            Halvings, tableau de synthèse, alertes.
+// Partie 2 : Volume Profile Visible Range (Up/Down, Value Area 70 %, POC).
+// À utiliser sur BTCUSD / BTCUSDT. Aucun conseil financier.
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("BTC Investisseur – Cycle + Volume Profile", shorttitle="BTC Pack", overlay=true, max_labels_count=500, max_lines_count=500, max_boxes_count=500, max_bars_back=5000)
+
+// ── Options ──────────────────────────────────────────────────────────────────
+gA = "Affichage"
+showWMA   = input.bool(true,  "200 Week MA",                group=gA)
+showMayer = input.bool(true,  "Mayer Multiple (SMA 200j + bandes)", group=gA)
+showPi    = input.bool(true,  "Pi Cycle Top",               group=gA)
+showGRM   = input.bool(false, "Golden Ratio Multiplier",    group=gA)
+show2Y    = input.bool(true,  "2-Year MA Multiplier",       group=gA)
+showGC    = input.bool(false, "Golden Cross hebdo 50/200",  group=gA)
+showHalv  = input.bool(true,  "Halvings",                   group=gA)
+showTable = input.bool(true,  "Tableau de synthèse",        group=gA)
+
+gM = "Mayer Multiple"
+mayerHigh = input.float(2.4, "Seuil surchauffe", step=0.1, group=gM)
+mayerLow  = input.float(0.8, "Seuil sous-évaluation", step=0.1, group=gM)
+
+// ── Données (bougies D / W, sans repainting) ────────────────────────────────
+dClose = request.security(syminfo.tickerid, "D", close,                    lookahead=barmerge.lookahead_off)
+sma111 = request.security(syminfo.tickerid, "D", ta.sma(close, 111),       lookahead=barmerge.lookahead_off)
+sma200 = request.security(syminfo.tickerid, "D", ta.sma(close, 200),       lookahead=barmerge.lookahead_off)
+sma350 = request.security(syminfo.tickerid, "D", ta.sma(close, 350),       lookahead=barmerge.lookahead_off)
+sma730 = request.security(syminfo.tickerid, "D", ta.sma(close, 730),       lookahead=barmerge.lookahead_off)
+wma200 = request.security(syminfo.tickerid, "W", ta.sma(close, 200),       lookahead=barmerge.lookahead_off)
+wma50  = request.security(syminfo.tickerid, "W", ta.sma(close, 50),        lookahead=barmerge.lookahead_off)
+
+// ── 1. 200 Week MA ───────────────────────────────────────────────────────────
+plot(showWMA ? wma200 : na, "200 Week MA", color=color.new(#00e676, 0), linewidth=3)
+
+// ── 2. Mayer Multiple ────────────────────────────────────────────────────────
+mayer = close / sma200
+plot(showMayer ? sma200 : na,              "SMA 200j",               color=color.new(color.orange, 0), linewidth=2)
+plot(showMayer ? sma200 * mayerHigh : na,  "Mayer haut (surchauffe)", color=color.new(color.red, 20))
+plot(showMayer ? sma200 * mayerLow  : na,  "Mayer bas (value)",       color=color.new(color.aqua, 20))
+
+// ── 3. Pi Cycle Top ──────────────────────────────────────────────────────────
+pi111 = sma111
+pi350 = sma350 * 2
+plot(showPi ? pi111 : na, "Pi Cycle 111 SMA",   color=color.new(color.fuchsia, 0), linewidth=2)
+plot(showPi ? pi350 : na, "Pi Cycle 2x350 SMA", color=color.new(color.yellow, 0),  linewidth=2)
+piTop = ta.crossover(pi111, pi350)
+plotshape(showPi and piTop, "Pi Cycle Top", shape.labeldown, location.abovebar, color=color.red, textcolor=color.white, text="Pi Top", size=size.small)
+
+// ── 4. Golden Ratio Multiplier ───────────────────────────────────────────────
+plot(showGRM ? sma350        : na, "GRM 350 SMA", color=color.new(color.white, 0), linewidth=2)
+plot(showGRM ? sma350 * 1.6  : na, "GRM x1.6",    color=color.new(#8bc34a, 20))
+plot(showGRM ? sma350 * 2    : na, "GRM x2",      color=color.new(#cddc39, 20))
+plot(showGRM ? sma350 * 3    : na, "GRM x3",      color=color.new(#ffc107, 20))
+plot(showGRM ? sma350 * 5    : na, "GRM x5",      color=color.new(#ff9800, 20))
+plot(showGRM ? sma350 * 8    : na, "GRM x8",      color=color.new(#ff5722, 20))
+plot(showGRM ? sma350 * 13   : na, "GRM x13",     color=color.new(#f44336, 20))
+plot(showGRM ? sma350 * 21   : na, "GRM x21",     color=color.new(#b71c1c, 20))
+
+// ── 5. 2-Year MA Multiplier ──────────────────────────────────────────────────
+plot(show2Y ? sma730      : na, "2Y MA",    color=color.new(color.blue, 0), linewidth=2)
+plot(show2Y ? sma730 * 5  : na, "2Y MA x5", color=color.new(color.red, 0),  linewidth=2)
+
+// ── 6. Golden Cross hebdo ────────────────────────────────────────────────────
+plot(showGC ? wma50 : na, "50 Week MA", color=color.new(color.teal, 0), linewidth=2)
+gcUp = ta.crossover(wma50, wma200)
+gcDn = ta.crossunder(wma50, wma200)
+plotshape(showGC and gcUp, "Golden Cross", shape.labelup,   location.belowbar, color=color.green, textcolor=color.white, text="Golden X", size=size.small)
+plotshape(showGC and gcDn, "Death Cross",  shape.labeldown, location.abovebar, color=color.red,   textcolor=color.white, text="Death X",  size=size.small)
+
+// ── 7. Halvings ──────────────────────────────────────────────────────────────
+// Dates : 28/11/2012, 09/07/2016, 11/05/2020, 20/04/2024
+isHalving(ts) => time >= ts and time[1] < ts
+h1 = isHalving(timestamp("UTC", 2012, 11, 28, 0, 0))
+h2 = isHalving(timestamp("UTC", 2016,  7,  9, 0, 0))
+h3 = isHalving(timestamp("UTC", 2020,  5, 11, 0, 0))
+h4 = isHalving(timestamp("UTC", 2024,  4, 20, 0, 0))
+anyH = h1 or h2 or h3 or h4
+if showHalv and anyH
+    line.new(bar_index, low, bar_index, high, extend=extend.both, color=color.new(color.gray, 30), style=line.style_dashed)
+    label.new(bar_index, high, "Halving", style=label.style_label_down, color=color.new(color.gray, 20), textcolor=color.white, size=size.small)
+
+// ── Tableau de synthèse ──────────────────────────────────────────────────────
+mayerTxt = mayer >= mayerHigh ? "Surchauffe" : mayer <= mayerLow ? "Sous-évalué" : "Neutre"
+mayerCol = mayer >= mayerHigh ? color.red : mayer <= mayerLow ? color.green : color.gray
+x200w    = dClose / wma200
+x2y      = dClose / sma730
+piGap    = pi111 / pi350                 // 1.0 = croisement (signal de top)
+
+var table tbl = table.new(position.top_right, 3, 5, bgcolor=color.new(color.black, 20), border_width=1, border_color=color.new(color.gray, 60))
+if showTable and barstate.islast
+    table.cell(tbl, 0, 0, "Indicateur",     text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 0, "Valeur",         text_color=color.white, text_size=size.small)
+    table.cell(tbl, 2, 0, "Lecture",        text_color=color.white, text_size=size.small)
+    table.cell(tbl, 0, 1, "Mayer Multiple", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 1, str.tostring(mayer, "#.00"), text_color=color.white, text_size=size.small)
+    table.cell(tbl, 2, 1, mayerTxt,         text_color=mayerCol, text_size=size.small)
+    table.cell(tbl, 0, 2, "Prix / 200W MA", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 2, str.tostring(x200w, "#.00") + "x", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 2, 2, x200w < 1.2 ? "Zone d'accumulation" : x200w > 4 ? "Euphorie" : "Normal", text_color=x200w < 1.2 ? color.green : x200w > 4 ? color.red : color.gray, text_size=size.small)
+    table.cell(tbl, 0, 3, "Prix / 2Y MA",   text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 3, str.tostring(x2y, "#.00") + "x", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 2, 3, x2y < 1 ? "Value (<1x)" : x2y > 5 ? "Top (>5x)" : "Normal", text_color=x2y < 1 ? color.green : x2y > 5 ? color.red : color.gray, text_size=size.small)
+    table.cell(tbl, 0, 4, "Pi Cycle (111/2x350)", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 4, str.tostring(piGap * 100, "#") + "%", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 2, 4, piGap >= 1 ? "Signal de top" : piGap > 0.9 ? "Proche" : "Loin", text_color=piGap >= 1 ? color.red : piGap > 0.9 ? color.orange : color.gray, text_size=size.small)
+
+// ── Alertes ──────────────────────────────────────────────────────────────────
+alertcondition(piTop, "Pi Cycle Top", "Pi Cycle Top : la SMA 111j croise la SMA 350j x2")
+alertcondition(mayer >= mayerHigh and mayer[1] < mayerHigh, "Mayer surchauffe", "Mayer Multiple au-dessus du seuil de surchauffe")
+alertcondition(mayer <= mayerLow and mayer[1] > mayerLow, "Mayer sous-évalué", "Mayer Multiple sous le seuil de sous-évaluation")
+alertcondition(gcUp, "Golden Cross hebdo", "SMA 50 sem croise au-dessus de la SMA 200 sem")
+alertcondition(close < wma200 and close[1] >= wma200, "Cassure 200W MA", "Le prix passe sous la 200 Week MA")
+
+
+// ═════════════ Volume Profile Visible Range ═════════════
+
+gP = "VP – Profil"
+rows      = input.int(100, "Nombre de lignes (Row Size)", minval=10, maxval=240, group=gP)
+widthPct  = input.int(30, "Largeur max (% de la zone visible)", minval=5, maxval=80, group=gP)
+vaPct     = input.float(70.0, "Value Area (%)", minval=10, maxval=100, group=gP)
+placeLeft = input.string("Gauche", "Placement", options=["Gauche", "Droite"], group=gP)
+splitUD   = input.bool(true, "Volume Up/Down (2 couleurs)", group=gP)
+
+gC = "VP – Couleurs"
+upCol   = input.color(color.new(#26c6da, 30), "Up (haussier)", group=gC)
+dnCol   = input.color(color.new(#ec407a, 30), "Down (baissier)", group=gC)
+vaUp    = input.color(color.new(#26c6da, 5),  "Up dans Value Area", group=gC)
+vaDn    = input.color(color.new(#ec407a, 5),  "Down dans Value Area", group=gC)
+pocCol  = input.color(color.new(#ffeb3b, 0),  "POC", group=gC)
+vaLnCol = input.color(color.new(#90a4ae, 30), "VAH / VAL", group=gC)
+
+showPOC = input.bool(true, "Ligne POC", group="VP – Lignes")
+showVA  = input.bool(true, "Lignes VAH / VAL", group="VP – Lignes")
+
+var array<box>   boxes = array.new<box>()
+var array<line>  lines = array.new<line>()
+var array<label> lbls  = array.new<label>()
+
+if barstate.islast
+    // nettoyage
+    for b in boxes
+        box.delete(b)
+    boxes.clear()
+    for l in lines
+        line.delete(l)
+    lines.clear()
+    for lb in lbls
+        label.delete(lb)
+    lbls.clear()
+
+    leftT  = chart.left_visible_bar_time
+    rightT = chart.right_visible_bar_time
+    maxLook = math.min(bar_index, 4999)
+
+    // 1) bornes de la zone visible
+    float hi = na
+    float lo = na
+    int firstOff = na   // décalage (i) de la bougie visible la plus à gauche
+    int lastOff  = na   // décalage de la bougie visible la plus à droite
+    for i = 0 to maxLook
+        bt = time[i]
+        if bt < leftT
+            break
+        if bt <= rightT
+            hi := na(hi) ? high[i] : math.max(hi, high[i])
+            lo := na(lo) ? low[i]  : math.min(lo, low[i])
+            firstOff := i
+            if na(lastOff)
+                lastOff := i
+
+    if not na(hi) and hi > lo
+        rowH = (hi - lo) / rows
+        upV = array.new<float>(rows, 0.0)
+        dnV = array.new<float>(rows, 0.0)
+
+        // 2) répartition du volume par ligne de prix
+        for i = lastOff to firstOff
+            a = math.max(0, math.min(rows - 1, int(math.floor((low[i]  - lo) / rowH))))
+            b = math.max(0, math.min(rows - 1, int(math.floor((high[i] - lo) / rowH))))
+            share = nz(volume[i]) / (b - a + 1)
+            isUp = close[i] >= open[i]
+            for r = a to b
+                if isUp
+                    upV.set(r, upV.get(r) + share)
+                else
+                    dnV.set(r, dnV.get(r) + share)
+
+        // 3) POC et total
+        float maxV = 0.0
+        float total = 0.0
+        int poc = 0
+        for r = 0 to rows - 1
+            v = upV.get(r) + dnV.get(r)
+            total += v
+            if v > maxV
+                maxV := v
+                poc := r
+
+        // 4) Value Area : on étend autour du POC en prenant le côté le plus volumineux
+        int vl = poc
+        int vh = poc
+        float acc = maxV
+        while acc < total * vaPct / 100.0 and (vl > 0 or vh < rows - 1)
+            nextDn = vl > 0 ? upV.get(vl - 1) + dnV.get(vl - 1) : -1.0
+            nextUp = vh < rows - 1 ? upV.get(vh + 1) + dnV.get(vh + 1) : -1.0
+            if nextUp >= nextDn
+                vh += 1
+                acc += nextUp
+            else
+                vl -= 1
+                acc += nextDn
+
+        // 5) dessin
+        int leftIdx  = bar_index - firstOff
+        int rightIdx = bar_index - lastOff
+        int span     = rightIdx - leftIdx + 1
+        float maxW   = math.max(1.0, span * widthPct / 100.0)
+
+        for r = 0 to rows - 1
+            bot = lo + r * rowH
+            top = bot + rowH
+            u = upV.get(r)
+            d = dnV.get(r)
+            inVA = r >= vl and r <= vh
+            cu = inVA ? vaUp : upCol
+            cd = inVA ? vaDn : dnCol
+            wTot = (u + d) / maxV * maxW
+            if splitUD
+                wD = d / maxV * maxW
+                wU = u / maxV * maxW
+                if placeLeft == "Gauche"
+                    x0 = leftIdx
+                    boxes.push(box.new(x0, top, x0 + int(math.round(wD)), bot, border_color=na, bgcolor=cd))
+                    boxes.push(box.new(x0 + int(math.round(wD)), top, x0 + int(math.round(wD + wU)), bot, border_color=na, bgcolor=cu))
+                else
+                    x1 = rightIdx
+                    boxes.push(box.new(x1 - int(math.round(wD)), top, x1, bot, border_color=na, bgcolor=cd))
+                    boxes.push(box.new(x1 - int(math.round(wD + wU)), top, x1 - int(math.round(wD)), bot, border_color=na, bgcolor=cu))
+            else
+                if placeLeft == "Gauche"
+                    boxes.push(box.new(leftIdx, top, leftIdx + int(math.round(wTot)), bot, border_color=na, bgcolor=cu))
+                else
+                    boxes.push(box.new(rightIdx - int(math.round(wTot)), top, rightIdx, bot, border_color=na, bgcolor=cu))
+
+        pocY = lo + (poc + 0.5) * rowH
+        vahY = lo + (vh + 1) * rowH
+        valY = lo + vl * rowH
+        if showPOC
+            lines.push(line.new(leftIdx, pocY, rightIdx, pocY, color=pocCol, width=1, extend=extend.right))
+            lbls.push(label.new(rightIdx, pocY, "POC " + str.tostring(pocY, format.mintick), style=label.style_label_left, color=color.new(pocCol, 20), textcolor=color.black, size=size.tiny))
+        if showVA
+            lines.push(line.new(leftIdx, vahY, rightIdx, vahY, color=vaLnCol, style=line.style_dashed))
+            lines.push(line.new(leftIdx, valY, rightIdx, valY, color=vaLnCol, style=line.style_dashed))
+            lbls.push(label.new(rightIdx, vahY, "VAH " + str.tostring(vahY, format.mintick), style=label.style_label_left, color=color.new(vaLnCol, 40), textcolor=color.white, size=size.tiny))
+            lbls.push(label.new(rightIdx, valY, "VAL " + str.tostring(valY, format.mintick), style=label.style_label_left, color=color.new(vaLnCol, 40), textcolor=color.white, size=size.tiny))
