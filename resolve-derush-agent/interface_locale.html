@@ -86,7 +86,7 @@ h1.titre{margin:0;font-weight:800;font-size:clamp(34px,7vw,72px);letter-spacing:
 @keyframes app{to{opacity:1;transform:none}}
 
 /* ---------- boutons ---------- */
-.btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;border-radius:12px;padding:11px 20px;
+.btn{white-space:normal;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;border-radius:12px;padding:11px 20px;
   font-weight:700;letter-spacing:.05em;border:1px solid var(--line-2);background:rgba(0,216,255,.04);transition:.2s;position:relative;overflow:hidden}
 .btn:hover{background:rgba(0,216,255,.10);transform:translateY(-1px)}
 .btn:active{transform:none}
@@ -101,8 +101,8 @@ h1.titre{margin:0;font-weight:800;font-size:clamp(34px,7vw,72px);letter-spacing:
 
 /* ---------- console ---------- */
 .console{max-width:1280px;margin:0 auto;padding:0 20px 60px;scroll-margin-top:60px}
-.grille{display:grid;gap:16px;grid-template-columns:240px minmax(0,1fr) minmax(0,400px)}
-@media(max-width:1180px){.grille{grid-template-columns:230px minmax(0,1fr)}.suivi{grid-column:1/-1}}
+.grille{width:100%;min-width:0;display:grid;gap:16px;grid-template-columns:240px minmax(0,1fr) minmax(0,400px)}
+@media(max-width:1500px){.grille{grid-template-columns:230px minmax(0,1fr)}.suivi{grid-column:1/-1}}
 @media(max-width:820px){.grille{grid-template-columns:1fr}.rail{position:static!important}}
 .rail{padding:14px 10px;align-self:start;position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
 .groupe{padding:12px 10px 4px;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--cyan-2);text-transform:uppercase;opacity:.85}
@@ -145,7 +145,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 
 /* ---------- suivi ---------- */
 .suivi{padding:16px;align-self:start;position:sticky;top:76px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 92px)}
-@media(max-width:1180px){.suivi{position:static;max-height:none}}
+@media(max-width:1500px){.suivi{position:static;max-height:none}}
 .suivi header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .badge{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line-2)}
 .badge .point{width:7px;height:7px}
