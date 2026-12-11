@@ -39,6 +39,8 @@ L'agent pose **tes propres plans de coupe** sur l'image (piste **V2**) quand la 
 ## Interface web (Base44) pour piloter l'agent par onglets
 Une application Base44 propose un onglet par action (montage complet, chutiers, silences, sous-titres, bandeaux, logos, musique,
 illustrations, analyse) avec le suivi en direct de ce que fait l'agent et un historique. Elle ne peut pas lancer l'agent toute seule
+**Interface locale (recommandée, rien à copier).** Dans `C:\agent` : `py -3 pont_agent.py`. Le navigateur s'ouvre tout seul sur `http://127.0.0.1:8765/` avec la console MT Studio 31 (étapes 1 à 6, suivi en direct, checklist d'import Resolve). Même origine que le pont : aucun problème CORS / réseau local, aucun crédit Base44. `--sans-navigateur` pour ne pas l'ouvrir. Le fichier `interface_locale.html` doit rester à côté de `pont_agent.py`.
+
 (l'agent tourne sur ton PC) : elle passe par un **pont local**, `pont_agent.py`.
 1. Sur ton PC, dans `C:\agent` : `py -3 pont_agent.py`. La fenêtre affiche une adresse (`http://127.0.0.1:8765`) et un **code secret**.
    Laisse-la ouverte (ou utilise le lanceur Lua `Agent monteur - Pont (interface web).lua`).

@@ -25,6 +25,10 @@ from urllib.parse import parse_qs, urlparse
 ICI = Path(__file__).resolve().parent
 AGENT = ICI / "derush_agent.py"
 CONFIG = Path.home() / ".pont_agent.json"
+INTERFACE = ICI / "interface_locale.html"
+CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src https://fonts.gstatic.com; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+       "frame-ancestors 'none'")
 HISTORIQUE = Path.home() / ".pont_agent_historique.json"
 VERSION = "1.0"
 
@@ -253,6 +257,24 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corps)
 
+    def _page(self):
+        """Interface locale (même origine que le pont : aucun souci de CORS ni de navigateur)."""
+        try:
+            html = INTERFACE.read_text(encoding="utf-8").replace("__TOKEN__", CFG["token"])
+        except OSError:
+            return self._json(404, {"erreur": "interface_locale.html introuvable à côté du pont"})
+        corps = html.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
+
     def _hote_ok(self):  # protège contre le « DNS rebinding »
         h = (self.headers.get("Host") or "").split(":")[0].lower()
         return h in ("127.0.0.1", "localhost")
@@ -289,6 +311,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._json(403, {"erreur": "hôte refusé"})
         url = urlparse(self.path)
         chemin, q = url.path.rstrip("/"), parse_qs(url.query)
+        if methode == "GET" and chemin in ("", "/ui"):
+            return self._page()
         if chemin == "/api/health" and methode == "GET" and not self.headers.get("Authorization"):
             return self._json(200, {"ok": True, "pont": VERSION, "authentification": "requise"})
         if not self._autorise():
@@ -342,6 +366,7 @@ def main():
     global CFG
     ap = argparse.ArgumentParser(description="Pont local entre l'interface web et l'agent monteur")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--sans-navigateur", action="store_true", help="N'ouvre pas l'interface dans le navigateur")
     ap.add_argument("--origine", action="append", default=[],
                     help="Adresse de ta page à autoriser en plus de *.base44.app (ex. https://monsite.exemple)")
     a = ap.parse_args()
@@ -356,11 +381,17 @@ def main():
         sys.exit(f"Impossible d'ouvrir le port {a.port} ({e}). Est-ce que le pont est déjà lancé ?")
     print("=" * 60)
     print(" Pont de l'agent monteur - en écoute sur cet ordinateur")
-    print(f" Adresse : http://127.0.0.1:{a.port}")
-    print(f" Code secret : {CFG['token']}")
-    print(" Colle ce code dans l'interface (onglet Connexion).")
+    print(f" INTERFACE : http://127.0.0.1:{a.port}/   (s'ouvre toute seule dans ton navigateur)")
+    print(" Aucun code à copier : l'interface locale est déjà reliée au pont.")
+    print(" (Code secret, pour une page externe uniquement : voir " + str(CONFIG) + ")")
     print(" Laisse cette fenêtre ouverte. Ctrl+C pour arrêter.")
     print("=" * 60)
+    if not a.sans_navigateur:
+        try:
+            import webbrowser
+            threading.Timer(0.8, lambda: webbrowser.open(f"http://127.0.0.1:{a.port}/")).start()
+        except Exception:
+            pass
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

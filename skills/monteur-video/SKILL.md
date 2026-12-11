@@ -55,7 +55,7 @@ durée et d'écart. Ne rien poser plutôt qu'un plan hors sujet. Inclus dans `--
 
 ## Interface web
 
-`py -3 pont_agent.py` lance un pont local (127.0.0.1:8765, code secret, actions listées, pages *.base44.app) que l'application Base44
+`py -3 pont_agent.py` ouvre l'interface locale http://127.0.0.1:8765/ (interface_locale.html, sans code à copier) et lance un pont local (127.0.0.1:8765, code secret, actions listées, pages *.base44.app) que l'application Base44
 « Agent monteur - Pilotage » appelle : un onglet par action, suivi en direct, historique. Ne jamais afficher ni envoyer le code secret.
 
 ## Tout automatique
