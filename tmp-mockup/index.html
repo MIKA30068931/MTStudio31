@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAQUETTE – Proposition de site pour un restaurant de couscous (exemple)</title>
+<style>
+  :root{
+    --nuit:#14213d;        /* bleu nuit du logo */
+    --nuit-2:#1d2d52;
+    --or:#e0b252;          /* or du logo */
+    --terre:#a8431f;       /* terracotta, 6,2:1 sur crème */
+    --creme:#fbf6ec;
+    --texte:#241b14;       /* 15:1 sur crème */
+    --gris:#5b5148;        /* 7:1 sur crème */
+    --r:16px;
+  }
+  *{box-sizing:border-box;margin:0}
+  html{scroll-behavior:smooth}
+  body{font:18px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--texte);background:var(--creme);padding-bottom:84px}
+  h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.15;color:var(--nuit)}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  .badge-maquette{background:#fff3cd;color:#5a4300;text-align:center;font-size:14px;padding:6px 12px}
+
+  /* Barre du haut */
+  header.top{position:sticky;top:0;z-index:10;background:var(--nuit);color:#fff}
+  header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+  .logo{font:700 22px Georgia,serif;color:var(--or);text-decoration:none;letter-spacing:.5px}
+  nav.links{display:none;gap:26px;font-size:16px}
+  nav.links a{text-decoration:none;color:#fff}
+  nav.links a:hover{color:var(--or)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 24px;border-radius:999px;font-weight:700;font-size:18px;text-decoration:none;border:2px solid transparent}
+  .btn-or{background:var(--or);color:var(--nuit)}            /* 8,6:1 */
+  .btn-ligne{border-color:#fff;color:#fff}
+  .btn-terre{background:var(--terre);color:#fff}             /* 6,2:1 */
+
+  /* Hero */
+  .hero{position:relative;color:#fff;background:#000 url(hero.jpg) center/cover;min-height:78vh;display:flex;align-items:flex-end}
+  .hero::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,33,61,.94) 8%,rgba(20,33,61,.55) 55%,rgba(20,33,61,.15))}
+  .hero .wrap{position:relative;padding-top:80px;padding-bottom:40px}
+  .hero .kicker{color:var(--or);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:14px}
+  .hero h1{color:#fff;font-size:clamp(38px,8vw,72px);margin:8px 0 12px}
+  .hero p.lead{font-size:clamp(18px,2.4vw,22px);max-width:34em;color:#f4ecdc}
+  .hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+  .puces{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;font-size:15px}
+  .puces span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);padding:4px 12px;border-radius:999px}
+
+  /* Bandeau infos pratiques */
+  .infos{background:var(--nuit-2);color:#fff}
+  .infos .wrap{display:grid;gap:1px;grid-template-columns:1fr;padding:0}
+  .infos .case{padding:18px 20px;border-bottom:1px solid rgba(255,255,255,.12)}
+  .infos small{display:block;color:var(--or);font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+  .infos strong{font-size:19px}
+
+  section{padding:56px 0;scroll-margin-top:60px}
+  section h2{font-size:clamp(30px,5vw,44px);margin-bottom:8px}
+  .sous{color:var(--gris);max-width:36em;margin-bottom:28px}
+  .filet{width:64px;height:4px;background:var(--terre);border-radius:2px;margin:10px 0 22px}
+
+  /* Plats phares */
+  .plats{display:grid;gap:16px}
+  .plat{background:#fff;border-radius:var(--r);padding:22px;box-shadow:0 2px 12px rgba(36,27,20,.08);border-left:6px solid var(--or)}
+  .plat h3{font-size:24px;display:flex;justify-content:space-between;gap:12px}
+  .plat .prix{color:var(--terre);white-space:nowrap}
+  .plat p{color:var(--gris);margin-top:6px;font-size:17px}
+
+  /* Menu */
+  .onglets{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
+  .onglets button{flex:0 0 auto;min-height:48px;padding:0 20px;border-radius:999px;border:2px solid var(--nuit);background:#fff;color:var(--nuit);font:700 17px system-ui}
+  .onglets button[aria-selected=true]{background:var(--nuit);color:#fff}
+  .ligne{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px dashed #cbbfa9}
+  .ligne b{font-weight:700}
+  .ligne span.d{display:block;color:var(--gris);font-size:16px}
+  .ligne .p{font-weight:700;color:var(--terre);white-space:nowrap}
+
+  /* Avis */
+  .avis{background:var(--nuit);color:#fff}
+  .avis h2{color:#fff}
+  .note{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .note .gros{font:700 64px Georgia,serif;color:var(--or);line-height:1}
+  blockquote{margin-top:22px;padding:20px;border-radius:var(--r);background:rgba(255,255,255,.08);font-size:19px}
+  blockquote cite{display:block;margin-top:8px;font-size:15px;color:#d8cfbd;font-style:normal}
+
+  /* Venir */
+  .venir{display:grid;gap:28px}
+  .carte{border-radius:var(--r);min-height:240px;background:
+      repeating-linear-gradient(45deg,#ece3d0 0 14px,#f3ecdc 14px 28px);display:flex;align-items:center;justify-content:center;border:1px solid #d9ccb2}
+  table{border-collapse:collapse;width:100%;font-size:18px}
+  td{padding:9px 0;border-bottom:1px solid #e2d8c3}
+  td:last-child{text-align:right;font-weight:600}
+
+  footer{background:#0e1730;color:#d8d2c4;padding:32px 0;font-size:15px}
+
+  /* Barre d'actions collée en bas du téléphone */
+  .actions{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;box-shadow:0 -4px 18px rgba(0,0,0,.18);display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px}
+  .actions a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;border-radius:12px;font-weight:700;font-size:15px;text-decoration:none;background:var(--creme);color:var(--nuit);border:2px solid var(--nuit)}
+  .actions a.main{background:var(--terre);border-color:var(--terre);color:#fff}
+  .actions i{font-style:normal;font-size:20px}
+
+  @media (min-width:820px){
+    nav.links{display:flex}
+    body{padding-bottom:0}
+    .actions{display:none}
+    .infos .wrap{grid-template-columns:repeat(4,1fr)}
+    .infos .case{border-bottom:0;border-right:1px solid rgba(255,255,255,.12)}
+    .plats{grid-template-columns:repeat(3,1fr)}
+    .venir{grid-template-columns:1fr 1fr}
+    .hero{min-height:620px}
+  }
+</style>
+</head>
+<body>
+<div class="badge-maquette">MAQUETTE DE PROPOSITION – contenu d'exemple, non officiel. Photo du site actuel du restaurant.</div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#">L'Oriental</a>
+    <nav class="links" aria-label="Navigation">
+      <a href="#carte">La carte</a><a href="#avis">Avis</a><a href="#venir">Venir</a>
+    </nav>
+    <a class="btn btn-or" style="min-height:42px;font-size:16px;padding:0 18px" href="#venir">Réserver</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div class="kicker">Saint-Jory · Cuisine marocaine · Halal</div>
+      <h1>Le vrai couscous,<br>fait maison.</h1>
+      <p class="lead">Couscous royal, tajines, grillades, tacos et kebabs. À table ou à emporter, tous les jours.</p>
+      <div class="cta">
+        <a class="btn btn-or" href="tel:+33950179895">📞 Appeler pour réserver</a>
+        <a class="btn btn-ligne" href="#carte">Voir la carte</a>
+      </div>
+      <div class="puces"><span>★ 4,7 sur Tripadvisor</span><span>Sur place</span><span>À emporter</span><span>Halal</span></div>
+    </div>
+  </div>
+
+  <div class="infos">
+    <div class="wrap">
+      <div class="case"><small>Ouvert</small><strong>Midi et soir</strong></div>
+      <div class="case"><small>Adresse</small><strong>Clos de l'Hers, Saint-Jory</strong></div>
+      <div class="case"><small>Téléphone</small><strong>09 50 17 98 95</strong></div>
+      <div class="case"><small>Commander</small><strong>À emporter en 1 clic</strong></div>
+    </div>
+  </div>
+
+  <section id="plats">
+    <div class="wrap">
+      <h2>Nos incontournables</h2>
+      <div class="filet"></div>
+      <p class="sous">Trois plats que les clients commandent le plus (exemples à remplacer par les vrais plats du restaurant).</p>
+      <div class="plats">
+        <article class="plat"><h3>Couscous royal <span class="prix">19 €</span></h3><p>Semoule fine, légumes du jour, agneau, poulet et merguez. Bouillon à volonté.</p></article>
+        <article class="plat"><h3>Tajine du jour <span class="prix">€€</span></h3><p>Mijoté lentement, servi avec du pain frais. Demandez le plat du jour.</p></article>
+        <article class="plat"><h3>Tacos &amp; kebab <span class="prix">€</span></h3><p>Pour le déjeuner pressé, sur place ou à emporter.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="carte" style="background:#fff">
+    <div class="wrap">
+      <h2>La carte</h2>
+      <div class="filet"></div>
+      <p class="sous">Lisible sur téléphone, mise à jour par le restaurant, sans PDF à télécharger.</p>
+      <div class="onglets" role="tablist" aria-label="Catégories de la carte">
+        <button role="tab" aria-selected="true">Couscous</button>
+        <button role="tab" aria-selected="false">Tajines</button>
+        <button role="tab" aria-selected="false">Grillades</button>
+        <button role="tab" aria-selected="false">Tacos &amp; kebab</button>
+        <button role="tab" aria-selected="false">Desserts</button>
+      </div>
+      <div>
+        <div class="ligne"><div><b>Couscous royal</b><span class="d">Agneau, poulet, merguez, légumes</span></div><span class="p">19 €</span></div>
+        <div class="ligne"><div><b>Couscous poulet</b><span class="d">Poulet rôti, légumes, pois chiches</span></div><span class="p">à définir</span></div>
+        <div class="ligne"><div><b>Couscous merguez</b><span class="d">Merguez grillées, légumes</span></div><span class="p">à définir</span></div>
+        <div class="ligne"><div><b>Couscous végétarien</b><span class="d">Sept légumes, pois chiches, raisins secs</span></div><span class="p">à définir</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="avis" class="avis">
+    <div class="wrap">
+      <h2>Ils en parlent</h2>
+      <div class="filet" style="background:var(--or)"></div>
+      <div class="note"><div class="gros">4,7</div><div><strong>sur 5 · n°1 des restaurants de Saint-Jory</strong><br><span style="color:#d8cfbd">d'après Tripadvisor</span></div></div>
+      <blockquote>« Un excellent couscous royal et de bonnes pâtisseries orientales. »<cite>Résumé d'un avis client – à remplacer par un avis réel avec accord de son auteur</cite></blockquote>
+    </div>
+  </section>
+
+  <section id="venir">
+    <div class="wrap venir">
+      <div>
+        <h2>Venir nous voir</h2>
+        <div class="filet"></div>
+        <p>9 Lotissement le Clos de l'Hers<br>31790 Saint-Jory</p>
+        <p style="margin:16px 0"><a class="btn btn-terre" href="tel:+33950179895">📞 09 50 17 98 95</a></p>
+        <table aria-label="Horaires (à confirmer avec le restaurant)">
+          <tr><td>Déjeuner</td><td>11h30 – 14h00</td></tr>
+          <tr><td>Dîner</td><td>18h00 – 22h00</td></tr>
+          <tr><td colspan="2" style="color:var(--gris);font-size:15px;border:0">Horaires à confirmer : les annuaires ne sont pas d'accord.</td></tr>
+        </table>
+      </div>
+      <div class="carte"><a class="btn btn-terre" href="#">📍 Ouvrir l'itinéraire</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">L'Oriental · Saint-Jory · Mentions légales · Protection des données<br>Maquette de démonstration réalisée à titre d'exemple.</div>
+</footer>
+
+<nav class="actions" aria-label="Actions rapides">
+  <a href="tel:+33950179895"><i>📞</i>Appeler</a>
+  <a href="#venir"><i>📍</i>Itinéraire</a>
+  <a class="main" href="#carte"><i>🍽️</i>La carte</a>
+</nav>
+</body>
+</html>
