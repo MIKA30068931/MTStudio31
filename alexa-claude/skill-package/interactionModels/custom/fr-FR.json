@@ -1,0 +1,49 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "assistant claude",
+      "intents": [
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        {
+          "name": "NewConversationIntent",
+          "slots": [],
+          "samples": [
+            "nouvelle conversation",
+            "on recommence",
+            "oublie tout",
+            "efface la conversation"
+          ]
+        },
+        {
+          "name": "AskClaudeIntent",
+          "slots": [{ "name": "question", "type": "AMAZON.SearchQuery" }],
+          "samples": [
+            "demande {question}",
+            "demande moi {question}",
+            "dis moi {question}",
+            "dis {question}",
+            "explique moi {question}",
+            "explique {question}",
+            "raconte moi {question}",
+            "je voudrais savoir {question}",
+            "j'aimerais savoir {question}",
+            "est ce que {question}",
+            "c'est quoi {question}",
+            "comment {question}",
+            "pourquoi {question}",
+            "quel est {question}",
+            "quelle est {question}",
+            "peux tu {question}",
+            "aide moi à {question}",
+            "question {question}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "fr-FR": {
+          "name": "Assistant Claude",
+          "summary": "Pose tes questions à Claude depuis ton enceinte Alexa.",
+          "description": "Un skill personnel qui relaie tes questions vocales à Claude.",
+          "examplePhrases": [
+            "Alexa, ouvre assistant claude",
+            "Alexa, demande à assistant claude pourquoi le ciel est bleu"
+          ],
+          "keywords": ["claude", "ia", "assistant"]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": ["FR"],
+      "testingInstructions": "Usage personnel.",
+      "category": "KNOWLEDGE_AND_TRIVIA"
+    },
+    "apis": {
+      "custom": {}
+    },
+    "manifestVersion": "1.0"
+  }
+}
