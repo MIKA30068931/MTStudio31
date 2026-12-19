@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stretchy Overview (Jake Welch)</title>
+<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>
+<style>body { margin: 0; padding: 16px; background: #222; color: #eee; font: 14px sans-serif; }</style>
+</head>
+<body>
+<script>
+/**
+ * Stretchy Overview (Jake Welch)
+ * Stretchy Overview: a tilted cover swings between two columns of stretchy text, then snaps into a summary with two ranked lists and two big stats. Run it from a local server (e.g. `npx http-server`) so the images can load.
+ *
+ * Edit CONFIG below to change the text, images, colors, fonts, sizes and timing.
+ */
+const totalFrames = 480 // clip length in frames (60fps)
+const FPS = 60
+const CANVAS_W = 360
+const CANVAS_H = 450
+let frameMs = 0 // time within the loop, in milliseconds
+
+const CONFIG = {
+  // Content
+  asset: "images/cover-1.jpg", // the cover that swings in and snaps to the top
+  leftTitle: "Top Artists",
+  leftItems: ["ML Buch", "Erika de Casier", "Matthew Halsall", "urika's bedroom", "Chanel Beads"],
+  rightTitle: "Top Songs",
+  rightItems: ["You Can't Always Get What You Want", "Fleshless Hand", "Sun In September", "Police Scanner", "XTC"],
+  leftHeader: "Minutes Listened",
+  leftStat: "32,182",
+  rightHeader: "Top Genre",
+  rightStat: "Ambient Jazz",
+  // Fonts (Google Fonts)
+  titleFont: {"family": "Figtree", "weight": 500},
+  itemFont: {"family": "Figtree", "weight": 700},
+  headerFont: {"family": "Figtree", "weight": 500},
+  statFont: {"family": "Figtree", "weight": 800},
+  // Colors
+  background: "#1b1a18",
+  listColor: "#fecb2f",
+  highlightColor: "#fecb2f",
+  // Sizes (percent of the canvas width)
+  titleSize: 3,
+  itemSize: 4.1,
+  rowSpacing: 1.25,
+  headerSize: 3,
+  statSize: 7.2,
+  assetSize: 57, // final cover size
+  movingSize: 48.5,
+  movingTextHeight: 100,
+  // Motion
+  animate: true, // false freezes on the final layout
+  speed: 162, // 100 = normal
+  movingTilt: 45, // degrees
+  turn: 46, // degrees
+  wobble: 54,
+  snapBounce: 63,
+  introSpeed: 48,
+  wobbleSpeed: 83,
+  bounceSpeed: 100,
+  dropSpeed: 55,
+  finalSnapSpeed: 100,
+  riseStart: 1700, // ms when the cover starts to rise
+  riseEnd: 4300, // ms when the cover has risen
+}
+
+// Fonts are { family, weight } and load from Google Fonts
+function loadFontSpec({ family, weight = 400 }) {
+  return loadFont(`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${weight}&display=swap`)
+}
+
+const ITEMS = 5;
+const ROWS = 8;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const PLACEHOLDER_ALPHA = 90;
+
+const MARGIN_X = 7.5,
+  MARGIN_Y = 6,
+  COL_GAP = 4.5;
+const GAP_LABEL = 3.2,
+  GAP_SECTION = 9,
+  GAP_HL = 3.4;
+const PLAY_EDGE = 0.4,
+  PLAY_GUT = 0.6;
+
+const CAP_CENTER = 0.36;
+const DESC_CHARS = /[gjpqyQ,;()[\]{}|_@$]/;
+const CAP_HEIGHT = 0.72;
+const TEX_RES = 8;
+const TEX_MAX = 4096;
+const TEX_PAD = 0.3;
+const ARC_STEPS = 10;
+const OFF_DUR = 0.35,
+  DROP_DUR = 0.9;
+const EXIT_PAD = 1.1;
+const WOBBLE_DEG = 14,
+  WOBBLE_HZ = 1.3,
+  SWAY_AMP = 0.03,
+  SWAY_HZ = 0.8;
+const SNAP_KICK = 160,
+  SNAP_MAX = 280;
+const CLOSE_TAU = 0.09,
+  CLOSE_LAG = 1.2;
+const PAIR_GAIN = 1.5,
+  PAIR_MIN = 6,
+  PAIR_MAX = 24;
+const SNAP_HZ = 1.9,
+  ZETA_STIFF = 0.35,
+  ZETA_LOOSE = 0.05;
+const HOLD_SAMPLES = 80;
+const PUSH_CLEAR = 0.12;
+const LAYER_Z = 0.01;
+const ASSET_Z = 0.5;
+
+const IN_SPREAD = 0.8,
+  IN_DUR_MIN = 0.8,
+  IN_DUR_MAX = 1.1;
+const SETTLE_DELAY = 0.05,
+  SETTLE_DUR = 0.6,
+  SETTLE_BACK = 1.5,
+  SETTLE_LEAD = 1.3,
+  SWAP_AT = 0.3;
+
+let inpAsset
+let inpTitleFont, inpItemFont, inpHeadFont, inpValFont
+
+let texLines = [[], []]
+let texSig = ""
+
+
+function rand01(i, k) {
+  const v = Math.sin(i * 127.1 + k * 311.7 + 74.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+function easeOutCubic(x) {
+  return 1 - pow(1 - x, 3);
+}
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2;
+}
+
+function easeInOutSine(x) {
+  return -(cos(PI * x) - 1) / 2;
+}
+
+function easeOutBack(x, c1 = 1.70158) {
+  const c3 = c1 + 1;
+  return 1 + c3 * pow(x - 1, 3) + c1 * pow(x - 1, 2);
+}
+
+function fitStr(str, font, size, maxW) {
+  if (font) textFont(font);
+  textSize(size);
+  if (!str.length || fontWidth(str) <= maxW) return str;
+  let s = str;
+  while (s.length > 1 && fontWidth(s.trimEnd() + "...") > maxW)
+    s = s.slice(0, -1);
+  return s.trimEnd() + "...";
+}
+
+function makeTex(str, size, font) {
+  if (font) textFont(font);
+  textSize(size);
+  const w = fontWidth(str);
+  const asc = textAscent(),
+    desc = textDescent();
+  const pad = size * TEX_PAD;
+  const tw = w + pad * 2,
+    th = asc + desc + pad * 2;
+  const r = min(TEX_RES, TEX_MAX / max(1, tw));
+  const g = createGraphics(max(2, ceil(tw * r)), max(2, ceil(th * r)));
+  g.pixelDensity(1);
+  g.clear();
+  if (font) g.textFont(font);
+  g.textSize(size * r);
+  g.textAlign(LEFT, BASELINE);
+  g.noStroke();
+  g.fill(255);
+  g.text(str, pad * r, (pad + asc) * r);
+  const drop = DESC_CHARS.test(str) ? desc : 0;
+  return { g, w, asc, desc, drop, pad, tw, th, size };
+}
+
+function scaleTex(tx, k) {
+  return {
+    g: tx.g,
+    w: tx.w * k,
+    asc: tx.asc * k,
+    desc: tx.desc * k,
+    drop: tx.drop * k,
+    pad: tx.pad * k,
+    tw: tx.tw * k,
+    th: tx.th * k,
+    size: tx.size * k,
+  };
+}
+
+function lineSpecs() {
+  const u = width / 100;
+  const ts = CONFIG.titleSize * u,
+    is = CONFIG.itemSize * u,
+    hs = CONFIG.headerSize * u,
+    vs = CONFIG.statSize * u;
+  const side = (title, items, head, val) => [
+    [title, inpTitleFont, ts],
+    ...items.map((s, i) => [s.trim().length ? i + 1 + " " + s.trim() : "", inpItemFont, is]),
+    [head, inpHeadFont, hs],
+    [val, inpValFont, vs],
+  ];
+  return [
+    side(
+      CONFIG.leftTitle,
+      CONFIG.leftItems,
+      CONFIG.leftHeader,
+      CONFIG.leftStat,
+    ),
+    side(
+      CONFIG.rightTitle,
+      CONFIG.rightItems,
+      CONFIG.rightHeader,
+      CONFIG.rightStat,
+    ),
+  ];
+}
+
+function specSig(specs) {
+  return (
+    width +
+    "|" +
+    height +
+    "|" +
+    specs.map((side) => side.map((l) => l[0] + "@" + l[2]).join("|")).join("||")
+  );
+}
+
+function buildTextures(specs, sig) {
+  const u = width / 100;
+  const colW = (width - 2 * MARGIN_X * u - COL_GAP * u) / 2;
+  texLines = specs.map((side) =>
+    side.map(([str, font, size], r) => {
+      const s = String(str).trim();
+      if (!s.length) return null;
+      const full = makeTex(s, size, font);
+      const isItem = r >= 1 && r <= ITEMS;
+      const cut = isItem ? fitStr(s, font, size, colW) : s;
+      const fin = cut !== s ? makeTex(cut, size, font) : full;
+      const fitK = isItem ? 1 : min(1, colW / max(1, full.w));
+      return { full, fin, fitK };
+    }),
+  );
+  texSig = sig;
+}
+
+async function setup() {
+  createCanvas(CANVAS_W, CANVAS_H, WEBGL)
+  pixelDensity(3)
+  noStroke()
+
+  inpTitleFont = await loadFontSpec(CONFIG.titleFont)
+  inpItemFont = await loadFontSpec(CONFIG.itemFont)
+  inpHeadFont = await loadFontSpec(CONFIG.headerFont)
+  inpValFont = await loadFontSpec(CONFIG.statFont)
+  inpAsset = await loadImage(CONFIG.asset)
+
+  const specs = lineSpecs()
+  buildTextures(specs, specSig(specs))
+}
+
+function coverOutline(cx, cy, hs, rc, rot) {
+  const pts = [];
+  const cc = hs - rc,
+    cr = cos(rot),
+    sr = sin(rot);
+  const corners = [
+    [1, 1, 0],
+    [-1, 1, HALF_PI],
+    [-1, -1, PI],
+    [1, -1, PI + HALF_PI],
+  ];
+  for (const [sx, sy, a0] of corners) {
+    for (let k = 0; k <= ARC_STEPS; k++) {
+      const a = a0 + (k / ARC_STEPS) * HALF_PI;
+      const lx = sx * cc + rc * cos(a),
+        ly = sy * cc + rc * sin(a);
+      pts.push([cx + lx * cr - ly * sr, cy + lx * sr + ly * cr]);
+    }
+  }
+  return pts;
+}
+
+function bandMaxX(poly, y0, y1) {
+  let m = -Infinity;
+  for (let k = 0; k < poly.length; k++) {
+    const a = poly[k],
+      b = poly[(k + 1) % poly.length];
+    const lo = max(y0, min(a[1], b[1])),
+      hi = min(y1, max(a[1], b[1]));
+    if (lo > hi) continue;
+    const dy = b[1] - a[1];
+    for (const y of [lo, hi]) {
+      const x =
+        abs(dy) < 1e-9 ? max(a[0], b[0]) : a[0] + ((y - a[1]) / dy) * (b[0] - a[0]);
+      if (x > m) m = x;
+    }
+  }
+  return m;
+}
+
+function drawTex(tx, xL, xR, cY, z) {
+  if (!tx || tx.w <= 0) return;
+  const sx = (xR - xL) / tx.w;
+  const x0 = xL - tx.pad * sx,
+    x1 = xR + tx.pad * sx;
+  if (x1 - x0 <= 0.01) return;
+  const upOff = tx.pad + tx.asc - CAP_CENTER * tx.size;
+  const dnOff = tx.desc + tx.pad + CAP_CENTER * tx.size;
+  textureMode(NORMAL);
+  texture(tx.g);
+  beginShape(TRIANGLE_STRIP);
+  vertex(x0, cY - upOff, z, 0, 0);
+  vertex(x0, cY + dnOff, z, 0, 1);
+  vertex(x1, cY - upOff, z, 1, 0);
+  vertex(x1, cY + dnOff, z, 1, 1);
+  endShape();
+}
+
+function drawAsset(x, y, sz, rot, z, fb) {
+  if (sz <= 0.5) return;
+  const a = inpAsset;
+  const iw = a ? a.origWidth || a.width || a.elt?.videoWidth || 0 : 0;
+  const ih = a ? a.origHeight || a.height || a.elt?.videoHeight || 0 : 0;
+  push();
+  translate(x, y, z);
+  rotate(rot);
+  if (iw > 2 && ih > 2) {
+    const sw = min(iw, ih);
+    noTint();
+    image(a, -sz / 2, -sz / 2, sz, sz, (iw - sw) / 2, (ih - sw) / 2, sw, sw);
+  } else {
+    fill(red(fb), green(fb), blue(fb), PLACEHOLDER_ALPHA);
+    rect(-sz / 2, -sz / 2, sz, sz);
+  }
+  pop();
+}
+
+function finalLayout(W, H, u) {
+  const mx = MARGIN_X * u,
+    my = MARGIN_Y * u,
+    cg = COL_GAP * u;
+  const colW = (W - 2 * mx - cg) / 2;
+  const colX = [-W / 2 + mx, -W / 2 + mx + colW + cg];
+  const sA = (CONFIG.assetSize / 100) * W;
+  const capT = CAP_HEIGHT * CONFIG.titleSize * u;
+  const iSz = CONFIG.itemSize * u;
+  const capI = CAP_HEIGHT * iSz;
+  const step = iSz * CONFIG.rowSpacing;
+  const capH = CAP_HEIGHT * CONFIG.headerSize * u;
+  const capV = CAP_HEIGHT * CONFIG.statSize * u;
+  const gL = GAP_LABEL * u,
+    gS = GAP_SECTION * u,
+    gH = GAP_HL * u;
+  const listH = capI + (ITEMS - 1) * step;
+  const total = sA + gS + capT + gL + listH + gS + capH + gH + capV;
+  const fv = min(1, (H - 2 * my) / max(1, total));
+  let y = (-total * fv) / 2;
+  const yA = y + (sA * fv) / 2;
+  y += (sA + gS) * fv;
+  const ys = [y + (capT * fv) / 2];
+  y += (capT + gL) * fv;
+  for (let k = 0; k < ITEMS; k++) ys.push(y + (capI * fv) / 2 + k * step * fv);
+  y += (listH + gS) * fv;
+  ys.push(y + (capH * fv) / 2);
+  y += (capH + gH) * fv;
+  ys.push(y + (capV * fv) / 2);
+  return { fv, colX, sA: sA * fv, yA, ys };
+}
+
+function draw() {
+  frameMs = (((frameCount - 1) % totalFrames) * 1000) / FPS
+  background(CONFIG.background);
+  noStroke();
+
+  const specs = lineSpecs();
+  const sig = specSig(specs);
+  if (sig !== texSig) buildTextures(specs, sig);
+
+  const W = width,
+    H = height,
+    u = W / 100;
+  const anim = CONFIG.animate;
+  const sf = max(0.01, CONFIG.speed / 100);
+  const ms = anim ? frameMs : 1e7;
+  const t = (ms / 1000) * sf;
+  const part = (sl) => max(0.01, sl / 100);
+  const spIntro = part(CONFIG.introSpeed),
+    spWob = part(CONFIG.wobbleSpeed),
+    spBounce = part(CONFIG.bounceSpeed),
+    spDrop = part(CONFIG.dropSpeed),
+    spSnap = part(CONFIG.finalSnapSpeed);
+  const offDur = OFF_DUR / spDrop,
+    dropDur = DROP_DUR / spDrop,
+    settleDelay = SETTLE_DELAY / spSnap,
+    settleDur = SETTLE_DUR / spSnap,
+    closeTau = CLOSE_TAU / spBounce;
+  const rise = { start: CONFIG.riseStart, end: CONFIG.riseEnd };
+  const riseLen = max(1, rise.end - rise.start);
+  const L = finalLayout(W, H, u);
+  const cList = color(CONFIG.listColor),
+    cHl = color(CONFIG.highlightColor);
+  const rowH = H / ROWS;
+  const boxP = rowH * (CONFIG.movingTextHeight / 100);
+  const sizeP = boxP / CAP_HEIGHT;
+  const sM = (CONFIG.movingSize / 100) * W;
+  const hM = sM / 2;
+  const rot0 = radians(CONFIG.movingTilt);
+  const y0 = H / 2 + hM * 1.6,
+    y1 = L.yA;
+  const turn = radians(CONFIG.turn);
+  const wob = CONFIG.wobble / 100;
+  const bounce = constrain(CONFIG.snapBounce / 100, 0, 1);
+  const zeta = lerp(ZETA_STIFF, ZETA_LOOSE, bounce);
+  const wS = TWO_PI * SNAP_HZ * spBounce,
+    wD = wS * sqrt(1 - zeta * zeta);
+  const yTop = -H / 2 - (hM * Math.SQRT2 + boxP * PUSH_CLEAR) * EXIT_PAD;
+  const poseAt = (mq) => {
+    const f = constrain((mq - rise.start) / riseLen, 0, 1);
+    const tt = (max(0, mq - rise.start) / 1000) * sf * spWob;
+    const env = min(1, f * 4);
+    return {
+      x: W * SWAY_AMP * wob * env * sin(TWO_PI * SWAY_HZ * tt),
+      y: lerp(y0, yTop, easeInOutSine(f)),
+      rot:
+        rot0 +
+        turn * easeInOutSine(f) +
+        radians(WOBBLE_DEG) * wob * env * sin(TWO_PI * WOBBLE_HZ * tt + 0.7),
+    };
+  };
+  const tauS = ((ms - rise.end) / 1000) * sf;
+  let aX = 0,
+    aCy = 0,
+    aRot = 0,
+    aSz = 0;
+  if (!anim || ms >= rise.end) {
+    const pe = poseAt(rise.end);
+    const eo = anim ? easeInOutCubic(constrain(tauS / offDur, 0, 1)) : 1;
+    const ed = anim
+      ? easeInOutCubic(constrain((tauS - offDur) / dropDur, 0, 1))
+      : 1;
+    const yAbove = -H / 2 - (L.sA / Math.SQRT2) * EXIT_PAD;
+    aX = lerp(pe.x, 0, eo);
+    aRot = lerp(pe.rot, round(pe.rot / TWO_PI) * TWO_PI, eo);
+    aSz = max(0, lerp(sM, L.sA, eo));
+    aCy = lerp(lerp(pe.y, yAbove, eo), y1, ed);
+  } else if (ms > rise.start) {
+    const pn = poseAt(ms);
+    aX = pn.x;
+    aCy = pn.y;
+    aRot = pn.rot;
+    aSz = sM;
+  }
+  let crushTop = -H / 2,
+    crush = 1;
+  if (anim && ms >= rise.end) {
+    const ext = (aSz / 2) * (abs(cos(aRot)) + abs(sin(aRot)));
+    crushTop = max(-H / 2, aCy + ext + boxP * PUSH_CLEAR);
+    crush = (H / 2 - crushTop) / H;
+  }
+  const mirror = (pl) => pl.map((q) => [-q[0], q[1]]);
+  const pcP = boxP * PUSH_CLEAR;
+  const samples = [];
+  if (anim && ms > rise.start) {
+    for (let i = 0; i <= HOLD_SAMPLES; i++) {
+      const tq = rise.start + (i / HOLD_SAMPLES) * riseLen;
+      const pz = poseAt(tq);
+      const pl = coverOutline(pz.x, pz.y, hM + pcP, pcP, pz.rot);
+      samples.push({ tq, polys: [mirror(pl), pl] });
+    }
+  }
+  const curPoly =
+    anim && ms > rise.start && ms < rise.end
+      ? (() => {
+          const pz = poseAt(ms);
+          const pl = coverOutline(pz.x, pz.y, hM + pcP, pcP, pz.rot);
+          return [mirror(pl), pl];
+        })()
+      : null;
+  const aIn = PLAY_GUT * u,
+    aOut = W / 2 - PLAY_EDGE * u;
+
+  const rows = [[], []];
+  for (let s = 0; s < 2; s++) {
+    for (let r = 0; r < ROWS; r++) {
+      const set = texLines[s][r];
+      if (!set) continue;
+      const j = r * 2 + s;
+      const pS = anim
+        ? constrain(
+            (tauS - offDur - dropDur - settleDelay) / settleDur,
+            0,
+            1,
+          )
+        : 1;
+      const tex = pS > SWAP_AT ? set.fin : set.full;
+      const kP = boxP / (CAP_HEIGHT * tex.size + tex.drop);
+      const ayP = -H / 2 + (r + 0.5) * rowH - (tex.drop * kP) / 2;
+      const kIn = anim
+        ? constrain(
+            (t * spIntro - IN_SPREAD * rand01(j, 0)) /
+              lerp(IN_DUR_MIN, IN_DUR_MAX, rand01(j, 1)),
+            0,
+            1,
+          )
+        : 1;
+      const lead = easeOutCubic(min(1, kIn * 1.4));
+      const trail = easeInOutCubic(kIn);
+      const off = W / 2 + sizeP;
+      const aInC = lerp(off, aIn, lead);
+      const aOutC = lerp(off + (aOut - aIn), aOut, trail);
+
+      let shove = 0,
+        solo = 0,
+        held = 0,
+        msRel = Infinity;
+      if (samples.length) {
+        const capPl = CAP_HEIGHT * tex.size * kP;
+        const b0 = ayP - capPl / 2,
+          b1 = ayP + capPl / 2 + tex.drop * kP;
+        let prev = 0,
+          vRel = 0,
+          env = 0,
+          envT = rise.start,
+          started = false;
+        const ease = (from, to) => exp(-((to - from) / 1000) * sf / closeTau);
+        for (let i = 0; i < samples.length; i++) {
+          const P = bandMaxX(samples[i].polys[s], b0, b1) - aIn;
+          if (samples[i].tq <= ms) {
+            env = max(env * ease(envT, samples[i].tq), max(0, P));
+            envT = samples[i].tq;
+          }
+          if (!started) {
+            if (P <= 0) continue;
+            started = true;
+          } else if (P <= 0) {
+            const t0 = samples[i - 1].tq,
+              dt = samples[i].tq - t0;
+            msRel = t0 + (prev / max(1e-6, prev - P)) * dt;
+            vRel = -constrain(
+              (prev - P) / max(1e-6, (dt / 1000) * sf),
+              SNAP_KICK * u,
+              SNAP_MAX * u,
+            );
+            break;
+          }
+          held = max(held, P);
+          prev = P;
+        }
+        const pNow = curPoly ? max(0, bandMaxX(curPoly[s], b0, b1) - aIn) : 0;
+        env = max(env * ease(envT, ms), pNow);
+        shove = env;
+        if (ms >= msRel) {
+          const tau = ((ms - msRel) / 1000) * sf;
+          solo = (vRel / wD) * exp(-zeta * wS * tau) * sin(wD * tau);
+        }
+      }
+      rows[s][r] = {
+        set,
+        j,
+        pS,
+        tex,
+        kP,
+        ayP,
+        aInC,
+        aOutC,
+        shove: shove + solo,
+        env: shove,
+        held,
+        msRel,
+      };
+    }
+  }
+
+  for (let r = 0; r < ROWS; r++) {
+    const lt = rows[0][r],
+      rt = rows[1][r];
+    if (!lt || !rt) continue;
+    const lRel = ms >= lt.msRel,
+      rRel = ms >= rt.msRel;
+    lt.shove = lt.env;
+    rt.shove = rt.env;
+    if (lRel && rRel) {
+      const tau = max(0, ((ms - max(lt.msRel, rt.msRel)) / 1000) * sf - closeTau * CLOSE_LAG);
+      const diff = lt.held - rt.held;
+      const amp =
+        (diff >= 0 ? 1 : -1) *
+        constrain(abs(diff) * PAIR_GAIN, PAIR_MIN * u, PAIR_MAX * u);
+      const jx = amp * exp(-zeta * wS * tau) * sin(wD * tau);
+      lt.shove = lt.env - jx;
+      rt.shove = rt.env + jx;
+    }
+    const xl = -(lt.aInC + lt.shove),
+      xr = rt.aInC + rt.shove;
+    if (xr - xl >= 2 * aIn) continue;
+    const mid = (xl + xr) / 2;
+    lt.shove = aIn - mid - lt.aInC;
+    rt.shove = mid + aIn - rt.aInC;
+  }
+
+  for (let s = 0; s < 2; s++) {
+    for (let r = 0; r < ROWS; r++) {
+      if (!rows[s][r]) continue;
+      const { set, pS, tex, kP, ayP, aInC, aOutC, shove } = rows[s][r];
+      const kF = L.fv * set.fitK;
+      const wF = set.fin.w * kF;
+      const xF = L.colX[s];
+      const aInF = s ? xF : -(xF + wF);
+      const aOutF = s ? xF + wF : -xF;
+      const eIn = pS > 0 ? easeOutBack(min(1, pS * SETTLE_LEAD), SETTLE_BACK) : 0;
+      const eP = pS > 0 ? easeOutBack(pS, SETTLE_BACK) : 0;
+      let aI = lerp(aInC + shove, aInF, eIn),
+        aO = lerp(aOutC, aOutF, eP);
+      const ay = lerp(crushTop + (ayP + H / 2) * crush, L.ys[r], eP);
+      const k = max(0.01, lerp(kP * crush, kF, eP));
+      if (aSz > 0) {
+        const capC = CAP_HEIGHT * tex.size * k;
+        const pc = capC * PUSH_CLEAR;
+        const pl = coverOutline(aX, aCy, aSz / 2 + pc, pc, aRot);
+        const wx = bandMaxX(
+          s ? pl : mirror(pl),
+          ay - capC / 2,
+          ay + capC / 2 + tex.drop * k,
+        );
+        if (wx > aI) {
+          aI = wx;
+          aO = max(aO, aI + capC);
+        }
+      }
+      aO = max(aO, aI + CAP_HEIGHT * tex.size * k);
+      const xL = s ? aI : -aO,
+        xR = s ? aO : -aI;
+
+      const c = r >= ITEMS + 1 ? cHl : cList;
+      tint(red(c), green(c), blue(c), alpha(c));
+      drawTex(scaleTex(tex, k), xL, xR, ay, (s * ROWS + r) * LAYER_Z);
+    }
+  }
+  noTint();
+
+  if (aSz > 0) drawAsset(aX, aCy, aSz, aRot, ASSET_Z, cList);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stretchy Highlight (Jake Welch)</title>
+<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>
+<style>body { margin: 0; padding: 16px; background: #222; color: #eee; font: 14px sans-serif; }</style>
+</head>
+<body>
+<script>
+/**
+ * Stretchy Highlight (Jake Welch)
+ * Stretchy Highlight: a headline ribbon catches a falling cover image, bounces, then lets it drop to the center and grow while the name and stat fade in below. Run it from a local server (e.g. `npx http-server`) so the images can load.
+ *
+ * Edit CONFIG below to change the text, images, colors, fonts, sizes and timing.
+ */
+const totalFrames = 420 // clip length in frames (60fps)
+const FPS = 60
+const CANVAS_W = 360
+const CANVAS_H = 450
+let frameMs = 0 // time within the loop, in milliseconds
+
+const CONFIG = {
+  // Text
+  headline: "My Top Artist",
+  name: "ML Buch",
+  stat: "1,546 minutes listened",
+  cover: "images/cover-1.jpg", // square image; cropped to a square
+  // Fonts (Google Fonts)
+  headlineFont: {"family": "Inter", "weight": 700},
+  nameFont: {"family": "Inter", "weight": 700},
+  statFont: {"family": "Inter", "weight": 500},
+  // Colors
+  background: "#1b1a18",
+  headlineColor: "#ffbfd6",
+  nameColor: "#ffffff",
+  statColor: "#ffffff",
+  // Sizes (percent of the shorter canvas side)
+  headlineSize: 11.5,
+  movingTextSize: 3.7, // headline size while it is stretched
+  coverSize: 62.3,
+  caughtSize: 48, // cover size while caught, as % of coverSize
+  nameSize: 10.5,
+  statSize: 4.1,
+  // Motion
+  dropTilt: 10, // degrees
+  catchDepth: 118, // how far the ribbon sags
+  bendIntensity: 61,
+  bounce: 47, // 0-100
+  animate: true, // false freezes on the final layout
+  speed: 109, // 100 = normal
+  holdTime: 1.1, // seconds the cover is held before it drops
+}
+
+// Fonts are { family, weight } and load from Google Fonts
+function loadFontSpec({ family, weight = 400 }) {
+  return loadFont(`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${weight}&display=swap`)
+}
+
+const PLACEHOLDER_ALPHA = 90;
+
+const MARGIN = 6;
+const CAP_CENTER = 0.36;
+const CAP_HEIGHT = 0.72;
+
+const TEX_RES = 8;
+const TEX_MAX = 4096;
+const TEX_PAD = 0.3;
+const FOLD_LIMIT = 0.85;
+
+const WRAP_ARC_STEPS = 14;
+const WRAP_OFFSET = 1.15;
+const WRAP_CORNER = 1.4,
+  WRAP_CORNER_HUG = 1.15;
+const WRAP_SMOOTH = 1.0,
+  WRAP_SMOOTH_HUG = 1.0;
+const WRAP_SIDE = 0.3,
+  WRAP_SIDE_MAX = 0.65;
+const WRAP_DS = 0.05;
+const WRAP_MAX_STEPS = 1200;
+const LAYER_Z = 0.02;
+
+const GAP_HEAD = 4.5,
+  GAP_NAME = 5,
+  GAP_STAT = 0.45;
+const DROP_FRAC = 0.22;
+
+const TEXT_IN_DUR = 1.1;
+const FALL_START = 0.8,
+  FALL_DUR = 0.6;
+const CATCH_HZ = 1.4,
+  CATCH_IMPACT = 1.2;
+const ZETA_STIFF = 0.7,
+  ZETA_LOOSE = 0.12;
+const SPIN_HZ = 1.1,
+  SPIN_DAMP = 0.3;
+const DROP_DUR = 0.45;
+const LAND_HZ = 2.2,
+  LAND_DAMP = 0.45,
+  LAND_MIN = 0.15,
+  LAND_MAX = 0.6;
+const RISE_DUR = 0.45,
+  RISE_BACK = 1.2,
+  FLATTEN_DUR = 0.3;
+const VIB_START = 0.28,
+  VIB_ONSET = 0.05,
+  VIB_HZ = 6,
+  VIB_HZ2 = 9.5,
+  VIB_MIX = 0.35,
+  VIB_DECAY = 0.22,
+  VIB_AMP_MIN = 0.3,
+  VIB_AMP_MAX = 0.9,
+  VIB_SAMPLES = 64;
+const GROW_AT = 1.0,
+  GROW_DUR = 0.9;
+const SHRINK_DUR = 0.65,
+  SHRINK_BACK = 1.4;
+const SHRINK_AT = GROW_AT + GROW_DUR - SHRINK_DUR;
+const NAME_DELAY = 0.1,
+  STAT_DELAY = 0.25,
+  FADE_RISE = 3;
+
+let inpCover
+let inpHeadFont, inpNameFont, inpStatFont
+
+let texHead = null,
+  texName = null,
+  texStat = null
+
+
+function easeOutCubic(x) {
+  return 1 - pow(1 - x, 3);
+}
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2;
+}
+
+function easeInOutQuart(x) {
+  return x < 0.5 ? 8 * x * x * x * x : 1 - pow(-2 * x + 2, 4) / 2;
+}
+
+function easeInOutSine(x) {
+  return -(cos(PI * x) - 1) / 2;
+}
+
+function easeOutBack(x, c1 = 1.70158) {
+  const c3 = c1 + 1;
+  return 1 + c3 * pow(x - 1, 3) + c1 * pow(x - 1, 2);
+}
+
+function makeTex(str, size, font, col) {
+  if (font) textFont(font);
+  textSize(size);
+  const w = str.length ? fontWidth(str) : 0;
+  const asc = textAscent(),
+    desc = textDescent();
+  const pad = size * TEX_PAD;
+  const tw = w + pad * 2,
+    th = asc + desc + pad * 2;
+  const r = min(TEX_RES, TEX_MAX / max(1, tw));
+  const g = createGraphics(max(2, ceil(tw * r)), max(2, ceil(th * r)));
+  g.pixelDensity(1);
+  g.clear();
+  if (font) g.textFont(font);
+  g.textSize(size * r);
+  g.textAlign(LEFT, BASELINE);
+  g.noStroke();
+  g.fill(col);
+  g.text(str, pad * r, (pad + asc) * r);
+  return { g, w, asc, desc, pad, tw, th, size };
+}
+
+function scaleTex(tx, k) {
+  return {
+    g: tx.g,
+    w: tx.w * k,
+    asc: tx.asc * k,
+    desc: tx.desc * k,
+    pad: tx.pad * k,
+    tw: tx.tw * k,
+    th: tx.th * k,
+    size: tx.size * k,
+  };
+}
+
+function texFor(str, sizePct, font, col) {
+  str = str.trim()
+  if (!str.length) return null
+  const u = min(width, height) / 100
+  return makeTex(str, sizePct * u, font, color(col))
+}
+
+function buildTextures() {
+  texHead = texFor(CONFIG.headline, CONFIG.headlineSize, inpHeadFont, CONFIG.headlineColor)
+  texName = texFor(CONFIG.name, CONFIG.nameSize, inpNameFont, CONFIG.nameColor)
+  texStat = texFor(CONFIG.stat, CONFIG.statSize, inpStatFont, CONFIG.statColor)
+}
+
+async function setup() {
+  createCanvas(CANVAS_W, CANVAS_H, WEBGL)
+  pixelDensity(3)
+  noStroke()
+
+  inpHeadFont = await loadFontSpec(CONFIG.headlineFont)
+  inpNameFont = await loadFontSpec(CONFIG.nameFont)
+  inpStatFont = await loadFontSpec(CONFIG.statFont)
+  inpCover = await loadImage(CONFIG.cover)
+
+  buildTextures()
+}
+
+function boxBlur(a, rad) {
+  const n = a.length;
+  const pre = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + a[i];
+  for (let i = 0; i < n; i++) {
+    const lo = max(0, i - rad),
+      hi = min(n - 1, i + rad);
+    a[i] = (pre[hi + 1] - pre[lo]) / (hi - lo + 1);
+  }
+}
+
+function coverOutline(cx, cy, hs, rc, rot) {
+  const pts = [];
+  const cc = hs - rc,
+    cr = cos(rot),
+    sr = sin(rot);
+  const corners = [
+    [1, 1, 0],
+    [-1, 1, HALF_PI],
+    [-1, -1, PI],
+    [1, -1, PI + HALF_PI],
+  ];
+  for (const [sx, sy, a0] of corners) {
+    for (let k = 0; k <= WRAP_ARC_STEPS; k++) {
+      const a = a0 + (k / WRAP_ARC_STEPS) * HALF_PI;
+      const lx = sx * cc + rc * cos(a),
+        ly = sy * cc + rc * sin(a);
+      pts.push([cx + lx * cr - ly * sr, cy + lx * sr + ly * cr]);
+    }
+  }
+  return pts;
+}
+
+function wireShape(xL, xR, ay, outline, wrap) {
+  const span = max(1e-6, xR - xL),
+    eps = span * 1e-4;
+  const pts = outline.filter((q) => q[0] > xL + eps && q[0] < xR - eps);
+  pts.push([xL, ay], [xR, ay]);
+  pts.sort((a, b) => a[0] - b[0]);
+  const hull = [];
+  for (const q of pts) {
+    while (hull.length >= 2) {
+      const o = hull[hull.length - 2],
+        a = hull[hull.length - 1];
+      const cr = (a[0] - o[0]) * (q[1] - o[1]) - (a[1] - o[1]) * (q[0] - o[0]);
+      if (cr >= 0) hull.pop();
+      else break;
+    }
+    hull.push(q);
+  }
+  const norm = (list) => list.map((q) => [(q[0] - xL) / span, q[1] - ay]);
+  if (hull.length <= 2 || wrap <= 0) return norm(hull);
+  const yCut = lerp(min(hull[1][1], hull[hull.length - 2][1]), ay, wrap);
+  const n = outline.length;
+  const below = outline.map((q) => q[1] >= yCut);
+  const s0 = below.findIndex((v, i) => v && !below[(i - 1 + n) % n]);
+  if (s0 < 0) return norm(hull);
+  const cut = (a, b) => {
+    const f = (yCut - a[1]) / (b[1] - a[1] || 1e-9);
+    return [lerp(a[0], b[0], f), yCut];
+  };
+  const run = [cut(outline[(s0 - 1 + n) % n], outline[s0])];
+  let i = s0;
+  do {
+    run.push(outline[i]);
+    i = (i + 1) % n;
+  } while (below[i] && i !== s0);
+  run.push(cut(outline[(i - 1 + n) % n], outline[i]));
+  if (run[0][0] > run[run.length - 1][0]) run.reverse();
+  const mid = run.filter((q) => q[0] > xL + eps && q[0] < xR - eps);
+  return norm([[xL, ay], ...mid, [xR, ay]]);
+}
+
+function shapeAt(shape, f) {
+  for (let k = 1; k < shape.length; k++) {
+    if (f <= shape[k][0]) {
+      const a = shape[k - 1],
+        b = shape[k];
+      return lerp(a[1], b[1], (f - a[0]) / max(1e-9, b[0] - a[0]));
+    }
+  }
+  return 0;
+}
+
+function wirePath(shape, xL, xR, ay, ky) {
+  const raw = [];
+  let acc = xL,
+    px = xL,
+    py = ay;
+  for (const [f, dy] of shape) {
+    const x = lerp(xL, xR, f),
+      y = ay + dy * ky;
+    acc += dist(px, py, x, y);
+    raw.push([acc, x, y]);
+    px = x;
+    py = y;
+  }
+  return { raw, xLc: xL, xRc: xR, bump: acc - xL, extra: acc - xR, ay };
+}
+
+function buildPath(tx, xL, xR, path, smooth) {
+  if (!tx || tx.w <= 0) return null;
+  const sx = (xR - xL) / tx.w;
+  const x0 = xL - tx.pad * sx,
+    x1 = xR + tx.pad * sx;
+  if (x1 - x0 <= 0.01) return null;
+  const hc = CAP_HEIGHT * tx.size;
+  const raw = path.raw;
+  const toU = (x) =>
+    x <= path.xLc
+      ? x
+      : x >= path.xRc
+        ? x + path.extra
+        : path.xLc +
+          ((x - path.xLc) / max(0.001, path.xRc - path.xLc)) * path.bump;
+  const u0 = toU(x0),
+    len = toU(x1) - u0;
+  if (len <= 0.01) return null;
+  const n = ceil(len / max(len / WRAP_MAX_STEPS, tx.size * WRAP_DS));
+  const ds = len / n;
+  const kr = max(1, round((hc * smooth) / ds));
+  const m = kr * 3 + 1;
+  const total = n + 2 * m + 1;
+  const xs = new Float64Array(total),
+    ys = new Float64Array(total);
+  const uFirst = raw[0][0],
+    uLast = raw[raw.length - 1][0];
+  let j = 1;
+  for (let k = 0; k < total; k++) {
+    const uq = u0 + (k - m) * ds;
+    if (uq <= uFirst) {
+      xs[k] = uq;
+      ys[k] = path.ay;
+    } else if (uq >= uLast) {
+      xs[k] = uq - path.extra;
+      ys[k] = path.ay;
+    } else {
+      while (raw[j][0] < uq) j++;
+      const a = raw[j - 1],
+        b = raw[j];
+      const f = (uq - a[0]) / max(1e-6, b[0] - a[0]);
+      xs[k] = lerp(a[1], b[1], f);
+      ys[k] = lerp(a[2], b[2], f);
+    }
+  }
+  for (let p = 0; p < 3; p++) {
+    boxBlur(xs, kr);
+    boxBlur(ys, kr);
+  }
+  return { xs, ys, m, n, total, kr };
+}
+
+function drawPath(tx, pth, z) {
+  if (!pth) return;
+  const { xs, ys, m, n, total, kr } = pth;
+  boxBlur(ys, kr);
+  const upOff = tx.pad + tx.asc - CAP_CENTER * tx.size;
+  const dnOff = tx.desc + tx.pad + CAP_CENTER * tx.size;
+  const arcS = new Float64Array(total);
+  for (let k = 1; k < total; k++) {
+    arcS[k] = arcS[k - 1] + Math.hypot(xs[k] - xs[k - 1], ys[k] - ys[k - 1]);
+  }
+  const tgX = new Float64Array(total),
+    tgY = new Float64Array(total),
+    bend = new Float64Array(total);
+  for (let k = 1; k < total - 1; k++) {
+    const gx = xs[k + 1] - xs[k - 1],
+      gy = ys[k + 1] - ys[k - 1];
+    const gl = Math.hypot(gx, gy) || 1;
+    tgX[k] = gx / gl;
+    tgY[k] = gy / gl;
+  }
+  for (let k = 2; k < total - 2; k++) {
+    const sd = arcS[k + 1] - arcS[k - 1];
+    const cr = tgX[k - 1] * tgY[k + 1] - tgY[k - 1] * tgX[k + 1];
+    bend[k] = sd > 1e-6 ? cr / sd : 0;
+  }
+  boxBlur(bend, 2);
+  const s0 = arcS[m],
+    s1 = arcS[m + n];
+  let q = m;
+  textureMode(NORMAL);
+  texture(tx.g);
+  beginShape(TRIANGLE_STRIP);
+  for (let k = 0; k <= n; k++) {
+    const target = s0 + (k / n) * (s1 - s0);
+    while (q < m + n && arcS[q + 1] < target) q++;
+    const f = constrain(
+      (target - arcS[q]) / max(1e-6, arcS[q + 1] - arcS[q]),
+      0,
+      1,
+    );
+    const px = lerp(xs[q], xs[q + 1], f),
+      py = lerp(ys[q], ys[q + 1], f);
+    let tgx = lerp(xs[q + 1] - xs[q - 1], xs[q + 2] - xs[q], f),
+      tgy = lerp(ys[q + 1] - ys[q - 1], ys[q + 2] - ys[q], f);
+    const tl = Math.hypot(tgx, tgy) || 1;
+    tgx /= tl;
+    tgy /= tl;
+    const kv = lerp(bend[q], bend[q + 1], f);
+    const up = kv < 0 ? min(upOff, FOLD_LIMIT / -kv) : upOff;
+    const dn = kv > 0 ? min(dnOff, FOLD_LIMIT / kv) : dnOff;
+    const uu = k / n;
+    vertex(px + tgy * up, py - tgx * up, z, uu, 0);
+    vertex(px - tgy * dn, py + tgx * dn, z, uu, 1);
+  }
+  endShape();
+}
+
+function drawTex(tx, xL, xR, cY, z) {
+  if (!tx || tx.w <= 0) return;
+  const sx = (xR - xL) / tx.w;
+  const x0 = xL - tx.pad * sx,
+    x1 = xR + tx.pad * sx;
+  if (x1 - x0 <= 0.01) return;
+  const upOff = tx.pad + tx.asc - CAP_CENTER * tx.size;
+  const dnOff = tx.desc + tx.pad + CAP_CENTER * tx.size;
+  textureMode(NORMAL);
+  texture(tx.g);
+  beginShape(TRIANGLE_STRIP);
+  vertex(x0, cY - upOff, z, 0, 0);
+  vertex(x0, cY + dnOff, z, 0, 1);
+  vertex(x1, cY - upOff, z, 1, 0);
+  vertex(x1, cY + dnOff, z, 1, 1);
+  endShape();
+}
+
+function drawCover(y, sz, rot, z, fb) {
+  const a = inpCover;
+  const iw = a ? a.origWidth || a.width || a.elt?.videoWidth || 0 : 0;
+  const ih = a ? a.origHeight || a.height || a.elt?.videoHeight || 0 : 0;
+  push();
+  translate(0, y, z);
+  rotate(rot);
+  if (iw > 2 && ih > 2) {
+    const sw = min(iw, ih);
+    noTint();
+    image(a, -sz / 2, -sz / 2, sz, sz, (iw - sw) / 2, (ih - sw) / 2, sw, sw);
+  } else {
+    fill(red(fb), green(fb), blue(fb), PLACEHOLDER_ALPHA);
+    rect(-sz / 2, -sz / 2, sz, sz);
+  }
+  pop();
+}
+
+function draw() {
+  frameMs = (((frameCount - 1) % totalFrames) * 1000) / FPS
+  background(CONFIG.background);
+  noStroke();
+
+  const W = width,
+    H = height,
+    u = min(W, H) / 100,
+    mg = MARGIN * u;
+  const anim = CONFIG.animate;
+  const sf = max(0.01, CONFIG.speed / 100);
+  const ms = anim ? frameMs : 1e7;
+  const t = (ms / 1000) * sf;
+  const bounce = constrain(CONFIG.bounce / 100, 0, 1);
+  const fsP = CONFIG.movingTextSize * u;
+  const rot0 = radians(CONFIG.dropTilt);
+
+  const fitW = (tx) => (tx ? min(1, (W - 2 * mg) / max(1, tx.w)) : 0);
+  let kHead = fitW(texHead),
+    kName = fitW(texName),
+    kStat = fitW(texStat);
+  let s = CONFIG.coverSize * u;
+  let hH = texHead ? CAP_HEIGHT * texHead.size * kHead : 0;
+  let hN = texName ? CAP_HEIGHT * texName.size * kName : 0;
+  let hS = texStat ? CAP_HEIGHT * texStat.size * kStat : 0;
+  let gHead = texHead ? GAP_HEAD * u : 0;
+  let gName = GAP_NAME * u;
+  let gStat = texName ? GAP_STAT * texName.size * kName : gName;
+  const total =
+    hH +
+    gHead +
+    s +
+    (texName ? gName + hN : 0) +
+    (texStat ? (texName ? gStat : gName) + hS : 0);
+  const fv = min(1, (H - 2 * mg) / max(1, total));
+  kHead *= fv;
+  kName *= fv;
+  kStat *= fv;
+  s *= fv;
+  hH *= fv;
+  hN *= fv;
+  hS *= fv;
+  gHead *= fv;
+  gName *= fv;
+  gStat *= fv;
+
+  const top = (-total * fv) / 2;
+  const yHead = top + hH / 2;
+  const yCover = top + hH + gHead + s / 2;
+  let yy = yCover + s / 2;
+  let yName = 0,
+    yStat = 0;
+  if (texName) {
+    yy += gName;
+    yName = yy + hN / 2;
+    yy += hN;
+  }
+  if (texStat) {
+    yy += texName ? gStat : gName;
+    yStat = yy + hS / 2;
+  }
+
+  const sP = (s * CONFIG.caughtSize) / 100;
+  const bend = CONFIG.bendIntensity / 100;
+  const hug = constrain(bend, 0, 1);
+  const wrap =
+    bend <= 1
+      ? WRAP_SIDE * bend
+      : lerp(WRAP_SIDE, WRAP_SIDE_MAX, min(1, bend - 1));
+  const d = 0.5 * CAP_HEIGHT * fsP * WRAP_OFFSET;
+  const hs = sP / 2 + d;
+  const rc = min(
+    hs,
+    max(d, CAP_HEIGHT * fsP * lerp(WRAP_CORNER, WRAP_CORNER_HUG, hug)),
+  );
+  const sag = (CONFIG.catchDepth / 100) * sP;
+  const ay = yCover - DROP_FRAC * s + sP / 2 + d - sag;
+  const ext = (r) => (hs - rc) * (abs(cos(r)) + abs(sin(r))) + rc;
+
+  const tC = FALL_START + FALL_DUR;
+  const yStart = -H / 2 - ext(rot0) - d;
+  const zeta = lerp(ZETA_STIFF, ZETA_LOOSE, bounce);
+  const wC = TWO_PI * CATCH_HZ,
+    wCd = wC * sqrt(1 - zeta * zeta);
+  const wS = TWO_PI * SPIN_HZ;
+  const pose = (tq) => {
+    if (tq < tC) {
+      const f = constrain((tq - FALL_START) / FALL_DUR, 0, 1);
+      const r = rot0 * (0.4 + 0.6 * f);
+      return { y: lerp(yStart, ay - ext(rot0), f * f), rot: r };
+    }
+    const tau = tq - tC;
+    const e = exp(-zeta * wC * tau);
+    const r = rot0 * exp(-SPIN_DAMP * wS * tau) * cos(wS * tau);
+    const dl =
+      sag * (1 - e * cos(wCd * tau)) +
+      sag * CATCH_IMPACT * (0.5 + bounce) * e * sin(wCd * tau);
+    return { y: ay - ext(r) + dl, rot: r };
+  };
+
+  const relMs = (tC / sf + CONFIG.holdTime) * 1000;
+  const tr = ((ms - relMs) / 1000) * sf;
+  const rel = pose((relMs / 1000) * sf);
+
+  const yFloor = yCover + s / 2;
+  let cy,
+    crot,
+    csz = s;
+  if (tr <= 0) {
+    const p = pose(t);
+    cy = p.y;
+    crot = p.rot;
+    csz = sP;
+  } else if (tr < DROP_DUR) {
+    const f = tr / DROP_DUR;
+    cy = lerp(rel.y, yFloor - sP / 2, f * f);
+    crot = lerp(rel.rot, 0, easeInOutSine(f));
+    csz = sP;
+  } else {
+    const wL = TWO_PI * LAND_HZ;
+    const v = (2 * (yFloor - sP / 2 - rel.y)) / DROP_DUR;
+    const tl = tr - DROP_DUR;
+    crot = 0;
+    csz = lerp(
+      sP,
+      s,
+      easeInOutQuart(constrain((tr - GROW_AT) / GROW_DUR, 0, 1)),
+    );
+    cy =
+      yFloor -
+      csz / 2 +
+      (v / wL) *
+        lerp(LAND_MIN, LAND_MAX, bounce) *
+        exp(-LAND_DAMP * wL * tl) *
+        sin(wL * tl);
+  }
+  drawCover(cy, csz, crot, 0, color(CONFIG.headlineColor));
+
+  if (texHead) {
+    const kP = fsP / texHead.size;
+    const wP = texHead.w * kP;
+    const kIn = constrain(t / TEXT_IN_DUR, 0, 1);
+    const xRin = lerp(-W / 2 - fsP, W / 2, easeOutCubic(min(1, kIn * 1.4)));
+    const xLin = lerp(-W / 2 - fsP - wP, -W / 2, easeInOutCubic(kIn));
+    const eR =
+      tr > 0 ? easeOutBack(constrain(tr / RISE_DUR, 0, 1), RISE_BACK) : 0;
+    const eS =
+      tr > SHRINK_AT
+        ? easeOutBack(
+            constrain((tr - SHRINK_AT) / SHRINK_DUR, 0, 1),
+            SHRINK_BACK,
+          )
+        : 0;
+    const wF = texHead.w * kHead;
+    const xL = lerp(xLin, -wF / 2, eS),
+      xR = lerp(xRin, wF / 2, eS);
+    const ty = lerp(ay, yHead, eR);
+    const tx = scaleTex(texHead, max(0.01, lerp(kP, kHead, eS)));
+    let path;
+    if (tr <= 0) {
+      const shape = wireShape(xLin, xRin, ay, coverOutline(0, cy, hs, rc, crot), wrap);
+      path = wirePath(shape, xL, xR, ty, 1);
+    } else {
+      const caught = wireShape(
+        -W / 2,
+        W / 2,
+        ay,
+        coverOutline(0, rel.y, hs, rc, rel.rot),
+        wrap,
+      );
+      const flat = 1 - easeOutCubic(constrain(tr / FLATTEN_DUR, 0, 1));
+      const tv = tr - VIB_START;
+      const amp =
+        tv > 0
+          ? fsP *
+            lerp(VIB_AMP_MIN, VIB_AMP_MAX, bounce) *
+            min(1, tv / VIB_ONSET) *
+            exp(-tv / VIB_DECAY)
+          : 0;
+      const shape = [];
+      for (let k = 0; k <= VIB_SAMPLES; k++) {
+        const f = k / VIB_SAMPLES;
+        const vib =
+          sin(PI * f) * sin(TWO_PI * VIB_HZ * tv) +
+          VIB_MIX * sin(TWO_PI * f) * sin(TWO_PI * VIB_HZ2 * tv);
+        shape.push([f, shapeAt(caught, f) * flat + amp * vib]);
+      }
+      path = wirePath(shape, xL, xR, ty, (xR - xL) / W);
+    }
+    noTint();
+    drawPath(
+      tx,
+      buildPath(tx, xL, xR, path, lerp(WRAP_SMOOTH, WRAP_SMOOTH_HUG, hug)),
+      LAYER_Z,
+    );
+  }
+
+  const details = [
+    [texName, kName, yName, NAME_DELAY],
+    [texStat, kStat, yStat, STAT_DELAY],
+  ];
+  for (const [tex, k, y, delay] of details) {
+    if (!tex) continue;
+    const a = easeOutCubic(
+      constrain((tr - SHRINK_AT - delay) / (SHRINK_DUR - delay), 0, 1),
+    );
+    if (a <= 0) continue;
+    const sc = scaleTex(tex, k);
+    tint(255, 255 * a);
+    drawTex(sc, -sc.w / 2, sc.w / 2, y + FADE_RISE * u * (1 - a), 2 * LAYER_Z);
+  }
+  noTint();
+}
+</script>
+</body>
+</html>

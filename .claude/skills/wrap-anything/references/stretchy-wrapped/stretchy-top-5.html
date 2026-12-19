@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stretchy Top 5 (Jake Welch)</title>
+<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>
+<style>body { margin: 0; padding: 16px; background: #222; color: #eee; font: 14px sans-serif; }</style>
+</head>
+<body>
+<script>
+/**
+ * Stretchy Top 5 (Jake Welch)
+ * Stretchy Top 5: five rows of text and covers float and stretch like rubber bands, then settle into a tidy ranked list. Run it from a local server (e.g. `npx http-server`) so the images can load.
+ *
+ * Edit CONFIG below to change the text, images, colors, fonts, sizes and timing.
+ */
+const totalFrames = 540 // clip length in frames (60fps)
+const FPS = 60
+const CANVAS_W = 360
+const CANVAS_H = 450
+let frameMs = 0 // time within the loop, in milliseconds
+
+const CONFIG = {
+  // Text
+  title: "Top 5 Albums of 2026",
+  items: ["Distinto, Diferente", "Happy Today", "Life Stories", "Lifetime", "Skinned"], // one per row (1 is the top)
+  subtexts: ["Afro-Cuban All Stars", "Jeff Parker", "Ebo Taylor", "Erika de Casier", "ML Buch"], // optional line under each item, "" for none
+  images: ["images/album-1.jpg", "images/album-2.jpg", "images/album-3.jpg", "images/album-4.jpg", "images/album-5.jpg"], // one square image per row
+  // Fonts (Google Fonts)
+  titleFont: {"family": "Inter", "weight": 700},
+  itemFont: {"family": "Inter", "weight": 500},
+  subtextFont: {"family": "Inter", "weight": 500},
+  // Colors
+  background: "#1b1a18",
+  titleColor: "#fce371",
+  textColor: "#ffffff",
+  numberColor: "#09ff1a",
+  subtextColor: "rgba(255, 255, 255, 0.75)",
+  // Sizes (percent of the shorter canvas side)
+  titleSize: 7.2,
+  itemSize: 5.1,
+  subtextSize: 4.1,
+  mediaSize: 17.3,
+  rowSpacing: 3.8,
+  // Motion
+  animate: true, // false freezes on the final list
+  speed: 100, // 100 = normal
+  motionAmount: 100,
+  bendIntensity: 85,
+  stretchRatio: 100,
+  turnAngle: 45,
+  seed: 1, // change for a different float pattern
+  settleStart: 4967, // ms when the rows start settling into the list
+  settleEnd: 5900, // ms when the list is fully settled
+}
+
+// Fonts are { family, weight } and load from Google Fonts
+function loadFontSpec({ family, weight = 400 }) {
+  return loadFont(`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${weight}&display=swap`)
+}
+
+const ROWS = 5;
+
+
+
+
+
+
+
+
+
+
+
+const MARGIN = 5;
+
+const CAP_CENTER = 0.36;
+const CAP_HEIGHT = 0.72;
+const NUM_GAP = 0.5;
+const TEXT_GAP = 0.8;
+
+const TEX_RES = 8;
+const TEX_MAX = 4096;
+const TEX_PAD = 0.3;
+const COLS = 160;
+const FOLD_LIMIT = 0.85;
+const BEND_DIP_W = 0.4,
+  BEND_DIP_STEPS = 16,
+  BEND_DIP_RUN = 0.45,
+  BEND_DIP_SLOPE = 2.6,
+  BEND_CORNER = 1.8,
+  BEND_CORNER_STEPS = 10;
+const STRETCH_TAB = 256,
+  STRETCH_RAMP = 0.06,
+  STRETCH_EDGE = 0.08,
+  STRETCH_SIDE_BLEND = 0.2;
+
+const ROW_IN_STAGGER = 0.14,
+  ROW_IN_DUR = 1.1;
+const MEDIA_IN_START = 0.8,
+  MEDIA_IN_STAGGER = 0.14,
+  MEDIA_IN_DUR = 1.2;
+const SETTLE_STAGGER = 0.08;
+
+const DRIFT_AMP = 0.38;
+const FLOAT_ROT = 7,
+  FLOAT_Y = 0.12;
+const SPIN_DRIFT = 14,
+  SPIN_TAU = 1.6;
+const CRUISE_SPEED = 0.07,
+  CRUISE_MAX = 0.25;
+const TURN_BACK_SWING = 2;
+const TURN_LAG = 0.3,
+  TURN_DUR = 0.75;
+const SWAP_HOLD = 0.15,
+  SWAP_STAGGER = 0.2,
+  SWAP_DUR = 1.3;
+const SNAP_OVERSHOOT = 0.9;
+const MEDIA_PLAY_SCALE = 1.3;
+const SIZE_VAR = 0.22;
+const WRAP_ARC_STEPS = 14;
+const WRAP_PROFILE_STEPS = 64;
+const WRAP_OFFSET = 1.8,
+  WRAP_OFFSET_HUG = 1.05;
+const WRAP_GAP = 0.06;
+const WRAP_SMOOTH = 1.3,
+  WRAP_SMOOTH_HUG = 1.0;
+const WRAP_CORNER = 1.8,
+  WRAP_CORNER_HUG = 1.4;
+const LAYER_Z = 0.02;
+const WRAP_DS = 0.05;
+const WRAP_MAX_STEPS = 1200;
+const COLL_COLS = 120,
+  COLL_ITERS = 24,
+  COLL_FINAL = 6,
+  COLL_CLEAR = 0.2,
+  COLL_SOFT = 1.6,
+  COLL_DESC = 0.18;
+
+const LANE_CENTER = 0.5;
+const LANE_CLEAR = 0.2;
+const PHASES = [0.0, 2.1, 4.3, 1.2, 3.4];
+
+let inpMedia = []
+let inpFont, inpTitleFont, inpSubFont
+
+let texItems = [],
+  texSubs = [],
+  texNums = [],
+  texTitle = null
+
+
+function rand01(seed, i, k) {
+  const v = Math.sin(seed * 127.1 + i * 311.7 + k * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+function easeOutCubic(x) {
+  return 1 - pow(1 - x, 3);
+}
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2;
+}
+
+function floatWave(t, ph, k) {
+  return (
+    0.6 * sin(t * (0.37 + 0.05 * k) + ph * (1.3 + k)) +
+    0.4 * sin(t * (0.61 + 0.07 * k) + ph * (2.1 + k) + 1.7)
+  );
+}
+
+function cruise(x) {
+  return x <= 0 ? 0 : CRUISE_MAX * Math.tanh((CRUISE_SPEED * x) / CRUISE_MAX);
+}
+
+function glide(x) {
+  return x <= 0 ? 0 : 1 - exp(-x / SPIN_TAU);
+}
+
+function easeInOutSine(x) {
+  return -(cos(PI * x) - 1) / 2;
+}
+
+function easeOutBack(x, c1 = 1.70158) {
+  const c3 = c1 + 1;
+  return 1 + c3 * pow(x - 1, 3) + c1 * pow(x - 1, 2);
+}
+
+function makeTex(str, size, font = inpFont, col = null) {
+  if (font) textFont(font);
+  textSize(size);
+  const w = str.length ? fontWidth(str) : 0;
+  const asc = textAscent(),
+    desc = textDescent();
+  const pad = size * TEX_PAD;
+  const tw = w + pad * 2,
+    th = asc + desc + pad * 2;
+  const r = min(TEX_RES, TEX_MAX / max(1, tw));
+  const g = createGraphics(max(2, ceil(tw * r)), max(2, ceil(th * r)));
+  g.pixelDensity(1);
+  g.clear();
+  if (font) g.textFont(font);
+  g.textSize(size * r);
+  g.textAlign(LEFT, BASELINE);
+  g.noStroke();
+  g.fill(col || 255);
+  g.text(str, pad * r, (pad + asc) * r);
+  return { g, w, asc, desc, pad, tw, th, size };
+}
+
+function buildTextures() {
+  const u = min(width, height) / 100;
+  const fs = CONFIG.itemSize * u;
+  const ss = CONFIG.subtextSize * u;
+  const cT = color(CONFIG.textColor),
+    cS = color(CONFIG.subtextColor);
+  texItems = [];
+  texSubs = [];
+  texNums = [];
+  for (let i = 0; i < ROWS; i++) {
+    const mn = CONFIG.items[i].trim();
+    const sb = CONFIG.subtexts[i].trim();
+    texItems.push(makeTex(mn, fs, inpFont, cT));
+    texSubs.push(sb.length ? makeTex(sb, ss, inpSubFont || inpFont, cS) : null);
+    texNums.push(makeTex(String(i + 1), fs));
+  }
+  const tt = CONFIG.title.trim();
+  const tsz = CONFIG.titleSize * u;
+  texTitle = tt.length ? makeTex(tt, tsz, inpTitleFont || inpFont) : null;
+}
+
+async function setup() {
+  createCanvas(CANVAS_W, CANVAS_H, WEBGL)
+  pixelDensity(3)
+  noStroke()
+
+  inpTitleFont = await loadFontSpec(CONFIG.titleFont)
+  inpFont = await loadFontSpec(CONFIG.itemFont)
+  inpSubFont = await loadFontSpec(CONFIG.subtextFont)
+  inpMedia = await Promise.all(CONFIG.images.map((p) => loadImage(p)))
+
+  buildTextures()
+}
+
+function tintWith(c, k) {
+  tint(red(c), green(c), blue(c), alpha(c) * k);
+}
+
+function boxBlur(a, rad) {
+  const n = a.length;
+  const pre = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) pre[i + 1] = pre[i] + a[i];
+  for (let i = 0; i < n; i++) {
+    const lo = max(0, i - rad),
+      hi = min(n - 1, i + rad);
+    a[i] = (pre[hi + 1] - pre[lo]) / (hi - lo + 1);
+  }
+}
+
+function wrapPath(wp, rcIn) {
+  const pts = [];
+  const corners = [
+    [1, 1, 0],
+    [-1, 1, HALF_PI],
+    [-1, -1, PI],
+    [1, -1, PI + HALF_PI],
+  ];
+  const cr = cos(wp.rot),
+    sr = sin(wp.rot);
+  const hw = wp.h + wp.d;
+  const rc = min(hw, max(wp.d, rcIn));
+  const cc = hw - rc;
+  for (const [cx, cy, a0] of corners) {
+    for (let k = 0; k <= WRAP_ARC_STEPS; k++) {
+      const a = a0 + (k / WRAP_ARC_STEPS) * HALF_PI;
+      const lx = cx * cc + rc * cos(a),
+        ly = cy * cc + rc * sin(a);
+      pts.push([wp.ax + lx * cr - ly * sr, wp.cy + lx * sr + ly * cr]);
+    }
+  }
+  let xLc = Infinity,
+    xRc = -Infinity;
+  for (const q of pts) {
+    xLc = min(xLc, q[0]);
+    xRc = max(xRc, q[0]);
+  }
+  const edgeY = (x) => {
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k],
+        b = pts[(k + 1) % pts.length];
+      if ((a[0] - x) * (b[0] - x) > 0) continue;
+      const dx = b[0] - a[0];
+      const y = abs(dx) < 1e-9 ? a[1] : a[1] + ((x - a[0]) / dx) * (b[1] - a[1]);
+      lo = min(lo, y);
+      hi = max(hi, y);
+    }
+    if (lo === Infinity) return wp.ay;
+    return wp.side < 0 ? min(wp.ay, lo) : max(wp.ay, hi);
+  };
+  const eps = (xRc - xLc) * 1e-4;
+  const hug = min(1, wp.bend);
+  const dip = max(0, wp.bend - 1);
+  let far = wp.ay;
+  for (const q of pts) far = wp.side < 0 ? max(far, q[1]) : min(far, q[1]);
+  const yDip = wp.ay + (far - wp.ay) * dip;
+  const dipW = max(
+    (xRc - xLc) * BEND_DIP_W * min(1, dip * 2 + 0.25),
+    abs(yDip - wp.ay) * BEND_DIP_SLOPE,
+  );
+  const sgn = yDip >= wp.ay ? 1 : -1;
+  const capL = sgn * (yDip - edgeY(xLc + eps)),
+    capR = sgn * (yDip - edgeY(xRc - eps));
+  const rL = dip > 0 ? max(0, min(wp.d * BEND_CORNER, capL * 0.9)) : 0,
+    rR = dip > 0 ? max(0, min(wp.d * BEND_CORNER, capR * 0.9)) : 0;
+  const xA = xLc - rL - dipW,
+    xB = xRc + rR + dipW;
+  const raw = [[xA, xA, wp.ay]];
+  let acc = xA,
+    px = xA,
+    py = wp.ay;
+  const addPt = (x, y) => {
+    acc += dist(px, py, x, y);
+    raw.push([acc, x, y]);
+    px = x;
+    py = y;
+  };
+  if (dip > 0) {
+    for (let k = 1; k <= BEND_DIP_STEPS; k++) {
+      const f = k / BEND_DIP_STEPS;
+      const e = easeInOutSine(min(1, f / (1 - BEND_DIP_RUN)));
+      addPt(lerp(xA, xLc - rL, f), lerp(wp.ay, yDip, e));
+    }
+    for (let k = 1; k <= BEND_CORNER_STEPS; k++) {
+      const a = (k / BEND_CORNER_STEPS) * HALF_PI;
+      addPt(xLc - rL + rL * sin(a), yDip - sgn * rL * (1 - cos(a)));
+    }
+  }
+  for (let k = 0; k <= WRAP_PROFILE_STEPS; k++) {
+    const x = lerp(xLc + eps, xRc - eps, k / WRAP_PROFILE_STEPS);
+    addPt(x, wp.ay + (edgeY(x) - wp.ay) * hug);
+  }
+  if (dip > 0) {
+    for (let k = 0; k < BEND_CORNER_STEPS; k++) {
+      const a = (k / BEND_CORNER_STEPS) * HALF_PI;
+      addPt(xRc + rR - rR * cos(a), yDip - sgn * rR * (1 - sin(a)));
+    }
+    for (let k = 0; k <= BEND_DIP_STEPS; k++) {
+      const f = k / BEND_DIP_STEPS;
+      const e = easeInOutSine(max(0, (f - BEND_DIP_RUN) / (1 - BEND_DIP_RUN)));
+      addPt(lerp(xRc + rR, xB, f), lerp(yDip, wp.ay, e));
+    }
+  } else {
+    addPt(xRc, wp.ay);
+  }
+  return { raw, xLc: xA, xRc: xB, bump: acc - xA, extra: acc - xB, ay: wp.ay };
+}
+
+function hugOf(wp) {
+  return wp ? constrain(wp.bend - 1, 0, 1) : 0;
+}
+
+function drawTex(tx, xL, xR, cY, z = 0) {
+  if (!tx || tx.w <= 0) return;
+  const sx = (xR - xL) / tx.w;
+  const x0 = xL - tx.pad * sx,
+    x1 = xR + tx.pad * sx;
+  if (x1 - x0 <= 0.01) return;
+  const upOff = tx.pad + tx.asc - CAP_CENTER * tx.size;
+  const dnOff = tx.desc + tx.pad + CAP_CENTER * tx.size;
+  textureMode(NORMAL);
+  texture(tx.g);
+  beginShape(TRIANGLE_STRIP);
+  vertex(x0, cY - upOff, z, 0, 0);
+  vertex(x0, cY + dnOff, z, 0, 1);
+  vertex(x1, cY - upOff, z, 1, 0);
+  vertex(x1, cY + dnOff, z, 1, 1);
+  endShape();
+}
+
+function buildPath(tx, xL, xR, cY, wp) {
+  if (!tx || tx.w <= 0) return null;
+  const sx = (xR - xL) / tx.w;
+  const x0 = xL - tx.pad * sx,
+    x1 = xR + tx.pad * sx;
+  if (x1 - x0 <= 0.01) return null;
+  const hc = CAP_HEIGHT * tx.size;
+  const path =
+    wp && wp.h >= 0.5
+      ? wrapPath(wp, hc * lerp(WRAP_CORNER, WRAP_CORNER_HUG, hugOf(wp)))
+      : {
+          raw: [
+            [-1e9, -1e9, cY],
+            [1e9, 1e9, cY],
+          ],
+          xLc: 1e9,
+          xRc: 1e9,
+          bump: 0,
+          extra: 0,
+          ay: cY,
+        };
+  const raw = path.raw;
+  const toU = (x) =>
+    x <= path.xLc
+      ? x
+      : x >= path.xRc
+        ? x + path.extra
+        : path.xLc +
+          ((x - path.xLc) / max(0.001, path.xRc - path.xLc)) * path.bump;
+  const u0 = toU(x0),
+    len = toU(x1) - u0;
+  if (len <= 0.01) return null;
+  const n = ceil(len / max(len / WRAP_MAX_STEPS, tx.size * WRAP_DS));
+  const ds = len / n;
+  const kr = max(
+    1,
+    round((hc * lerp(WRAP_SMOOTH, WRAP_SMOOTH_HUG, hugOf(wp))) / ds),
+  );
+  const m = kr * 2 + 1;
+  const total = n + 2 * m + 1;
+  const xs = new Float64Array(total),
+    ys = new Float64Array(total);
+  const uFirst = raw[0][0],
+    uLast = raw[raw.length - 1][0];
+  let j = 1;
+  for (let k = 0; k < total; k++) {
+    const uq = u0 + (k - m) * ds;
+    if (uq <= uFirst) {
+      xs[k] = uq;
+      ys[k] = path.ay;
+    } else if (uq >= uLast) {
+      xs[k] = uq - path.extra;
+      ys[k] = path.ay;
+    } else {
+      while (raw[j][0] < uq) j++;
+      const a = raw[j - 1],
+        b = raw[j];
+      const f = (uq - a[0]) / max(1e-6, b[0] - a[0]);
+      xs[k] = lerp(a[1], b[1], f);
+      ys[k] = lerp(a[2], b[2], f);
+    }
+  }
+  boxBlur(xs, kr);
+  boxBlur(xs, kr);
+  boxBlur(ys, kr);
+  boxBlur(ys, kr);
+  return {
+    xs,
+    ys,
+    m,
+    n,
+    total,
+    kr,
+    fa: (path.xLc - u0) / len,
+    fb: (path.xLc + path.bump - u0) / len,
+  };
+}
+
+function concTable(uA, gN, uP) {
+  const fB = uP + (uA - uP) / gN;
+  const raw = new Float64Array(STRETCH_TAB + 1);
+  for (let k = 0; k <= STRETCH_TAB; k++) {
+    const f = k / STRETCH_TAB;
+    raw[k] =
+      f <= fB
+        ? max(0, uP + (f - uP) * gN)
+        : uA + ((f - fB) / max(1e-6, 1 - fB)) * (1 - uA);
+  }
+  const rad = max(1, round(STRETCH_RAMP * STRETCH_TAB * 0.25));
+  const tab = Float64Array.from(raw);
+  boxBlur(tab, rad);
+  tab[0] = 0;
+  tab[STRETCH_TAB] = 1;
+  for (let k = 1; k <= STRETCH_TAB; k++) tab[k] = max(tab[k], tab[k - 1]);
+  return tab;
+}
+
+function stretchTable(fa, fb, natural, uP, weight, ratio) {
+  const amt = weight * (1 - ratio);
+  const gN = max(1, natural);
+  if (amt < 0.001 || gN < 1.001) return null;
+  const lo = uP + STRETCH_EDGE,
+    hi = 1 - uP - STRETCH_EDGE;
+  const right = concTable(constrain(fa, lo, hi), gN, uP);
+  const left = concTable(constrain(1 - fb, lo, hi), gN, uP);
+  const e = constrain(((fa + fb) / 2 - 0.5) / STRETCH_SIDE_BLEND + 0.5, 0, 1);
+  const side = e * e * (3 - 2 * e);
+  const tab = new Float64Array(STRETCH_TAB + 1);
+  for (let k = 0; k <= STRETCH_TAB; k++) {
+    const ul = 1 - left[STRETCH_TAB - k];
+    tab[k] = lerp(k / STRETCH_TAB, lerp(ul, right[k], side), amt);
+  }
+  return tab;
+}
+
+function tabLookup(tab, f) {
+  if (!tab) return f;
+  const x = constrain(f, 0, 1) * STRETCH_TAB;
+  const k = min(STRETCH_TAB - 1, floor(x));
+  return lerp(tab[k], tab[k + 1], x - k);
+}
+
+function drawPath(tx, pth, disp, weight, ratio, z) {
+  if (!pth) return;
+  const { xs, ys, m, n, total, kr } = pth;
+  for (let k = 0; k < total; k++) ys[k] += disp(xs[k]);
+  boxBlur(ys, kr);
+  const upOff = tx.pad + tx.asc - CAP_CENTER * tx.size;
+  const dnOff = tx.desc + tx.pad + CAP_CENTER * tx.size;
+  const arcS = new Float64Array(total);
+  for (let k = 1; k < total; k++) {
+    arcS[k] = arcS[k - 1] + Math.hypot(xs[k] - xs[k - 1], ys[k] - ys[k - 1]);
+  }
+  const tgX = new Float64Array(total),
+    tgY = new Float64Array(total),
+    bend = new Float64Array(total);
+  for (let k = 1; k < total - 1; k++) {
+    const gx = xs[k + 1] - xs[k - 1],
+      gy = ys[k + 1] - ys[k - 1];
+    const gl = Math.hypot(gx, gy) || 1;
+    tgX[k] = gx / gl;
+    tgY[k] = gy / gl;
+  }
+  for (let k = 2; k < total - 2; k++) {
+    const sd = arcS[k + 1] - arcS[k - 1];
+    const cr = tgX[k - 1] * tgY[k + 1] - tgY[k - 1] * tgX[k + 1];
+    bend[k] = sd > 1e-6 ? cr / sd : 0;
+  }
+  boxBlur(bend, 2);
+  const s0 = arcS[m],
+    s1 = arcS[m + n];
+  const natural = (s1 - s0) / max(1e-6, tx.tw);
+  const sTab = stretchTable(
+    pth.fa,
+    pth.fb,
+    natural,
+    tx.pad / max(1e-6, tx.tw),
+    weight,
+    ratio,
+  );
+  let q = m;
+  textureMode(NORMAL);
+  texture(tx.g);
+  beginShape(TRIANGLE_STRIP);
+  for (let k = 0; k <= n; k++) {
+    const target = s0 + (k / n) * (s1 - s0);
+    while (q < m + n && arcS[q + 1] < target) q++;
+    const f = constrain(
+      (target - arcS[q]) / max(1e-6, arcS[q + 1] - arcS[q]),
+      0,
+      1,
+    );
+    const px = lerp(xs[q], xs[q + 1], f),
+      py = lerp(ys[q], ys[q + 1], f);
+    let tgx = lerp(xs[q + 1] - xs[q - 1], xs[q + 2] - xs[q], f),
+      tgy = lerp(ys[q + 1] - ys[q - 1], ys[q + 2] - ys[q], f);
+    const tl = Math.hypot(tgx, tgy) || 1;
+    tgx /= tl;
+    tgy /= tl;
+    const kv = lerp(bend[q], bend[q + 1], f);
+    const up = kv < 0 ? min(upOff, FOLD_LIMIT / -kv) : upOff;
+    const dn = kv > 0 ? min(dnOff, FOLD_LIMIT / kv) : dnOff;
+    const uu = tabLookup(sTab, k / n);
+    vertex(px + tgy * up, py - tgx * up, z, uu, 0);
+    vertex(px - tgy * dn, py + tgx * dn, z, uu, 1);
+  }
+  endShape();
+}
+
+function makeEnvelope(rw, grid, upE, dnE) {
+  const top = new Float64Array(grid.nc).fill(Infinity);
+  const bot = new Float64Array(grid.nc).fill(-Infinity);
+  const splat = (x, yT, yB, rx) => {
+    const c0 = max(0, floor((x - rx - grid.x0) / grid.cw));
+    const c1 = min(grid.nc - 1, floor((x + rx - grid.x0) / grid.cw));
+    for (let c = c0; c <= c1; c++) {
+      if (yT < top[c]) top[c] = yT;
+      if (yB > bot[c]) bot[c] = yB;
+    }
+  };
+  const pth = rw.pth;
+  if (pth) {
+    for (let k = pth.m; k <= pth.m + pth.n; k++) {
+      splat(pth.xs[k], pth.ys[k] - upE, pth.ys[k] + dnE, upE);
+    }
+  }
+  if (rw.sc > 0.001) {
+    const hs = rw.mediaHalf;
+    const cr = cos(rw.rot),
+      sr = sin(rw.rot);
+    const steps = 10;
+    const rx = (hs * 2) / steps;
+    const corners = [
+      [-hs, -hs],
+      [hs, -hs],
+      [hs, hs],
+      [-hs, hs],
+    ];
+    for (let e = 0; e < 4; e++) {
+      const a = corners[e],
+        b = corners[(e + 1) % 4];
+      for (let k = 0; k <= steps; k++) {
+        const lx = lerp(a[0], b[0], k / steps),
+          ly = lerp(a[1], b[1], k / steps);
+        const x = rw.ax + lx * cr - ly * sr,
+          y = rw.cy + lx * sr + ly * cr;
+        splat(x, y, y, rx);
+      }
+    }
+  }
+  return { top, bot };
+}
+
+function rigidify(rows) {
+  for (const rw of rows) {
+    if (!rw.span) continue;
+    let sum = 0;
+    for (let c = rw.span[0]; c <= rw.span[1]; c++) sum += rw.D[c];
+    const avg = sum / (rw.span[1] - rw.span[0] + 1);
+    for (let c = rw.span[0]; c <= rw.span[1]; c++) rw.D[c] = avg;
+  }
+}
+
+function sampleGrid(D, grid, x) {
+  const f = (x - grid.x0) / grid.cw - 0.5;
+  const c = floor(f);
+  const a = constrain(c, 0, grid.nc - 1),
+    b = constrain(c + 1, 0, grid.nc - 1);
+  return lerp(D[a], D[b], constrain(f - c, 0, 1));
+}
+
+function pushApart(rows, clr) {
+  for (let k = 1; k < rows.length; k++) {
+    const a = rows[k - 1],
+      b = rows[k];
+    for (let c = 0; c < a.D.length; c++) {
+      if (a.bot[c] === -Infinity || b.top[c] === Infinity) continue;
+      const over = a.bot[c] + a.D[c] + clr - (b.top[c] + b.D[c]);
+      if (over > 0) {
+        a.D[c] -= over * 0.5;
+        b.D[c] += over * 0.5;
+      }
+    }
+  }
+}
+
+function drawMedia(i, x, y, s, rot, sc, cAcc, z) {
+  if (sc <= 0.001) return;
+  const a = inpMedia.length ? inpMedia[i % inpMedia.length] : null;
+  const iw = a ? a.width || a.origWidth || a.elt?.videoWidth || 0 : 0;
+  const ih = a ? a.height || a.origHeight || a.elt?.videoHeight || 0 : 0;
+  push();
+  translate(x, y, z);
+  rotate(rot);
+  scale(sc);
+  noTint();
+  if (iw > 2 && ih > 2) {
+    const sw = min(iw, ih);
+    image(a, -s / 2, -s / 2, s, s, (iw - sw) / 2, (ih - sw) / 2, sw, sw);
+  } else {
+    fill(red(cAcc), green(cAcc), blue(cAcc), 90);
+    rect(-s / 2, -s / 2, s, s);
+  }
+  pop();
+}
+
+function draw() {
+  frameMs = (((frameCount - 1) % totalFrames) * 1000) / FPS
+  background(CONFIG.background);
+  noStroke();
+  if (!texItems.length) return;
+
+  const W = width,
+    H = height,
+    u = min(W, H) / 100;
+  const anim = CONFIG.animate;
+  const ms = frameMs;
+  const t = anim ? (ms / 1000) * (CONFIG.speed / 100) : 1000;
+  const mot = CONFIG.motionAmount / 100;
+  const bend = CONFIG.bendIntensity / 100;
+  const ratio = CONFIG.stretchRatio / 100;
+  const st = { start: CONFIG.settleStart, end: CONFIG.settleEnd };
+  const seed = round(CONFIG.seed);
+
+  const fs = CONFIG.itemSize * u;
+  const s = CONFIG.mediaSize * u;
+  const gap = CONFIG.rowSpacing * u;
+  const m = MARGIN * u;
+  const cAcc = color(CONFIG.numberColor);
+
+  const ss = CONFIG.subtextSize * u;
+  const anySub = texSubs.some((ts) => ts);
+  const mainCapH = CAP_HEIGHT * fs;
+  const subCapH = CAP_HEIGHT * ss;
+  // Equal spacing above text, between text & subtext, and below subtext
+  const innerGap = anySub ? (mainCapH + subCapH) * 0.35 : 0;
+  const blockH = anySub ? mainCapH + innerGap + subCapH : mainCapH;
+  const mainOff = anySub ? -(innerGap + subCapH) / 2 : 0,
+    subOff = anySub ? (mainCapH + innerGap) / 2 : 0;
+  const rowH = max(s, fs * 0.9, blockH * 1.1);
+  const rowsH = ROWS * rowH + (ROWS - 1) * gap;
+  const rowTop = -rowsH / 2;
+  const titleSize = CONFIG.titleSize * u;
+  const titleH = texTitle ? titleSize * CAP_HEIGHT : 0;
+  const titleGap = texTitle ? max(gap * 1.5, titleSize * 0.6) : 0;
+  const groupTop = -(titleH + titleGap + rowsH) / 2;
+  const rowTopF = groupTop + titleH + titleGap;
+
+  let numW = 0;
+  for (const nt of texNums) numW = max(numW, nt.w);
+  const leadW = numW + fs * NUM_GAP + s + fs * TEXT_GAP;
+  const textAvail = max(fs, W - 2 * m - leadW);
+  let textMax = 0;
+  for (let i = 0; i < ROWS; i++) {
+    textMax = max(textMax, min(texItems[i].w, textAvail));
+    if (texSubs[i]) textMax = max(textMax, min(texSubs[i].w, textAvail));
+  }
+  const titleW = texTitle ? min(texTitle.w, W - 2 * m) : 0;
+  const listL = -max(leadW + textMax, titleW) / 2;
+  const mediaXF = listL + numW + fs * NUM_GAP + s / 2;
+  const textLF = mediaXF + s / 2 + fs * TEXT_GAP;
+  const travel = max(0, W / 2 - m - s / 2);
+
+  const settleDur = max(1, st.end - st.start);
+  const stg = settleDur * SETTLE_STAGGER;
+  const settleSpan = max(1, settleDur - stg * (ROWS - 1));
+  const wrapD = 0.5 * CAP_HEIGHT * fs * WRAP_OFFSET;
+  const sepHalf =
+    (s / 2) *
+      MEDIA_PLAY_SCALE *
+      (1 + SIZE_VAR) *
+      (1 + WRAP_GAP) *
+      Math.SQRT2 +
+    wrapD * 2 +
+    fs * LANE_CLEAR;
+  const swapStart =
+    MEDIA_IN_START +
+    (ROWS - 1) * MEDIA_IN_STAGGER +
+    MEDIA_IN_DUR * TURN_LAG +
+    TURN_DUR +
+    SWAP_HOLD;
+  const turnAmt = radians(CONFIG.turnAngle) * constrain(mot, 0, 1);
+  const laneX = travel * LANE_CENTER;
+  const swing = max(0, min(travel * DRIFT_AMP * mot, laneX - sepHalf));
+
+  const rows = [];
+  for (let i = 0; i < ROWS; i++) {
+    const tx = texItems[i];
+    const ph = PHASES[i];
+    const fromLeft = i % 2 === 0;
+
+    const pRaw = anim
+      ? constrain((ms - st.start - i * stg) / settleSpan, 0, 1)
+      : 1;
+    const p = easeInOutCubic(pRaw);
+
+    const kIn = constrain((t - i * ROW_IN_STAGGER) / ROW_IN_DUR, 0, 1);
+    const lead = easeOutCubic(min(1, kIn * 1.4));
+    const trail = easeInOutCubic(kIn);
+    const Lp = -W / 2;
+    const Rp = W / 2;
+    let xL, xR;
+    if (fromLeft) {
+      xR = lerp(-W / 2 - fs, Rp, lead);
+      xL = lerp(-W / 2 - fs - tx.w, Lp, trail);
+    } else {
+      xL = lerp(W / 2 + fs, Lp, lead);
+      xR = lerp(W / 2 + fs + tx.w, Rp, trail);
+    }
+
+    const kM = constrain(
+      (t - MEDIA_IN_START - i * MEDIA_IN_STAGGER) / MEDIA_IN_DUR,
+      0,
+      1,
+    );
+    const sc = kM > 0 ? 1 : 0;
+    const enter = easeOutCubic(kM);
+    const turnStart =
+      MEDIA_IN_START + i * MEDIA_IN_STAGGER + MEDIA_IN_DUR * TURN_LAG;
+    const swapAt = swapStart + i * SWAP_STAGGER;
+    const swapE = easeInOutSine(
+      constrain((t - swapAt) / SWAP_DUR, 0, 1),
+    );
+    const laneSign = fromLeft ? 1 : -1;
+    const enterX = -laneSign * (W / 2 + s * MEDIA_PLAY_SCALE * (1 + SIZE_VAR));
+    const axP = lerp(
+      enterX,
+      laneSign * laneX * (1 - 2 * swapE) +
+        swing * floatWave(t, ph, 1) +
+        laneSign *
+          travel *
+          constrain(mot, 0, 1) *
+          (cruise(t - MEDIA_IN_START - i * MEDIA_IN_STAGGER) -
+            2 * cruise(t - swapAt)),
+      enter,
+    );
+    const turnOut = easeInOutSine(
+      constrain(
+        (t - turnStart) / TURN_DUR,
+        0,
+        1,
+      ),
+    );
+    const rotP =
+      laneSign * turnAmt * (turnOut - TURN_BACK_SWING * swapE) +
+      laneSign *
+        radians(SPIN_DRIFT) *
+        mot *
+        (glide(t - turnStart) - TURN_BACK_SWING * glide(t - swapAt)) +
+      radians(FLOAT_ROT) * mot * floatWave(t, ph, 0);
+    const ay = lerp(rowTop, rowTopF, p) + i * (rowH + gap) + rowH / 2;
+    const fy = s * FLOAT_Y * mot * floatWave(t, ph, 2) * min(1, sc) * (1 - p);
+    const fw = min(tx.w, textAvail);
+    const ax = lerp(axP, mediaXF, p);
+    const rotRest = round(rotP / TWO_PI) * TWO_PI;
+    const rot = lerp(rotP, rotRest, easeOutBack(pRaw, SNAP_OVERSHOOT));
+    const sizes = [0, 1, 2].map(
+      (k) => 1 + SIZE_VAR * (rand01(seed, i, k) * 2 - 1),
+    );
+    const sizeF = lerp(lerp(sizes[0], sizes[1], turnOut), sizes[2], swapE);
+    const scl = lerp(sc * MEDIA_PLAY_SCALE * sizeF, 1, p);
+    const half = (s / 2) * scl * (1 - pow(p, 6));
+    const d = lerp(
+      wrapD + half * WRAP_GAP,
+      0.5 * CAP_HEIGHT * fs * WRAP_OFFSET_HUG,
+      constrain(bend - 1, 0, 1),
+    );
+
+    rows.push({
+      i,
+      tx,
+      pRaw,
+      p,
+      sc,
+      ax,
+      ay,
+      cy: ay + fy,
+      ty: lerp(ay, ay + (texSubs[i] ? mainOff : 0), p),
+      stretchW:
+        enter *
+        (1 - p) *
+        constrain(mot, 0, 1),
+      rot,
+      half,
+      d,
+      scl,
+      side: rand01(seed, i, 3) < 0.5 ? -1 : 1,
+      mediaHalf: (s / 2) * scl,
+      xL: lerp(xL, textLF, p),
+      xR: lerp(xR, textLF + fw, p),
+    });
+  }
+
+  const grid = { nc: COLL_COLS, x0: -W / 2, cw: W / COLL_COLS };
+  const upE = (CAP_HEIGHT - CAP_CENTER) * fs;
+  const dnE = CAP_CENTER * fs + fs * COLL_DESC;
+  const clr = fs * COLL_CLEAR;
+  for (const rw of rows) {
+    rw.wraps = rw.p < 0.999 && rw.sc > 0.001;
+    rw.pth = buildPath(
+      rw.tx,
+      rw.xL,
+      rw.xR,
+      rw.ty,
+      rw.wraps
+        ? {
+            ax: rw.ax,
+            ay: rw.ty,
+            cy: rw.cy,
+            h: rw.half,
+            d: rw.d,
+            rot: rw.rot,
+            side: rw.side,
+            bend,
+          }
+        : null,
+    );
+    const env = makeEnvelope(rw, grid, upE, dnE);
+    rw.top = env.top;
+    rw.bot = env.bot;
+    rw.D = new Float64Array(grid.nc);
+  }
+  const soft = max(1, round((fs * COLL_SOFT) / grid.cw));
+  for (const rw of rows) {
+    const reach = rw.sc > 0.001 ? rw.mediaHalf * Math.SQRT2 + rw.d : 0;
+    rw.span =
+      reach > 0
+        ? [
+            max(0, floor((rw.ax - reach - grid.x0) / grid.cw)),
+            min(grid.nc - 1, floor((rw.ax + reach - grid.x0) / grid.cw)),
+          ]
+        : null;
+  }
+  for (let it = 0; it < COLL_ITERS; it++) {
+    pushApart(rows, clr);
+    for (const rw of rows) boxBlur(rw.D, soft);
+    rigidify(rows);
+  }
+  for (const rw of rows) boxBlur(rw.D, max(1, round(soft / 2)));
+  for (let it = 0; it < COLL_FINAL; it++) {
+    pushApart(rows, clr);
+    rigidify(rows);
+  }
+  for (const rw of rows) {
+    const fade = 1 - pow(rw.p, 3);
+    for (let c = 0; c < grid.nc; c++) rw.D[c] *= fade;
+  }
+
+  for (let k = ROWS - 1; k >= 0; k--) {
+    const rw = rows[k];
+    const zb = (ROWS - 1 - k) * LAYER_Z;
+    const dA = sampleGrid(rw.D, grid, rw.ax);
+    const reach = max(1, rw.mediaHalf * Math.SQRT2 + rw.d);
+    const disp = (x) =>
+      rw.wraps
+        ? lerp(
+            dA,
+            sampleGrid(rw.D, grid, x),
+            constrain((abs(x - rw.ax) - reach) / reach, 0, 1),
+          )
+        : sampleGrid(rw.D, grid, x);
+    drawMedia(rw.i, rw.ax, rw.cy + dA, s, rw.rot, rw.scl, cAcc, zb);
+    noTint();
+    drawPath(rw.tx, rw.pth, disp, rw.stretchW, ratio, zb + LAYER_Z / 2);
+
+    const pn = easeOutCubic(constrain((rw.pRaw - 0.5) / 0.5, 0, 1));
+    const subT = texSubs[rw.i];
+    if (subT && pn > 0) {
+      tint(255, 255 * pn);
+      drawTex(
+        subT,
+        textLF,
+        textLF + min(subT.w, textAvail),
+        rw.ay + subOff + sampleGrid(rw.D, grid, textLF),
+        ROWS * LAYER_Z,
+      );
+    }
+    if (pn > 0) {
+      const nt = texNums[rw.i];
+      const nx = listL - fs * 0.6 * (1 - pn);
+      tintWith(cAcc, pn);
+      drawTex(
+        nt,
+        nx,
+        nx + nt.w,
+        rw.ay + sampleGrid(rw.D, grid, nx),
+        ROWS * LAYER_Z,
+      );
+    }
+  }
+
+  if (texTitle) {
+    const pt = anim
+      ? easeOutCubic(
+          constrain(
+            (ms - (st.start + settleDur * 0.45)) / (settleDur * 0.55 + 300),
+            0,
+            1,
+          ),
+        )
+      : 1;
+    if (pt > 0) {
+      const ty = groupTop + titleH - CAP_CENTER * texTitle.size;
+      const tx0 = listL - titleSize * 0.6 * (1 - pt);
+      tintWith(color(CONFIG.titleColor), pt);
+      drawTex(texTitle, tx0, tx0 + titleW, ty, ROWS * LAYER_Z);
+    }
+  }
+
+  noTint();
+}
+</script>
+</body>
+</html>

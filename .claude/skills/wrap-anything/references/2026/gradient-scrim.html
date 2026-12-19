@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wrapped Gradient Scrim (2026)</title>
+<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>
+<style>body { margin: 0; padding: 16px; background: #222; color: #eee; font: 14px sans-serif; }</style>
+</head>
+<body>
+<script>
+/**
+ * Wrapped Gradient Scrim (2026)
+ * Gradient Scrim: a soft dark gradient from one edge, to keep text readable over photos/artwork. Run it from a local server (e.g. `npx http-server`) so the images can load.
+ *
+ * Edit CONFIG below to change the text, colors, fonts and timing.
+ */
+const totalFrames = 120 // clip length in frames (60fps)
+const BACKGROUND = '#141218' // preview background behind the component
+
+const FPS = 60
+// '#rrggbb' -> [r, g, b] in 0..1 (for shader uniforms)
+function rgb01(hex) {
+  const c = color(hex)
+  return [red(c) / 255, green(c) / 255, blue(c) / 255]
+}
+// Draw a component's framebuffer centered on the canvas
+function blit(fbo, w, h) {
+  push()
+  imageMode(CENTER)
+  noTint()
+  image(fbo, 0, 0, w, h)
+  pop()
+}
+
+const CONFIG = {
+  width: 360,
+  height: 640,
+  color: '#0a0810',
+  darkSide: 'Bottom', // 'Bottom' | 'Top'
+  fadeStart: 45, // % of height where the gradient starts
+  fullyDarkAt: 85, // % of height where it reaches full strength
+  strength: 85 // 0-100
+}
+
+// Read by the shader below (set right before filtering).
+let scrimActive = CONFIG
+let scrimFx
+
+async function createGradientScrim() {
+  const cfg = CONFIG
+  const W = cfg.width, H = cfg.height
+  const fbo = createFramebuffer({ width: W, height: H })
+
+  if (!scrimFx) {
+    scrimFx = buildFilterShader(() => {
+      const c = uniformVec3(() => rgb01(scrimActive.color))
+      const flip = uniformFloat(() => scrimActive.darkSide === 'Top' ? 1 : 0)
+      const a0 = uniformFloat(() => scrimActive.fadeStart / 100)
+      const a1 = uniformFloat(() => Math.max(scrimActive.fullyDarkAt, scrimActive.fadeStart + 1) / 100)
+      const st = uniformFloat(() => scrimActive.strength / 100)
+      filterColor.begin()
+      const y = mix(filterColor.texCoord.y, 1.0 - filterColor.texCoord.y, flip)
+      const a = smoothstep(a0, a1, y) * st
+      filterColor.set([c * a, a])
+      filterColor.end()
+    })
+  }
+
+  function draw() {
+    scrimActive = cfg
+    fbo.draw(() => {
+      clear()
+      filter(scrimFx)
+    })
+    return fbo
+  }
+
+  return { w: W, h: H, draw }
+}
+
+const PREVIEW_IMAGE = 'images/thriller.png' // stand-in photo to show the scrim on
+
+let comp, previewImg
+
+async function setup() {
+  createCanvas(360, 640, WEBGL)
+  pixelDensity(3)
+  previewImg = await loadImage(PREVIEW_IMAGE)
+  comp = await createGradientScrim()
+}
+
+function draw() {
+  background(BACKGROUND)
+  push()
+  imageMode(CENTER)
+  image(previewImg, 0, 0, width, height, 0, 0, previewImg.width, previewImg.height, COVER)
+  pop()
+  const frame = (frameCount - 1) % totalFrames
+  blit(comp.draw(frame), comp.w, comp.h)
+}
+</script>
+</body>
+</html>

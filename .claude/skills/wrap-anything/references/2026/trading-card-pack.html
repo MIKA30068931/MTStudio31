@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wrapped Trading Card Pack (2026)</title>
+<script src="https://cdn.jsdelivr.net/npm/p5@2.4.0/lib/p5.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/p5.woff2@0.0.3/lib/p5.woff2.js"></script>
+<style>body { margin: 0; padding: 16px; background: #222; color: #eee; font: 14px sans-serif; }</style>
+</head>
+<body>
+<script>
+/**
+ * Wrapped Trading Card Pack (2026)
+ * Trading Card Pack: a foil pack slides in, tears open, and its cards are revealed one by one (in order given, so list #5 first and #1 last). The last card gets a holographic foil effect. Run it from a local server (e.g. `npx http-server`) so the images can load.
+ *
+ * Edit CONFIG below to change the text, colors, fonts and timing.
+ */
+const totalFrames = 1080 // clip length in frames (60fps)
+const BACKGROUND = '#141218' // preview background behind the component
+
+const FPS = 60
+const clamp01 = (x) => Math.min(1, Math.max(0, x))
+const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3)
+const easeInCubic = (x) => x * x * x
+const easeInOut = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
+// '#rrggbb' -> [r, g, b] in 0..1 (for shader uniforms)
+function rgb01(hex) {
+  const c = color(hex)
+  return [red(c) / 255, green(c) / 255, blue(c) / 255]
+}
+// Fonts are { family, weight, italic } and load from Google Fonts
+function loadFontSpec({ family, weight = 400, italic = false }) {
+  const axis = italic ? `:ital,wght@1,${weight}` : `:wght@${weight}`
+  return loadFont(`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}${axis}&display=swap`)
+}
+// Draw a component's framebuffer centered on the canvas
+function blit(fbo, w, h) {
+  push()
+  imageMode(CENTER)
+  noTint()
+  image(fbo, 0, 0, w, h)
+  pop()
+}
+
+const CONFIG = {
+  // Cards in reveal order. `photo` is an image path.
+  cards: [
+    { name: 'Bruce Springsteen', rank: '#5', caption: '5TH TOP ARTIST', stat1Label: 'TOP FAN %', stat1Value: '0.8%', stat2Label: 'MINUTES', stat2Value: '2,140', color: '#6a55ee', photo: 'images/born-to-run.jpg' },
+    { name: 'Prince', rank: '#4', caption: '4TH TOP ARTIST', stat1Label: 'TOP FAN %', stat1Value: '2%', stat2Label: 'MINUTES', stat2Value: '3,055', color: '#a8365e', photo: 'images/purple-rain.jpg' },
+    { name: 'Radiohead', rank: '#3', caption: '3RD TOP ARTIST', stat1Label: 'TOP FAN %', stat1Value: '1%', stat2Label: 'MINUTES', stat2Value: '3,610', color: '#17151d', photo: 'images/ok-computer.png' },
+    { name: 'Fleetwood Mac', rank: '#2', caption: '2ND TOP ARTIST', stat1Label: 'TOP FAN %', stat1Value: '3%', stat2Label: 'MINUTES', stat2Value: '4,872', color: '#2c6b66', photo: 'images/rumours.png' },
+    { name: 'Michael Jackson', rank: '#1', caption: '1ST TOP ARTIST', stat1Label: 'TOP FAN %', stat1Value: '0.5%', stat2Label: 'MINUTES', stat2Value: '6,318', color: '#6f55ff', photo: 'images/thriller.png' }
+  ],
+
+  packTitle: 'Your\nTop 5\nArtists', // use \n for line breaks
+  packLabel: 'TRADING CARD PACK',
+  packNumber: '#1-5',
+  sideText: '2026 RECAP',
+
+  titleFont: { family: 'Anton', weight: 400 }, // pack title
+  labelFont: { family: 'Barlow Condensed', weight: 700 }, // small labels
+  nameFont: { family: 'Unbounded', weight: 700 }, // names & numbers
+  sideFont: { family: 'Barlow Condensed', weight: 800, italic: true },
+
+  // Timing (seconds)
+  packHold: 1.4,
+  perCard: 2.4,
+  transition: 0.6,
+
+  holoOnLastCard: true,
+  holoStrength: 75, // 0-100
+  wrapperIridescence: 28, // 0-100
+  photoShape: 'Circle', // 'Circle' | 'Arch'
+
+  cardTopTint: '#f4d79a',
+  cardMiddleTint: '#b7d2f4',
+  rankColor: '#b9a6ff',
+  cardTextColor: '#f4f2ff',
+  stripTextColor: '#141218',
+  stackEdgeA: '#f2d56b',
+  stackEdgeB: '#7fae3a',
+  grain: 35 // 0-100
+}
+
+const TCP_W = 300, TCP_H = 520 // the pack/cards are laid out in this 300x520 box
+const TCP_CW = 250, TCP_CH = 350, TCP_CY = 22
+const TCP_PW = 232, TCP_PH = 330
+
+// Read by the shaders below; set right before drawing.
+let tcp = CONFIG
+const tcpCur = { mode: 0, tone: [0.4, 0.3, 0.9], holo: 0, t: 0, face: null, photo: null, arch: 0, alpha: 1, vr: [0, 1], puff: 10, glow: 0 }
+let tcpCardFx, tcpPackFx, tcpGlowFx, tcpStarFx, tcpBlankFbo, tcpPackFbo
+
+function tcpBuildShaders() {
+  tcpCardFx = buildMaterialShader(() => {
+    const mode = uniformFloat(() => tcpCur.mode)
+    const tone = uniformVec3(() => tcpCur.tone)
+    const holo = uniformFloat(() => tcpCur.holo)
+    const tm = uniformFloat(() => tcpCur.t)
+    const faceTex = uniformTexture(() => tcpCur.face || tcpBlankFbo)
+    const photoTex = uniformTexture(() => tcpCur.photo || tcpBlankFbo)
+    const arch = uniformFloat(() => tcpCur.arch)
+    const fade = uniformFloat(() => tcpCur.alpha)
+    const tTop = uniformVec3(() => rgb01(tcp.cardTopTint))
+    const tMid = uniformVec3(() => rgb01(tcp.cardMiddleTint))
+    const gamt = uniformFloat(() => tcp.grain / 100)
+    const rbox = (x, y, cx, cy, hx, hy, rtl, rtr, rbr, rbl) => {
+      const dx = x - cx
+      const dy = y - cy
+      const rl = mix(rtl, rbl, step(0.0, dy))
+      const rr = mix(rtr, rbr, step(0.0, dy))
+      const r = mix(rl, rr, step(0.0, dx))
+      const qx = abs(dx) - hx + r
+      const qy = abs(dy) - hy + r
+      return sqrt(max(qx, 0.0) * max(qx, 0.0) + max(qy, 0.0) * max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
+    }
+    const hash2 = (x, y) => fract(sin(x * 12.9898 + y * 78.233) * 43758.5453)
+    pixelInputs.begin()
+    const uv = pixelInputs.texCoord
+    const px = (uv.x - 0.5) * 250.0
+    const py = (uv.y - 0.5) * 350.0
+    const sx = px * (1.0 - 2.0 * clamp(mode, 0.0, 1.0) * (1.0 - clamp(mode - 1.0, 0.0, 1.0)))
+    const dBody = rbox(sx, py, -25.0, 0.0, 100.0, 175.0, 96.0, 0.0, 0.0, 12.0)
+    const dStrip = rbox(sx, py, 100.0, 0.0, 25.0, 175.0, 0.0, 12.0, 12.0, 0.0)
+    const dCard = min(dBody, dStrip)
+    const alpha = clamp(0.5 - dCard, 0.0, 1.0) * fade
+    const isBack = clamp(mode, 0.0, 1.0)
+    const isEdge = clamp(mode - 1.0, 0.0, 1.0)
+    const stripM = clamp(0.5 - dStrip, 0.0, 1.0)
+    const g = uv.y
+    let body = mix(tTop, tMid, smoothstep(0.0, 0.24, g + (uv.x - 0.5) * 0.08))
+    body = mix(body, tone, smoothstep(0.2, 0.52, g))
+    body = mix(body, tone * 0.74, smoothstep(0.55, 1.0, g))
+    let strip = mix(mix(tMid, [1.0, 1.0, 1.0], 0.35), tone * 1.25 + 0.08, smoothstep(0.25, 1.0, g))
+    strip = mix(strip, tTop, smoothstep(0.75, 1.0, g) * 0.6)
+    let front = mix(body, strip, stripM)
+    front = front * (1.0 - clamp(1.0 - abs(px - 75.0), 0.0, 1.0) * 0.3)
+    const pcx = -15.0
+    const pcy = -70.0
+    const dCirc = sqrt((px - pcx) * (px - pcx) + (py - pcy) * (py - pcy)) - 80.0
+    const aTop = sqrt((px - pcx) * (px - pcx) + (py - pcy + 12.0) * (py - pcy + 12.0)) - 86.0
+    const aBox = max(abs(px - pcx) - 86.0, max(pcy - 12.0 - py, py - (pcy + 92.0)))
+    const dArch = min(aTop, aBox)
+    const dPhoto = mix(dCirc, dArch, arch)
+    const pm = clamp(0.5 - dPhoto, 0.0, 1.0)
+    const ringM = clamp(0.5 - (abs(dPhoto - 2.2) - 2.2), 0.0, 1.0)
+    const pc = getTexture(photoTex, [(px - pcx) / 180.0 + 0.5, (py - pcy - 8.0) / 200.0 + 0.5])
+    front = mix(front, pc.rgb * (0.85 + 0.15 * smoothstep(-20.0, 0.0, dPhoto + 20.0)), pm)
+    const ang = ((px - pcx) * -0.6 + (py - pcy) * -0.8) / max(80.0 + dPhoto, 1.0)
+    const silver = mix(0.5, 1.0, 0.5 + 0.5 * ang)
+    front = mix(front, [silver, silver, silver * 1.03], ringM)
+    let back = mix(tone * 0.55 + 0.04, tone * 0.25, g)
+    back = back + clamp(1.2 - abs(dCard + 9.0), 0.0, 1.0) * 0.4
+    let col = mix(front, back, isBack)
+    const fx = getTexture(faceTex, uv)
+    col = mix(col, fx.rgb, fx.a * (1.0 - isEdge))
+    col = mix(col, mix(tone * 1.1, tone * 0.85, g), isEdge)
+    const cxi = floor(px / 1.7)
+    const cyi = floor(py / 1.7)
+    const hh = hash2(cxi, cyi)
+    const dens = (0.012 + 0.03 * smoothstep(-60.0, 90.0, py) + holo * 0.05) * (1.0 - isEdge) * (1.0 - stripM * 0.6)
+    const sp = step(1.0 - dens, hh)
+    const hx = hash2(cxi + 17.0, cyi - 3.0) - 0.5
+    const hy = hash2(cxi - 9.0, cyi + 21.0) - 0.5
+    let nrm = normalize(pixelInputs.normal + [hx, hy, 0.0] * (0.4 + 1.6 * sp))
+    const iri = 0.5 + 0.5 * cos(6.2831 * ((nrm.x * 0.9 + nrm.y * 1.3) * 0.8 + uv.y * 0.6 + [0.0, 0.33, 0.67]))
+    col = mix(col, col * 0.55 + iri * 0.6, holo * 0.55 * (1.0 - isEdge))
+    col = col + sp * 0.03
+    const gx = floor(uv * [750.0, 1050.0])
+    const gn = fract(sin(dot(gx, [12.9898, 78.233])) * 43758.5453) - 0.5
+    col = col + gn * gamt * 0.22
+    pixelInputs.normal = nrm
+    pixelInputs.color = [col, alpha]
+    pixelInputs.ambientMaterial = col
+    pixelInputs.specularMaterial = mix([0.06, 0.06, 0.06], mix([1.0, 1.0, 1.0], iri * 1.3, holo), sp)
+    pixelInputs.shininess = mix(20.0, 700.0, sp)
+    pixelInputs.end()
+  })
+
+  tcpPackFx = buildMaterialShader(() => {
+    const tm = uniformFloat(() => tcpCur.t)
+    const vr = uniformVec2(() => tcpCur.vr)
+    const puff = uniformFloat(() => tcpCur.puff)
+    const fade = uniformFloat(() => tcpCur.alpha)
+    const irs = uniformFloat(() => tcp.wrapperIridescence / 100)
+    const textTex = uniformTexture(() => tcpPackFbo)
+    const gamt = uniformFloat(() => tcp.grain / 100)
+    let vUv = sharedVec2()
+    let vNor = sharedVec3()
+    objectInputs.begin()
+    const ox = objectInputs.position.x * 2.0
+    const oyF = mix(vr.x, vr.y, objectInputs.position.y + 0.5) * 2.0 - 1.0
+    objectInputs.position.z += puff * (1.0 - ox * ox) * (1.0 - oyF * oyF)
+    objectInputs.normal.x += -ox * (1.0 - oyF * oyF) * puff * 0.04
+    objectInputs.normal.y += -oyF * (1.0 - ox * ox) * puff * 0.04
+    objectInputs.end()
+    pixelInputs.begin()
+    vUv = pixelInputs.texCoord
+    pixelInputs.end()
+    cameraInputs.begin()
+    vNor = cameraInputs.normal
+    cameraInputs.end()
+    finalColor.begin()
+    const U = vUv.x
+    const Vv = mix(vr.x, vr.y, vUv.y)
+    const N = normalize(vNor)
+    const edgeM = 1.0 - smoothstep(0.035, 0.09, min(Vv, 1.0 - Vv))
+    const wx = sin(U * 3.1 + Vv * 2.3 + 1.3) * 0.22 + sin(U * 5.3 - Vv * 3.7 + 0.4) * 0.12
+    const wy = sin(U * 2.7 - Vv * 3.4 + 2.1) * 0.22 + sin(U * 4.6 + Vv * 5.2 + 4.0) * 0.12
+    const crease = sin(Vv * 150.0 + sin(U * 4.0 + 1.0) * 2.0) * 0.45 * edgeM
+    const Nw = normalize(N + [wx + crease * 0.25, wy + crease, 0.0])
+    const iri = 0.5 + 0.5 * cos(6.2831 * (Nw.x * 0.45 + Nw.y * 0.7 + (U - Vv) * 0.25 + tm * 0.03 + [0.0, 0.33, 0.67]))
+    let col = mix([0.97, 0.97, 0.99], iri, irs)
+    col = col + pow(max(dot(Nw, normalize([0.3, -0.45, 1.0])), 0.0), 22.0) * 0.3
+    col = mix(col, col * 0.86, edgeM * 0.5)
+    const tx = getTexture(textTex, [U, Vv])
+    col = mix(col, tx.rgb, tx.a)
+    const gx = floor([U, Vv] * [696.0, 990.0])
+    const gn = fract(sin(dot(gx, [12.9898, 78.233])) * 43758.5453) - 0.5
+    col = col + gn * gamt * 0.25
+    finalColor.set([col, fade])
+    finalColor.end()
+  })
+
+  tcpGlowFx = buildMaterialShader(() => {
+    const gw = uniformFloat(() => tcpCur.glow)
+    let vUv = sharedVec2()
+    pixelInputs.begin()
+    vUv = pixelInputs.texCoord
+    pixelInputs.end()
+    finalColor.begin()
+    const dx = (vUv.x - 0.5) * 2.0
+    const dy = (vUv.y - 0.5) * 2.0
+    const rr = sqrt(dx * dx + dy * dy * 2.2)
+    const a = pow(1.0 - smoothstep(0.0, 1.0, rr), 2.0) * gw * 0.45
+    finalColor.set([a, a, a, a])
+    finalColor.end()
+  })
+
+  tcpStarFx = buildMaterialShader(() => {
+    const tm = uniformFloat(() => tcpCur.t)
+    const amt = uniformFloat(() => tcpCur.glow)
+    let vUv = sharedVec2()
+    pixelInputs.begin()
+    vUv = pixelInputs.texCoord
+    pixelInputs.end()
+    finalColor.begin()
+    const px = (vUv.x - 0.5) * 330.0
+    const py = (vUv.y - 0.5) * 430.0
+    let s = 0.0
+    for (let i = 0; i < 14; i++) {
+      const fi = i * 1.0
+      const sx = (fract(sin(fi * 12.9898 + 4.1) * 43758.5453) - 0.5) * 320.0
+      const sy = (fract(sin(fi * 78.233 + 1.7) * 43758.5453) - 0.5) * 420.0
+      const sz = 0.6 + fract(sin(fi * 3.7) * 9631.1) * 1.2
+      const tw = max(sin(tm * 2.6 + fi * 1.9), 0.0)
+      const qx = abs(px - sx) / sz
+      const qy = abs(py - sy) / sz
+      s = s + (exp(-qx * 0.9) * exp(-qy * 0.12) + exp(-qy * 0.9) * exp(-qx * 0.12)) * exp(-(qx * qx + qy * qy) * 0.004) * tw
+    }
+    const a = clamp(s * amt, 0.0, 1.0)
+    finalColor.set([a * 0.85, a * 0.9, a, a])
+    finalColor.end()
+  })
+}
+
+function tcpPushCardUniforms() {
+  tcpCardFx.setUniform('mode', tcpCur.mode)
+  tcpCardFx.setUniform('tone', tcpCur.tone)
+  tcpCardFx.setUniform('holo', tcpCur.holo)
+  tcpCardFx.setUniform('tm', tcpCur.t)
+  tcpCardFx.setUniform('faceTex', tcpCur.face || tcpBlankFbo)
+  tcpCardFx.setUniform('photoTex', tcpCur.photo || tcpBlankFbo)
+  tcpCardFx.setUniform('arch', tcpCur.arch)
+  tcpCardFx.setUniform('fade', tcpCur.alpha)
+}
+
+function tcpPushPackUniforms() {
+  tcpPackFx.setUniform('tm', tcpCur.t)
+  tcpPackFx.setUniform('vr', tcpCur.vr)
+  tcpPackFx.setUniform('puff', tcpCur.puff)
+  tcpPackFx.setUniform('fade', tcpCur.alpha)
+}
+
+async function createTradingCardPack() {
+  const cfg = CONFIG
+  const W = 360, H = 640 // output size (the pack is laid out in a 300x520 box in its middle)
+  const list = cfg.cards
+  const n = list.length
+  const titleFont = await loadFontSpec(cfg.titleFont)
+  const labelFont = await loadFontSpec(cfg.labelFont)
+  const nameFont = await loadFontSpec(cfg.nameFont)
+  const sideFont = await loadFontSpec(cfg.sideFont)
+  const photos = await Promise.all(list.map((c) => loadImage(c.photo)))
+
+  const out = createFramebuffer({ width: W, height: H })
+  const faceA = createFramebuffer({ width: TCP_CW, height: TCP_CH, density: 3 })
+  const faceB = createFramebuffer({ width: TCP_CW, height: TCP_CH, density: 3 })
+  const backFbo = createFramebuffer({ width: TCP_CW, height: TCP_CH, density: 3 })
+  const packFbo = createFramebuffer({ width: TCP_PW, height: TCP_PH, density: 3 })
+  const photoA = createFramebuffer({ width: 180, height: 200, density: 3 })
+  const photoB = createFramebuffer({ width: 180, height: 200, density: 3 })
+  if (!tcpBlankFbo) tcpBlankFbo = createFramebuffer({ width: 4, height: 4 })
+  tcpPackFbo = packFbo
+  if (!tcpCardFx) tcpBuildShaders()
+
+  function fitName(str, maxW, sz) {
+    textFont(nameFont)
+    textSize(sz)
+    if (fontWidth(str) <= maxW) return { lines: [str], sz }
+    const words = str.split(' ')
+    if (words.length > 1) {
+      let best = null
+      for (let i = 1; i < words.length; i++) {
+        const l = [words.slice(0, i).join(' '), words.slice(i).join(' ')]
+        const w = Math.max(fontWidth(l[0]), fontWidth(l[1]))
+        if (!best || w < best.w) best = { l, w }
+      }
+      return { lines: best.l, sz: best.w > maxW ? sz * maxW / best.w : sz }
+    }
+    return { lines: [str], sz: sz * maxW / fontWidth(str) }
+  }
+
+  function paintPhoto(fbo, idx) {
+    fbo.draw(() => {
+      clear()
+      const img = photos[idx]
+      if (!img || !img.width) return
+      imageMode(CENTER)
+      image(img, 0, 0, 180, 200, 0, 0, img.width, img.height, COVER)
+    })
+  }
+
+  function paintFace(fbo, card) {
+    const tc = color(cfg.cardTextColor)
+    const sc = color(cfg.stripTextColor)
+    const L = -TCP_CW / 2, T = -TCP_CH / 2
+    fbo.draw(() => {
+      clear()
+      noStroke()
+      const nm = fitName(card.name, 190, 42)
+      textFont(nameFont)
+      textSize(nm.sz)
+      textAlign(LEFT, BASELINE)
+      fill(tc)
+      const lh = nm.sz * 0.95
+      const baseY = T + 258 - (nm.lines.length - 1) * lh
+      nm.lines.forEach((ln, i) => text(ln, L + 16, baseY + i * lh))
+      fill(red(tc), green(tc), blue(tc), 150)
+      rect(L + 14, T + 272, 192, 0.8)
+      const cols = [[card.stat1Label, card.stat1Value], [card.stat2Label, card.stat2Value]]
+      cols.forEach((cv, i) => {
+        const x = L + 16 + i * 92
+        textFont(labelFont)
+        textSize(6.2)
+        fill(tc)
+        text(cv[0], x, T + 290)
+        textFont(nameFont)
+        textSize(26)
+        text(cv[1], x, T + 318)
+      })
+      push()
+      translate(TCP_CW / 2 - 25, T + 16)
+      rotate(HALF_PI)
+      textFont(sideFont)
+      textSize(25)
+      textAlign(LEFT, CENTER)
+      fill(sc)
+      text(cfg.sideText, 0, 0)
+      textFont(labelFont)
+      textSize(6.5)
+      text(card.caption, 175, 1)
+      textAlign(RIGHT, CENTER)
+      text(card.rank.replace('#', ''), TCP_CH - 50, 1)
+      pop()
+    })
+  }
+
+  function paintBack() {
+    const tc = color(cfg.cardTextColor)
+    backFbo.draw(() => {
+      clear()
+      push()
+      rotate(HALF_PI)
+      textFont(sideFont)
+      textSize(44)
+      textAlign(CENTER, CENTER)
+      noStroke()
+      fill(tc)
+      text(cfg.sideText, 0, 0)
+      pop()
+    })
+  }
+
+  function paintPack() {
+    const ink = color(12, 10, 18)
+    packFbo.draw(() => {
+      clear()
+      noStroke()
+      const L = -TCP_PW / 2, T = -TCP_PH / 2
+      fill(ink)
+      textFont(titleFont)
+      textAlign(LEFT, TOP)
+      const sz = 60
+      textSize(sz)
+      cfg.packTitle.split('\n').forEach((ln, i) => text(ln, L + 14, T + 34 + i * sz * 0.96))
+      textFont(labelFont)
+      textSize(8.5)
+      textAlign(LEFT, BASELINE)
+      text(cfg.packLabel, L + 14, T + TCP_PH - 26)
+      textAlign(RIGHT, BASELINE)
+      text(cfg.packNumber, L + TCP_PW - 10, T + TCP_PH - 26)
+      push()
+      translate(L + TCP_PW - 22, T + 34)
+      rotate(HALF_PI)
+      textFont(sideFont)
+      textSize(28)
+      textAlign(LEFT, CENTER)
+      fill(ink)
+      text(cfg.sideText, 0, 0)
+      pop()
+    })
+  }
+
+  function setLights(t) {
+    ambientLight(255)
+    specularColor(255, 255, 255)
+    pointLight(28, 28, 32, Math.sin(t * 0.9) * 260, -180 + Math.cos(t * 0.7) * 200, 260)
+    specularColor(200, 220, 255)
+    pointLight(10, 10, 12, -Math.cos(t * 0.6) * 240, 220, 220)
+  }
+
+  function drawCard3D(card, face, photo, angle, a, holo, t) {
+    tcpCur.tone = rgb01(card.color)
+    tcpCur.alpha = a
+    tcpCur.t = t
+    tcpCur.photo = photo
+    tcpCur.arch = cfg.photoShape === 'Arch' ? 1 : 0
+    push()
+    rotateY(angle)
+    tcpCur.mode = 0
+    tcpCur.holo = holo
+    tcpCur.face = face
+    shader(tcpCardFx)
+    tcpPushCardUniforms()
+    specularMaterial(255)
+    shininess(40)
+    push()
+    translate(0, 0, 0.75)
+    plane(TCP_CW, TCP_CH)
+    pop()
+    tcpCur.mode = 1
+    tcpCur.holo = 0
+    tcpCur.face = backFbo
+    shader(tcpCardFx)
+    tcpPushCardUniforms()
+    push()
+    rotateY(PI)
+    translate(0, 0, 0.75)
+    plane(TCP_CW, TCP_CH)
+    pop()
+    pop()
+  }
+
+  function drawEdge(hex, a) {
+    tcpCur.mode = 2
+    tcpCur.tone = rgb01(hex)
+    tcpCur.alpha = a
+    tcpCur.holo = 0
+    shader(tcpCardFx)
+    tcpPushCardUniforms()
+    plane(TCP_CW, TCP_CH)
+  }
+
+  function drawPack(t, tl) {
+    const inE = easeOutCubic(clamp01(t / 0.7))
+    const outE = easeInCubic(clamp01((t - tl.outStart) / 0.55))
+    if (outE >= 1) return
+    const tear = easeOutCubic(clamp01((t - tl.tearStart) / 0.55))
+    const cut = 20 / TCP_PH
+    const y = (1 - inE) * TCP_H + outE * TCP_H
+    const tilt = (1 - inE) * 0.5
+    tcpCur.t = t
+    tcpCur.alpha = 1
+    tcpCur.puff = 16
+    push()
+    translate(0, y + 10, 30)
+    rotateX(tilt + Math.sin(t * 0.8) * 0.06)
+    rotateY(Math.sin(t * 0.9) * 0.16)
+    noStroke()
+    tcpCur.vr = [cut, 1]
+    shader(tcpPackFx)
+    tcpPushPackUniforms()
+    push()
+    translate(0, TCP_PH * cut / 2)
+    plane(TCP_PW, TCP_PH * (1 - cut), 20, 40)
+    pop()
+    if (tear < 1) {
+      tcpCur.vr = [0, cut]
+      shader(tcpPackFx)
+      tcpPushPackUniforms()
+      push()
+      translate(-TCP_PW / 2, -TCP_PH / 2 + TCP_PH * cut / 2)
+      translate(tear * 220, -tear * 240, tear * 80)
+      rotateZ(tear * 0.7)
+      rotateX(-tear * 1.2)
+      translate(TCP_PW / 2, 0)
+      plane(TCP_PW, TCP_PH * cut, 20, 4)
+      pop()
+    }
+    const flashT = clamp01((t - tl.tearStart) / 1.1)
+    const flash = flashT > 0 ? Math.sin(flashT * Math.PI) : 0
+    if (flash > 0.01) {
+      tcpCur.glow = flash
+      blendMode(ADD)
+      shader(tcpGlowFx)
+      tcpGlowFx.setUniform('gw', flash)
+      push()
+      translate(0, -TCP_PH / 2 + TCP_PH * cut, 5)
+      plane(TCP_PW * 2.2, 220)
+      pop()
+      blendMode(BLEND)
+    }
+    pop()
+  }
+
+  function draw(frame) {
+    tcp = cfg
+    tcpPackFbo = packFbo
+    const t = frame / FPS
+    const tearStart = 0.7 + cfg.packHold
+    const outStart = tearStart + 0.35
+    const tl = { tearStart, outStart, cardsStart: outStart + 0.75 }
+    const per = cfg.perCard, tr = cfg.transition
+    const rise = easeOutCubic(clamp01((t - tl.outStart) / 0.7))
+    const shown = t >= tl.outStart
+    let ci = Math.floor((t - tl.cardsStart) / per)
+    ci = Math.max(0, Math.min(n - 1, ci))
+    const ks = tl.cardsStart + ci * per
+    const isLast = ci === n - 1
+    const holo = isLast && cfg.holoOnLastCard ? cfg.holoStrength / 100 : 0
+
+    // Paint the textures first (these are separate framebuffers)
+    if (t < tl.outStart + 0.55) paintPack()
+    if (shown) {
+      paintBack()
+      paintFace(faceA, list[ci])
+      paintPhoto(photoA, ci)
+      if (ci + 1 < n) { paintFace(faceB, list[ci + 1]); paintPhoto(photoB, ci + 1) }
+    }
+
+    out.draw(() => {
+      clear()
+      noStroke()
+      if (shown) {
+        setLights(t)
+        push()
+        translate(0, TCP_CY - (1 - rise) * 20, -8 * (1 - rise))
+        scale(0.7 + 0.3 * rise)
+        const u = isLast ? 0 : easeInCubic(clamp01((t - (ks + per - tr)) / tr))
+        const edgeCols = [cfg.stackEdgeA, cfg.stackEdgeB]
+        for (let k = n - 1; k >= ci + 2; k--) {
+          const depth = Math.max(0, k - ci - 1 - u)
+          push()
+          translate(depth * 6, depth * 6, -2 - depth * 2)
+          drawEdge(k % 3 === 2 ? list[k].color : edgeCols[k % 3], 1)
+          pop()
+        }
+        if (ci + 1 < n) {
+          push()
+          translate(0, 0, -1.5)
+          drawCard3D(list[ci + 1], faceB, photoB, 0, 1, 0, t)
+          pop()
+        }
+        let flip = 0
+        if (ci === 0) flip = -PI * (1 - easeInOut(clamp01((t - tl.cardsStart) / tr)))
+        if (holo > 0 && ci > 0) flip = -TWO_PI * (1 - easeOutCubic(clamp01((t - ks) / (tr * 2.4))))
+        const tx = -u * 440
+        const rz = -u * 0.3
+        const tz = u * 60
+        flip += -u * 0.6
+        push()
+        translate(tx, 0, 2 + tz + Math.abs(Math.sin(flip)) * 130)
+        rotateZ(rz)
+        drawCard3D(list[ci], faceA, photoA, flip, 1, holo, t)
+        pop()
+        if (holo > 0) {
+          tcpCur.t = t
+          tcpCur.glow = holo * rise
+          blendMode(ADD)
+          shader(tcpStarFx)
+          tcpStarFx.setUniform('tm', t)
+          tcpStarFx.setUniform('amt', holo * rise)
+          push()
+          translate(0, 0, 30)
+          plane(330, 430)
+          pop()
+          blendMode(BLEND)
+        }
+        pop()
+
+        resetShader()
+        noLights()
+        const inA = clamp01((t - Math.max(ks, tl.cardsStart)) / (tr * 0.6))
+        const outA = isLast ? 0 : clamp01((t - (ks + per - tr)) / (tr * 0.6))
+        const ra = Math.min(rise, inA) * (1 - outA)
+        if (ra > 0) {
+          const rc = color(cfg.rankColor)
+          textFont(labelFont)
+          textSize(26)
+          textAlign(CENTER, CENTER)
+          fill(red(rc), green(rc), blue(rc), 255 * ra)
+          text(list[ci].rank, 0, -TCP_H / 2 + 26 + (1 - ra) * 8)
+        }
+      }
+      noLights()
+      drawPack(t, tl)
+      resetShader()
+    })
+    return out
+  }
+
+  // Total length of the animation in frames (for setting totalFrames)
+  const totalSeconds = 0.7 + cfg.packHold + 0.35 + 0.75 + n * cfg.perCard
+  return { w: W, h: H, draw, totalSeconds }
+}
+
+let comp
+
+async function setup() {
+  createCanvas(360, 640, WEBGL)
+  pixelDensity(3)
+  comp = await createTradingCardPack()
+}
+
+function draw() {
+  background(BACKGROUND)
+  const frame = (frameCount - 1) % totalFrames // 0..totalFrames-1
+  blit(comp.draw(frame), comp.w, comp.h)
+}
+</script>
+</body>
+</html>
