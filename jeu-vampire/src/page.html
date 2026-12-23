@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le Sang de Glencairn</title>
+<style>
+  :root { --or: #d9b25f; --sang: #b3001b; --fond: rgba(12, 9, 18, .82); }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #070a16; color: #efe6da; font: 14px/1.45 Georgia, 'Times New Roman', serif;
+    overflow: hidden; height: 100vh; height: 100dvh; user-select: none; -webkit-user-select: none; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  [hidden] { display: none !important; }
+  .cadre { position: fixed; background: var(--fond); border: 1px solid #5a4527; border-radius: 8px; padding: 8px 12px; }
+  #vie { top: 10px; left: 10px; width: min(250px, 45vw); }
+  #barre { height: 10px; background: #2a1218; border-radius: 5px; overflow: hidden; margin: 4px 0; }
+  #jauge { height: 100%; width: 100%; background: linear-gradient(90deg, #6d0010, #ff2a3c); }
+  #lieu { color: var(--or); }
+  #info { color: #9fe3ff; min-height: 1.4em; }
+  #quetes { top: 10px; right: 10px; }
+  #sceaux { list-style: none; padding: 0; }
+  #sceaux li { opacity: .75; padding: 2px 0; }
+  #sceaux li::before { content: '○ '; color: var(--or); }
+  #sceaux li.ok { opacity: 1; color: var(--or); }
+  #sceaux li.ok::before { content: '● '; }
+  #sceaux li.ici { opacity: 1; font-weight: bold; }
+  #sceaux small { display: block; font-size: 11px; opacity: .6; padding-left: 1.2em; }
+  #carte { position: fixed; right: 10px; bottom: 10px; width: 186px; height: 150px; opacity: .85; }
+  #message { left: 50%; bottom: 22px; transform: translateX(-50%); width: max-content;
+    max-width: min(560px, calc(100vw - 420px)); text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #message.visible { opacity: 1; }
+  #voile { position: fixed; inset: 0; pointer-events: none; transition: box-shadow .25s; }
+  #voile.rouge { box-shadow: inset 0 0 140px 40px var(--sang); }
+  .tactile { display: none; position: fixed; width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--or);
+    background: var(--fond); color: var(--or); font: 13px Georgia, serif; touch-action: none; }
+  #b-agir { right: 16px; bottom: 30px; }
+  #b-vol { right: 98px; bottom: 30px; }
+  @media (pointer: coarse) {
+    .tactile { display: block; }
+    #carte { display: none; }
+    #message { bottom: 112px; max-width: calc(100vw - 24px); }
+  }
+  @media (max-width: 700px), (max-height: 520px) {
+    #quetes { font-size: 11px; padding: 4px 8px; }
+    #sceaux small { display: none; }
+    #carte { display: none; }
+    #message { max-width: calc(100vw - 24px); bottom: 112px; }
+  }
+  #ecran { position: fixed; inset: 0; display: flex; overflow: auto; padding: 16px;
+    background: radial-gradient(circle at 50% 30%, rgba(60, 8, 24, .72), rgba(5, 5, 12, .94)); }
+  #panneau { margin: auto; max-width: 560px; text-align: center; }
+  h1 { font-size: clamp(30px, 7vw, 52px); color: #ff3b4e; letter-spacing: 2px; text-shadow: 0 0 24px #7a0014; }
+  #texte-ecran { margin: 12px 0 18px; }
+  #aide { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; text-align: left; margin: 0 auto 18px; width: max-content; max-width: 100%; }
+  #aide b { color: var(--or); text-align: right; }
+  #jouer { font: 18px Georgia, serif; padding: 12px 28px; border-radius: 6px; border: 1px solid var(--or);
+    background: var(--sang); color: #fff; cursor: pointer; }
+  #jouer:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="voile"></div>
+<div class="cadre" id="vie">Sang<div id="barre"><div id="jauge"></div></div><div id="lieu">La Crypte</div><div id="info"></div></div>
+<div class="cadre" id="quetes"><ul id="sceaux"></ul></div>
+<canvas id="carte" width="186" height="150"></canvas>
+<div class="cadre" id="message"></div>
+<button class="tactile" id="b-vol">Voler</button>
+<button class="tactile" id="b-agir">Mordre<br>Agir</button>
+<div id="ecran"><div id="panneau">
+  <h1 id="titre-ecran">Le Sang de Glencairn</h1>
+  <p id="texte-ecran">Écosse, château de Glencairn. Le Comte Alasdair s’éveille après un siècle de sommeil.
+    Cinq sceaux de sang sont dispersés dans sa demeure : reprenez-les tous, puis regagnez votre cercueil.</p>
+  <div id="aide">
+    <b>ZQSD / flèches</b><span>se déplacer (Maj : courir)</span>
+    <b>E / Espace</b><span>mordre, agir</span>
+    <b>F</b><span>chauve-souris</span>
+    <b>R / T, glisser</b><span>tourner la caméra (molette : zoom)</span>
+    <b>M</b><span>couper le son</span>
+    <b>Tactile</b><span>pouce gauche pour bouger, boutons à droite</span>
+  </div>
+  <button id="jouer" disabled>Chargement…</button>
+</div></div>
+<script>/*JEU*/</script>
+</body>
+</html>
