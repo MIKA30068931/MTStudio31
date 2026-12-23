@@ -33,6 +33,9 @@ Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur 
 - `src/jeu.js` : règles, défis, commandes. `src/page.html` : interface.
 - `src/ambiance.js` : ciel, lune, cathédrale, écran titre, textures et halos.
 
+Textures de pierre, de dalles et de bois : [Poly Haven](https://polyhaven.com) (licence CC0) —
+`worn_rock_natural_01`, `monastery_stone_floor`, `dark_wood`.
+
 ```sh
 pip install bpy==5.3.1          # Python 3.13, ou Blender installé
 python blender/construire_chateau.py --rendu

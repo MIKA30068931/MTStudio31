@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const r = await build({
   entryPoints: ['src/jeu.js'], bundle: true, minify: true, format: 'iife',
-  loader: { '.glb': 'binary' }, write: false, legalComments: 'inline',
+  loader: { '.glb': 'binary', '.jpg': 'dataurl' }, write: false, legalComments: 'inline',
 });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const page = readFileSync('src/page.html', 'utf8').replace('/*JEU*/', () => js);

@@ -4,61 +4,41 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import mur from '../assets/textures/mur.jpg';
+import murN from '../assets/textures/mur_normal.jpg';
+import sol from '../assets/textures/sol.jpg';
+import solN from '../assets/textures/sol_normal.jpg';
+import bois from '../assets/textures/bois.jpg';
+import boisN from '../assets/textures/bois_normal.jpg';
 
 const PARVIS = 200; // le parvis de l'écran titre est loin au sud du château
 const LUNE = new THREE.Vector3(-0.14, 0.42, -1).normalize();
 
-// ---------- textures peintes par le code (répétées tous les 4 m)
-function toile(dessin, taille = 512) {
-  const c = document.createElement('canvas');
-  c.width = c.height = taille;
-  dessin(c.getContext('2d'), taille);
-  const t = new THREE.CanvasTexture(c);
+// ---------- textures photo (Poly Haven, CC0), répétées tous les 3 m
+const chargeur = new THREE.TextureLoader();
+function photo(url, couleur) {
+  const t = chargeur.load(url);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
+  if (couleur) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function grain(g, n, taches, force) {
-  for (let i = 0; i < taches; i++) {
-    const v = Math.random() < 0.5 ? 0 : 255;
-    g.fillStyle = `rgba(${v},${v},${v},${Math.random() * force})`;
-    const r = Math.random() ** 3 * 14 + 1;
-    g.beginPath();
-    g.arc(Math.random() * n, Math.random() * n, r, 0, 7);
-    g.fill();
-  }
-}
-const pierre = () => toile((g, n) => {
-  g.fillStyle = '#d8d4d0'; g.fillRect(0, 0, n, n);
-  grain(g, n, 5000, 0.16);
-  g.strokeStyle = 'rgba(30,22,26,.5)';
-  for (let i = 0; i < 26; i++) { // fissures
-    let x = Math.random() * n, y = Math.random() * n;
-    g.lineWidth = Math.random() * 1.6 + 0.4;
-    g.beginPath(); g.moveTo(x, y);
-    for (let j = 0; j < 6; j++) g.lineTo(x += Math.random() * 26 - 13, y += Math.random() * 18 - 4);
-    g.stroke();
-  }
-});
-const bois = () => toile((g, n) => {
-  g.fillStyle = '#cfc4b8'; g.fillRect(0, 0, n, n);
-  for (let x = 0; x < n; x += 3) {
-    g.fillStyle = `rgba(40,20,10,${Math.random() * 0.35})`;
-    g.fillRect(x, 0, Math.random() * 3 + 1, n);
-  }
-  for (let x = 0; x < n; x += 64) { g.fillStyle = '#4a3a30'; g.fillRect(x, 0, 3, n); }
+let jeux;
+const textures = () => (jeux ||= {
+  mur: [photo(mur, true), photo(murN)],
+  sol: [photo(sol, true), photo(solN)],
+  bois: [photo(bois, true), photo(boisN)],
 });
 
-let cartes;
 export function texturer(o) {
-  cartes ||= { pierre: pierre(), bois: bois() };
   const m = o.material;
   m.flatShading = true;
   if (m.name === 'abime') { m.roughness = 1; m.metalness = 0; m.color.set(0x05040a); }
-  const type = /^(pierre|dalle|facade|ardoise)/.test(m.name) ? 'pierre' : /^bois/.test(m.name) ? 'bois' : null;
+  const type = /^(pierre|facade|ardoise)/.test(m.name) ? 'mur'
+    : /^dalle/.test(m.name) ? 'sol' : /^bois/.test(m.name) ? 'bois' : null;
   if (!type) return;
   o.receiveShadow = true;
-  if (/^(pierre|dalle)/.test(m.name)) o.castShadow = !/^dalle/.test(m.name);
+  if (/^pierre/.test(m.name)) o.castShadow = true;
   // coordonnées de texture par projection sur la face dominante
   const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
   o.updateWorldMatrix(true, false);
@@ -71,17 +51,16 @@ export function texturer(o) {
     n.subVectors(c, b).cross(a.clone().sub(b));
     const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
     [a, b, c].forEach((v, k) => {
-      uv[(i + k) * 2] = (ax > ay && ax > az ? v.z : v.x) / 4;
-      uv[(i + k) * 2 + 1] = (ay >= ax && ay >= az ? v.z : v.y) / 4;
+      uv[(i + k) * 2] = (ax > ay && ax > az ? v.z : v.x) / 3;
+      uv[(i + k) * 2 + 1] = (ay >= ax && ay >= az ? v.z : v.y) / 3;
     });
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   o.geometry = geo;
   if (m.map) return; // matériau partagé : ne l'éclaircir qu'une fois
-  m.map = cartes[type];
-  m.bumpMap = cartes[type];
-  m.bumpScale = 1.6;
-  m.color.multiplyScalar(1.35);
+  [m.map, m.normalMap] = textures()[type];
+  m.normalScale.set(1.2, 1.2);
+  m.color.multiplyScalar(1.8);
   m.needsUpdate = true;
 }
 
@@ -170,7 +149,7 @@ export function creerAmbiance(rendu, scene, camera) {
       sol.position.set(0, -0.02, PARVIS - 10);
       sol.receiveShadow = true;
       const allee = new THREE.Mesh(new THREE.BoxGeometry(5, 0.06, 36),
-        new THREE.MeshStandardMaterial({ color: 0x5c4a56, map: cartes.pierre, roughness: 0.4, metalness: 0.2 }));
+        new THREE.MeshStandardMaterial({ color: 0x5c4a56, map: textures().sol[0], normalMap: textures().sol[1], roughness: 0.4, metalness: 0.2 }));
       allee.position.set(0, 0, PARVIS - 16);
       scene.add(sol, allee);
       const fer = new THREE.MeshStandardMaterial({ color: 0x141018, metalness: 0.8, roughness: 0.4 });
