@@ -12,7 +12,7 @@ Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur 
 | ZQSD / flèches, Maj | se déplacer, courir |
 | E / Espace | mordre, agir |
 | F | chauve-souris (consomme du sang) |
-| R / T, glisser la souris, molette | caméra |
+| R / T, glisser la souris (haut/bas, gauche/droite), molette | caméra à l'épaule |
 | M | couper le son |
 | Tactile | pouce gauche pour bouger, boutons à droite |
 
@@ -31,6 +31,7 @@ Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur 
 - `blender/construire_chateau.py` : tout le château et les personnages sont modélisés par ce script.
 - `assets/chateau.blend` : la scène, à ouvrir dans Blender (le script la régénère et écrase les retouches manuelles).
 - `src/jeu.js` : règles, défis, commandes. `src/page.html` : interface.
+- `src/ambiance.js` : ciel, lune, cathédrale, écran titre, textures et halos.
 
 ```sh
 pip install bpy==5.3.1          # Python 3.13, ou Blender installé

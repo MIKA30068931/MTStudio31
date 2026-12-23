@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import niveau from '../assets/niveau.json';
 import chateauGlb from '../assets/chateau.glb';
 import persosGlb from '../assets/personnages.glb';
+import cathedraleGlb from '../assets/cathedrale.glb';
+import { creerAmbiance, texturer } from './ambiance.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -14,22 +16,17 @@ rendu.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 rendu.toneMapping = THREE.ACESFilmicToneMapping;
 rendu.toneMappingExposure = 1.25;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070a16);
-scene.fog = new THREE.Fog(0x070a16, 30, 70);
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
+const ambiance3d = creerAmbiance(rendu, scene, camera);
 function redim() {
   rendu.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 1 ? 68 : 50;
+  camera.fov = camera.aspect < 1 ? 70 : 55;
   camera.updateProjectionMatrix();
+  ambiance3d.redim(innerWidth, innerHeight);
 }
 addEventListener('resize', redim);
 redim();
-
-scene.add(new THREE.HemisphereLight(0x8c9cd8, 0x33221c, 1.15));
-const lune = new THREE.DirectionalLight(0x8ea4ff, 0.7);
-lune.position.set(12, 30, 18);
-scene.add(lune);
 // Quelques lumières réelles, replacées sur les torches les plus proches.
 const feux = Array.from({ length: 8 }, () => {
   const l = new THREE.PointLight(0xff8a35, 30, 16, 1.7);
@@ -62,7 +59,7 @@ const SONS = {
   chauve: () => { son(1800, 0.08, 'square', 0.05, 900); son(2200, 0.08, 'square', 0.05, -600, 0.09); },
   note: (i) => son([294, 370, 440, 587][i], 0.4, 'triangle', 0.2),
 };
-function ambiance() {
+function musique() {
   if (audio) return;
   audio = new (window.AudioContext || window.webkitAudioContext)();
   const g = audio.createGain();
@@ -136,10 +133,9 @@ let modeles = {};
 let vampire, chauve;
 const lustres = [];
 const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 32),
-  new THREE.MeshBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.55, depthWrite: false }));
+  new THREE.MeshBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.28, depthWrite: false }));
 halo.rotation.x = -Math.PI / 2;
 scene.add(halo);
-const murs = [];
 const cloner = (nom) => {
   const o = modeles[nom].clone(true);
   o.position.set(0, 0, 0);
@@ -413,11 +409,11 @@ const chapelle = {
     defs.forEach(([x, amp, vit], i) => {
       const g = new THREE.Group();
       const colonne = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.15, 7, 20, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xffedb0, transparent: true, opacity: 0.22,
+        new THREE.MeshBasicMaterial({ color: 0xffedb0, transparent: true, opacity: 0.09,
           side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
       colonne.position.y = 3.5;
       const tache = new THREE.Mesh(new THREE.CircleGeometry(1.15, 24),
-        new THREE.MeshBasicMaterial({ color: 0xffe49a, transparent: true, opacity: 0.45, depthWrite: false }));
+        new THREE.MeshBasicMaterial({ color: 0xffe49a, transparent: true, opacity: 0.3, depthWrite: false }));
       tache.rotation.x = -Math.PI / 2;
       tache.position.y = 0.08;
       g.add(colonne, tache);
@@ -561,7 +557,7 @@ function majSceaux() {
 
 // ------------------------------------------------------------------ commandes
 const touches = new Set();
-let yaw = 0, zoom = 1, pincee = null;
+let yaw = 0, pitch = 0.3, zoom = 1, pincee = null;
 addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   touches.add(e.code);
@@ -579,7 +575,7 @@ const toile = $('scene');
 toile.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' && e.clientX < innerWidth / 2) {
     Object.assign(manette, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
-  } else pincee = { id: e.pointerId, x: e.clientX };
+  } else pincee = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
 addEventListener('pointermove', (e) => {
   if (e.pointerId === manette.id) {
@@ -587,7 +583,9 @@ addEventListener('pointermove', (e) => {
     manette.y = Math.max(-1, Math.min(1, (e.clientY - manette.oy) / 55));
   } else if (pincee && e.pointerId === pincee.id) {
     yaw -= (e.clientX - pincee.x) * 0.006;
+    pitch = Math.min(1.05, Math.max(0.05, pitch + (e.clientY - pincee.y) * 0.004));
     pincee.x = e.clientX;
+    pincee.y = e.clientY;
   }
 });
 function lacher(e) {
@@ -598,10 +596,15 @@ addEventListener('pointerup', lacher);
 addEventListener('pointercancel', lacher);
 $('b-agir').addEventListener('pointerdown', (e) => { e.preventDefault(); agir(); });
 $('b-vol').addEventListener('pointerdown', (e) => { e.preventDefault(); transformer(); });
+$('b-carte').addEventListener('click', (e) => { $('carte').classList.toggle('masque'); e.currentTarget.blur(); });
+$('b-quetes').addEventListener('click', (e) => { $('quetes').hidden = !$('quetes').hidden; e.currentTarget.blur(); });
+$('b-son').addEventListener('click', (e) => { muet = !muet; e.currentTarget.classList.toggle('coupe', muet); e.currentTarget.blur(); });
 $('jouer').addEventListener('click', () => {
   if (J.fini) { location.reload(); return; }
-  ambiance();
+  musique();
   J.actif = true;
+  document.body.classList.add('enjeu');
+  if (innerWidth < 700) $('quetes').hidden = true;
   $('ecran').hidden = true;
   $('jouer').blur();
   message('Explorez le château : cinq sceaux vous attendent. L’aube n’aime pas les vampires.', 5);
@@ -639,43 +642,53 @@ function animerPersonnage(vitesse, dt) {
     partie(chauve, 'aile_g').rotation.z = -b;
     partie(chauve, 'aile_d').rotation.z = b;
   } else {
-    const s = vitesse ? Math.sin(J.temps * vitesse * 1.9) * 0.6 : 0;
+    J.pas = (J.pas || 0) + dt * vitesse * 1.75;
+    const ampli = vitesse ? Math.min(0.75, 0.25 + vitesse * 0.06) : 0;
+    const s = Math.sin(J.pas) * ampli;
     partie(vampire, 'jambe_g').rotation.x = s;
     partie(vampire, 'jambe_d').rotation.x = -s;
+    partie(vampire, 'tibia_g').rotation.x = -Math.max(0, Math.cos(J.pas)) * ampli * 1.5;
+    partie(vampire, 'tibia_d').rotation.x = -Math.max(0, -Math.cos(J.pas)) * ampli * 1.5;
+    vampire.position.y = Math.abs(Math.cos(J.pas)) * ampli * 0.05;
     J.morsure = Math.max(0, (J.morsure || 0) - dt);
     const lever = J.morsure ? Math.sin(J.morsure / 0.3 * Math.PI) * 1.5 : 0;
-    partie(vampire, 'bras_g').rotation.x = -s * 0.7 + lever;
-    partie(vampire, 'bras_d').rotation.x = s * 0.7 + lever;
-    partie(vampire, 'cape').rotation.x = -(vitesse * 0.07 + Math.sin(J.temps * 3) * 0.03);
+    const souffle = Math.sin(J.temps * 1.8) * 0.025;
+    for (const [c, sens] of [['g', -1], ['d', 1]]) {
+      const bras = partie(vampire, `bras_${c}`);
+      bras.rotation.x = sens * s * 0.7 + lever;
+      bras.rotation.z = sens * (0.06 + souffle);
+      partie(vampire, `avbras_${c}`).rotation.x = 0.15 + ampli * 0.5 + lever * 0.4;
+    }
+    partie(vampire, 'tete').rotation.y = vitesse ? 0 : Math.sin(J.temps * 0.5) * 0.25;
+    partie(vampire, 'cape').rotation.x = -(vitesse * 0.085 + Math.sin(J.temps * 3 + J.pas) * 0.04);
   }
 }
 
-const cible = new THREE.Vector3(0, 1, 15);
-let tFeux = 0;
+const cible = new THREE.Vector3(0, 1.6, 15);
+let tFeux = 0, recul = 4.6;
 function placerCamera(dt) {
-  cible.lerp(new THREE.Vector3(J.x, 1, J.z), Math.min(1, dt * 6));
+  if (!J.actif && !J.fini) { // écran titre : le parvis devant la cathédrale
+    ambiance3d.cadrerTitre(camera, performance.now() / 1000);
+    return;
+  }
+  cible.lerp(new THREE.Vector3(J.x, J.chauve ? J.y + 0.4 : 1.6, J.z), Math.min(1, dt * 12));
   if (touches.has('KeyR')) yaw -= dt * 1.8;
   if (touches.has('KeyT')) yaw += dt * 1.8;
-  camera.position.set(cible.x + Math.sin(yaw) * 8.5 * zoom, cible.y + 12.5 * zoom,
-    cible.z + Math.cos(yaw) * 8.5 * zoom);
-  camera.lookAt(cible);
-  // murs transparents quand ils cachent le vampire
-  for (const m of murs) {
-    const [x0, z0, x1, z1] = m.rect;
-    let cache = false;
-    for (let t = 0.04; t < 0.75 && !cache; t += 0.03) {
-      const x = J.x + (camera.position.x - J.x) * t, z = J.z + (camera.position.z - J.z) * t;
-      cache = x > x0 - 1 && x < x1 + 1 && z > z0 - 0.1 && z < z1 + 0.1 && 1 + t * 12.5 * zoom < 6;
-    }
-    m.opacite += ((cache ? 0.18 : 1) - m.opacite) * Math.min(1, dt * 10);
-    for (const mt of m.mats) {
-      mt.opacity = m.opacite;
-      mt.depthWrite = m.opacite > 0.9;
-    }
+  // bras de caméra : on se rapproche quand un mur s'interpose
+  const voulu = 4.8 * zoom, h = Math.cos(pitch), sx = Math.sin(yaw), sz = Math.cos(yaw);
+  let libre = voulu;
+  for (let d = 0.3; d <= voulu; d += 0.15) {
+    const y = cible.y + Math.sin(pitch) * d;
+    if (y < 5.3 && bloque(cible.x + sx * h * d, cible.z + sz * h * d, 0.3, true)) { libre = Math.max(0.9, d - 0.35); break; }
   }
+  recul += (libre - recul) * Math.min(1, dt * (libre < recul ? 25 : 4));
+  // à bout de bras trop court, la caméra s'élève au lieu d'entrer dans le personnage
+  const monte = Math.max(0, voulu - recul) * 0.42;
+  camera.position.set(cible.x + sx * h * recul, cible.y + Math.sin(pitch) * recul + monte,
+    cible.z + sz * h * recul);
+  camera.lookAt(cible.x - sx * 1.2, cible.y + 0.25 - monte * 0.3, cible.z - sz * 1.2);
   halo.position.set(J.x, 0.07, J.z);
-  // les lustres s'effacent quand on passe dessous
-  for (const l of lustres) l.visible = Math.hypot(l.position.x - J.x, l.position.z - J.z) > 6;
+  for (const l of lustres) l.visible = camera.position.distanceTo(l.position) > 2.5;
   aura.position.set(J.x, J.y + 3, J.z + 0.5);
   tFeux -= dt;
   if (tFeux <= 0) {
@@ -684,7 +697,7 @@ function placerCamera(dt) {
       Math.hypot(a[0] - J.x, a[2] - J.z) - Math.hypot(b[0] - J.x, b[2] - J.z));
     feux.forEach((f, i) => f.position.set(...proches[i]));
   }
-  feux.forEach((f, i) => { f.intensity = 30 + Math.sin(J.temps * 11 + i * 2.1) * 4 + rand(-2, 2); });
+  feux.forEach((f, i) => { f.intensity = 22 + Math.sin(J.temps * 11 + i * 2.1) * 3 + rand(-1.5, 1.5); });
 }
 
 const carte = $('carte').getContext('2d');
@@ -705,6 +718,14 @@ function dessinerCarte() {
   carte.beginPath();
   carte.arc(X(J.x), Y(J.z), 3.5, 0, 7);
   carte.fill();
+  for (const g of gardes.liste) if (!g.mort) {
+    const p = g.o.position, a = Math.PI / 2 - g.angle;
+    carte.fillStyle = 'rgba(255,190,60,.35)';
+    carte.beginPath();
+    carte.moveTo(X(p.x), Y(p.z));
+    carte.arc(X(p.x), Y(p.z), PORTEE * s, a - DEMI_ANGLE, a + DEMI_ANGLE);
+    carte.fill();
+  }
 }
 
 let dernier = performance.now();
@@ -737,6 +758,8 @@ function boucle(maintenant) {
     tMessage -= dt;
     if (tMessage <= 0) $('message').classList.remove('visible');
     $('jauge').style.width = `${Math.max(0, J.sang)}%`;
+    $('pv').textContent = Math.max(0, Math.round(J.sang));
+    $('compte').textContent = `${J.sceaux.size}/${ORDRE.length}`;
     $('info').textContent = defis.map((d) => d.info()).find(Boolean) || '';
     dessinerCarte();
   }
@@ -748,7 +771,8 @@ function boucle(maintenant) {
     if (p.userData.vie <= 0) { scene.remove(p); effets.splice(i, 1); }
   }
   placerCamera(dt);
-  rendu.render(scene, camera);
+  halo.visible = J.actif;
+  ambiance3d.rendre(dt, J);
   requestAnimationFrame(boucle);
 }
 
@@ -757,28 +781,21 @@ async function demarrer() {
   const chargeur = new GLTFLoader();
   const charger = (octets) => chargeur.parseAsync(octets.slice().buffer, '');
   const [chateau, persos] = await Promise.all([charger(chateauGlb), charger(persosGlb)]);
+  const cath = (await charger(cathedraleGlb)).scene;
   chateau.scene.traverse((o) => {
-    if (o.isMesh) o.material.flatShading = true;
+    if (o.isMesh) texturer(o);
   });
   scene.add(chateau.scene);
   lustres.push(...chateau.scene.children.filter((o) => o.name.startsWith('lustre')));
   chateau.scene.updateMatrixWorld(true);
-  for (const m of niveau.murs) {
-    const o = chateau.scene.getObjectByName(m.nom);
-    const mats = [];
-    o.traverse((c) => {
-      if (!c.isMesh) return;
-      c.material = c.material.clone();
-      c.material.transparent = true;
-      mats.push(c.material);
-    });
-    murs.push({ rect: m.rect, mats, opacite: 1 });
-  }
   for (const o of persos.scene.children) modeles[o.name] = o;
+  persos.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   vampire = cloner('vampire');
   vampire.scale.setScalar(1.05);
   chauve = cloner('chauve_souris');
   chauve.scale.setScalar(1.3);
+  ambiance3d.installer(cath, chateau.scene, cloner('vampire'));
+  ambiance3d.portrait(modeles.vampire, $('portrait'));
   biblio.init();
   gardes.init();
   chapelle.init();
@@ -789,7 +806,7 @@ async function demarrer() {
   $('jouer').disabled = false;
   $('jouer').textContent = 'Entrer dans le château';
   // accès pour les tests automatiques
-  window.__jeu = { J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque };
+  window.__jeu = { scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque };
   requestAnimationFrame(boucle);
 }
 demarrer().catch((e) => {

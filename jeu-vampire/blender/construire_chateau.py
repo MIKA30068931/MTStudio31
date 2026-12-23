@@ -525,10 +525,115 @@ torche(-11.6, -22, 1, 0); torche(11.6, -22, -1, 0); torche(-11.6, -13, 1, 0); to
 # Cour aux corneilles (nord-est)
 torche(12.4, -23, 1, 0); torche(29.6, -11, -1, 0)
 
+# ---------------------------------------------------------------- GOTHIQUE
+LUEUR = mat("vitre_rouge", (230, 34, 30), 0.3, 0, 1.7)
+RESEAU = mat("reseau", (38, 30, 40), 0.7)
+ARDOISE = mat("ardoise", (38, 34, 58), 0.55, 0.2)
+FACADE = mat("facade", (78, 68, 86), 0.9)
+
+
+def ogive(x, y, z, larg, haut, axe="z", sens=1, m=None, cadre=True):
+    """Fenêtre en arc brisé, plaquée sur un plan ; axe = normale."""
+    def pt(u, v, d=0.0):
+        return (x + u, y + v, z + d * sens) if axe == "z" else (x + d * sens, y + v, z + u)
+    l, naissance = larg / 2, haut * 0.62
+    fleche = haut - naissance
+    contour = [(-l, 0), (l, 0), (l, naissance)]
+    contour += [(l * (1 - t ** 1.6), naissance + fleche * t) for t in (0.3, 0.55, 0.8)]
+    contour += [(0, haut)]
+    contour += [(-l * (1 - t ** 1.6), naissance + fleche * t) for t in (0.8, 0.55, 0.3)]
+    contour += [(-l, naissance)]
+    pts = [pt(u, v) for u, v in contour]
+    poly(pts if (axe == "z") == (sens > 0) else pts[::-1], m or LUEUR)
+
+    def barre(a, b, e):
+        (u0, v0), (u1, v1) = a, b
+        n = math.hypot(u1 - u0, v1 - v0) or 1
+        du, dv = -(v1 - v0) / n * e, (u1 - u0) / n * e
+        q = [pt(u0 + du, v0 + dv, 0.04), pt(u0 - du, v0 - dv, 0.04),
+             pt(u1 - du, v1 - dv, 0.04), pt(u1 + du, v1 + dv, 0.04)]
+        poly(q if (axe == "z") != (sens > 0) else q[::-1], RESEAU)
+    if cadre:
+        for i, a in enumerate(contour):
+            barre(a, contour[(i + 1) % len(contour)], larg * 0.06)
+    barre((0, 0), (0, haut), larg * 0.035)
+    barre((-l, naissance), (l, naissance), larg * 0.03)
+    barre((-l, naissance * 0.5), (l, naissance * 0.5), larg * 0.025)
+
+
+def rosace(x, y, z, r):
+    cercle = [(x + r * math.cos(i / 24 * math.tau), y + r * math.sin(i / 24 * math.tau), z) for i in range(24)]
+    poly(cercle, LUEUR)
+    for i in range(12):
+        a = i / 12 * math.tau
+        boite(x + math.cos(a) * r / 2, y + math.sin(a) * r / 2, z + 0.05, r, 0.07, 0.05, RESEAU).rotation_euler.y = -a
+    for rr in (r, r * 0.55, r * 0.2):
+        for i in range(24):
+            a = (i + 0.5) / 24 * math.tau
+            boite(x + rr * math.cos(a), y + rr * math.sin(a), z + 0.07, rr * 0.28, 0.12, 0.08,
+                  RESEAU).rotation_euler.y = -(a + math.pi / 2)
+
+
+def fleche(x, z, base, r, h, fenetres=3):
+    cyl(x, base / 2, z, r, base, FACADE, seg=8)
+    cyl(x, base + 0.3, z, r * 1.18, 0.6, ARDOISE, seg=8)
+    cyl(x, base + 0.6 + h / 2, z, r * 1.05, h, ARDOISE, r2=0.03, seg=8)
+    cyl(x, base + h + 1.2, z, 0.06, 1.4, FER, seg=4)
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4
+        cyl(x + r * math.cos(a), base + 1.6, z + r * math.sin(a), r * 0.2, 2.6, ARDOISE, r2=0.0, seg=6)
+    for k in range(fenetres):
+        ogive(x, base - 3.2 - k * 4.2, z + r * 0.93 + 0.03, r * 0.55, 2.4)
+
+
+def cathedrale():
+    """Grande façade néogothique, centrée sur l'origine, tournée vers le sud."""
+    avant = set(bpy.context.scene.collection.objects)
+    boite(0, 8, -2, 17, 16, 4, FACADE)
+    poly([(-8.5, 16, 0.02), (8.5, 16, 0.02), (0, 25, 0.02)], FACADE)
+    for s in (-1, 1):
+        boite(s * 4.3, 20.6, 0.15, 12.6, 0.45, 0.4, ARDOISE).rotation_euler.y = s * math.atan2(9, 8.5)
+    rosace(0, 12.2, 0.1, 2.7)
+    ogive(0, 0, 0.08, 3.4, 6.5)
+    ogive(0, 17.0, 0.08, 1.6, 4.2)
+    for x in (-5.6, -3.2, 3.2, 5.6):
+        ogive(x, 2.0, 0.08, 1.5, 5.6)
+    for x in (-5.4, 5.4):
+        ogive(x, 9.4, 0.08, 1.9, 5.2)
+    for x in (-8.2, -6.6, -2.1, 2.1, 6.6, 8.2):
+        boite(x, 7, 0.45, 0.55, 14, 0.9, FACADE, biseau=0.08)
+        cyl(x, 15.6, 0.45, 0.42, 3.2, ARDOISE, r2=0.0, seg=6)
+    for s in (-1, 1):
+        fleche(s * 10.6, -1.0, 21, 2.3, 13)
+        fleche(s * 17.5, -3.5, 13, 1.9, 8, 2)
+        boite(s * 14, 5, -4, 6, 10, 3, FACADE)
+        poly([(s * 11, 10, -2.45), (s * 17, 10, -2.45), (s * 14, 14, -2.45)][::s], ARDOISE)
+        for x in (12.6, 14, 15.4):
+            ogive(s * x, 2.6, -2.45, 0.85, 4.6)
+    fleche(0, -7, 24, 1.8, 14, 1)
+    neufs = [o for o in bpy.context.scene.collection.objects if o not in avant]
+    return joindre(neufs, "cathedrale")
+
+
+# fenêtres gothiques sur les faces intérieures
+for x in (-9.6, 9.6):
+    ogive(x, 1.3, -8.55, 1.2, 3.3)
+for x in (-9.5, -3.2, 3.2, 9.5):
+    ogive(x, 1.6, -26.57, 1.5, 3.1)
+for x in (-25, -17):
+    ogive(x, 1.6, -26.57, 1.4, 3.0)
+for x in (17, 25):
+    ogive(x, 1.6, -26.57, 1.4, 3.0)
+for z in (-22, -14):
+    ogive(-29.57, 1.6, z, 1.4, 3.0, "x", 1)
+    ogive(29.57, 1.6, z, 1.4, 3.0, "x", -1)
+
 # fusion du décor fixe (tout ce qui n'est pas un mur) pour alléger le rendu
 reste = [o for o in bpy.context.scene.collection.objects if not o.name.startswith(("mur_", "lustre_"))]
 joindre(reste, "decor")
-decor_objs = list(bpy.context.scene.collection.objects)
+cathedrale()
+decor_objs = [o for o in bpy.context.scene.collection.objects if o.name != "cathedrale"]
+cath = [bpy.data.objects["cathedrale"]]
 
 
 # ---------------------------------------------------------------- PERSONNAGES
@@ -538,67 +643,141 @@ def racine(nom):
     return o
 
 
+pivot_de = {}
+
+
 def membre(parent, nom, pivot, morceaux):
     o = joindre(morceaux, nom, pivot)
+    o.location -= P(*pivot_de.get(parent.name, (0, 0, 0)))  # position relative au parent
+    pivot_de[o.name] = pivot
     o.parent = parent
     return o
 
 
+def loft(sections, m, seg=16, nom="l"):
+    """Surface lisse : sections (x, y, z, demi-largeur, demi-profondeur)."""
+    bm = bmesh.new()
+    anneaux = []
+    for x, y, z, rx, rz in sections:
+        anneaux.append([bm.verts.new(P(x + rx * math.cos(i / seg * math.tau), y,
+                                       z + rz * math.sin(i / seg * math.tau))) for i in range(seg)])
+    for a, b in zip(anneaux, anneaux[1:]):
+        for i in range(seg):
+            bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
+    bm.faces.new(anneaux[0])
+    bm.faces.new(anneaux[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return objet(nom, bm, m, True)
+
+
+def tete_sculptee(y, peau):
+    """Crâne déformé : mâchoire fine, orbites creusées, arcade et menton."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+    for v in bm.verts:
+        x, av, h = v.co.x, v.co.y, v.co.z       # av > 0 : vers l'avant du visage (-z jeu)
+        larg, prof, haut = 0.118, 0.132, 0.158
+        if h < 0:
+            larg *= 1 + 0.42 * h
+            prof *= 1 + 0.18 * h
+        px, pav, ph = x * larg, av * prof, h * haut
+        if av > 0.55:
+            for s in (-1, 1):
+                d = math.hypot(x - s * 0.36, h - 0.08)
+                if d < 0.27:
+                    pav -= 0.024 * (1 - d / 0.27)
+            if 0.18 < h < 0.34:
+                pav += 0.008
+            if h < -0.72:
+                pav += 0.012
+        v.co = Vector((px, pav, ph))
+    o = objet("crane", bm, peau, True)
+    o.location = P(0, y, 0)
+    return o
+
+
 def vampire():
+    """Comte élancé : long manteau, gilet de velours, cheveux longs, cape."""
     r = racine("vampire")
-    for s, n in ((-1, "jambe_g"), (1, "jambe_d")):
-        membre(r, n, (s * 0.17, 0.95, 0), [
-            cyl(s * 0.17, 0.55, 0, 0.11, 0.85, NOIR, r2=0.14),
-            boite(s * 0.17, 0.09, -0.07, 0.22, 0.18, 0.42, BOIS_F, biseau=0.05)])
-    membre(r, "torse", (0, 1.2, 0), [
-        cyl(0, 1.3, 0, 0.26, 0.8, NOIR, r2=0.36, seg=10),
-        boite(0, 1.45, -0.29, 0.18, 0.45, 0.08, BLANC, biseau=0.03),
-        boite(0, 1.64, -0.33, 0.14, 0.12, 0.08, ROUGE, biseau=0.02),
-        boite(0, 0.98, 0, 0.56, 0.12, 0.45, ROUGE, biseau=0.03),
-        boite(0, 0.98, -0.23, 0.14, 0.12, 0.05, OR)])
-    for s, n in ((-1, "bras_g"), (1, "bras_d")):
-        membre(r, n, (s * 0.4, 1.62, 0), [
-            boule(s * 0.4, 1.62, 0, 0.14, NOIR),
-            cyl(s * 0.45, 1.28, 0, 0.08, 0.7, NOIR, r2=0.11),
-            boule(s * 0.47, 0.88, 0, 0.09, PEAU)])
-    tete = [
-        boule(0, 2.02, 0, 0.27, PEAU, (0.92, 1.1, 0.95)),
-        boule(0, 2.14, 0.05, 0.29, NOIR, (1.0, 0.85, 1.0)),
-        cyl(0, 2.21, -0.21, 0.09, 0.16, NOIR, r2=0.0, seg=4),
-        cyl(0, 1.98, -0.27, 0.045, 0.14, PEAU, r2=0.02, seg=6)]
-    tete[2].rotation_euler.x = math.pi
+    cuir = mat("cuir", (40, 34, 44), 0.4)
+    manteau = mat("manteau", (44, 30, 54), 0.5)
+    gilet = mat("gilet", (96, 8, 24), 0.55)
+    cheveux = mat("cheveux", (18, 14, 20), 0.35)
+    for s, n, nt in ((-1, "jambe_g", "tibia_g"), (1, "jambe_d", "tibia_d")):
+        x = s * 0.11
+        cuisse = membre(r, n, (x, 1.02, 0), [
+            loft([(x, 1.06, 0, 0.095, 0.11), (x, 0.82, 0, 0.088, 0.096), (x, 0.55, 0, 0.062, 0.068)], cuir)])
+        membre(cuisse, nt, (x, 0.55, 0), [
+            loft([(x, 0.56, 0, 0.064, 0.07), (x, 0.44, 0, 0.074, 0.084), (x, 0.40, 0, 0.066, 0.072),
+                  (x, 0.12, 0, 0.05, 0.056), (x, 0.06, 0, 0.058, 0.07)], cuir),
+            loft([(x, 0.0, -0.05, 0.072, 0.15), (x, 0.06, -0.05, 0.072, 0.145), (x, 0.11, -0.01, 0.055, 0.08)], BOIS_F),
+            loft([(x, 0.43, 0, 0.084, 0.092), (x, 0.49, 0, 0.082, 0.09)], cuir),
+            boite(x, 0.3, -0.066, 0.07, 0.03, 0.02, ACIER)])
+        cuisse.parent = r
+    membre(r, "torse", (0, 1.05, 0), [
+        loft([(0, 0.98, 0, 0.17, 0.125), (0, 1.12, 0, 0.14, 0.10), (0, 1.3, -0.005, 0.175, 0.12),
+              (0, 1.48, -0.01, 0.235, 0.135), (0, 1.58, 0, 0.24, 0.11), (0, 1.64, 0, 0.12, 0.08)], manteau),
+        loft([(0, 1.06, -0.07, 0.085, 0.045), (0, 1.3, -0.085, 0.085, 0.048), (0, 1.5, -0.1, 0.09, 0.05)], gilet),
+        loft([(0, 1.36, -0.135, 0.018, 0.012), (0, 1.5, -0.15, 0.055, 0.022), (0, 1.57, -0.12, 0.05, 0.02)], BLANC),
+        boule(0, 1.555, -0.14, 0.022, SANG),
+        loft([(0, 1.02, 0, 0.178, 0.132), (0, 1.09, 0, 0.158, 0.116)], BOIS_F),
+        boite(0, 1.055, -0.13, 0.08, 0.055, 0.02, OR)] +
+        [boule(0, 1.14 + i * 0.075, -0.128 - i * 0.004, 0.012, OR) for i in range(4)])
+    for s, n, na in ((-1, "bras_g", "avbras_g"), (1, "bras_d", "avbras_d")):
+        x = s * 0.27
+        bras = membre(r, n, (x, 1.54, 0), [
+            boule(s * 0.245, 1.545, 0, 0.088, manteau),
+            loft([(x, 1.54, 0, 0.07, 0.072), (s * 0.3, 1.38, 0, 0.056, 0.058), (s * 0.32, 1.24, 0, 0.047, 0.049)], manteau)])
+        doigts = [loft([(s * 0.35 + dx, 0.87, -0.015, 0.012, 0.014), (s * 0.35 + dx * 1.4, 0.79, -0.03, 0.005, 0.006)], PEAU, 6)
+                  for dx in (-0.025, 0, 0.025)]
+        membre(bras, na, (s * 0.32, 1.24, 0), [
+            loft([(s * 0.32, 1.25, 0, 0.05, 0.052), (s * 0.335, 1.1, 0, 0.052, 0.056), (s * 0.345, 0.98, -0.005, 0.06, 0.062)], manteau),
+            loft([(s * 0.345, 0.985, -0.005, 0.066, 0.068), (s * 0.346, 0.95, -0.005, 0.064, 0.066)], gilet),
+            loft([(s * 0.347, 0.95, -0.008, 0.03, 0.026), (s * 0.35, 0.87, -0.015, 0.04, 0.026)], PEAU)] + doigts)
+    visage = [tete_sculptee(1.785, PEAU),
+              loft([(0, 1.6, 0.005, 0.058, 0.062), (0, 1.69, 0, 0.052, 0.056)], PEAU),
+              loft([(0, 1.805, -0.124, 0.008, 0.008), (0, 1.755, -0.14, 0.016, 0.018), (0, 1.742, -0.128, 0.018, 0.01)], PEAU, 8),
+              boule(0, 1.702, -0.107, 0.028, mat("levres", (120, 30, 44), 0.35), (1.3, 0.35, 0.6))]
     for s in (-1, 1):
-        tete += [boule(s * 0.1, 2.05, -0.24, 0.035, YEUX),
-                 boite(s * 0.1, 2.12, -0.25, 0.13, 0.03, 0.04, NOIR),
-                 cyl(s * 0.055, 1.86, -0.24, 0.022, 0.09, BLANC, r2=0.0, seg=5),
-                 cyl(s * 0.27, 2.06, 0, 0.06, 0.2, PEAU, r2=0.0, seg=5)]
-        tete[-2].rotation_euler.x = math.pi
-    tete.append(boite(0, 1.9, -0.245, 0.17, 0.03, 0.03, ROUGE))
-    membre(r, "tete", (0, 1.8, 0), tete)
-    # col relevé
-    col = []
-    for i in range(7):
-        a = math.radians(-105 + i * 35)
-        col.append(boite(math.sin(a) * 0.36, 1.92, math.cos(a) * 0.3, 0.2, 0.46, 0.05,
-                         ROUGE if i % 2 else NOIR, rz=a))
-    membre(r, "col", (0, 1.7, 0), col)
-    # cape : extérieur noir, doublure rouge
-    cape = []
-    for m, ecart in ((NOIR, 0.0), (ROUGE, -0.025)):
-        rangs = [(1.75, 0.38, 0.2), (1.25, 0.56, 0.38), (0.7, 0.72, 0.52), (0.18, 0.88, 0.66)]
-        pts = []
-        for y, larg, prof in rangs:
-            ligne = []
-            for i in range(9):
-                t = i / 8 * 2 - 1
-                pli = 0.05 * math.cos(i * math.pi) * (1.75 - y)
-                ligne.append((t * larg, y, prof - 0.22 * t * t + pli + ecart))
-            pts.append(ligne)
-        for j in range(3):
-            for i in range(8):
-                q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]
-                cape.append(poly(q if m is NOIR else q[::-1], m))
-    membre(r, "cape", (0, 1.75, 0.2), cape)
+        visage += [boule(s * 0.044, 1.797, -0.104, 0.017, BLANC),
+                   boule(s * 0.044, 1.797, -0.119, 0.0085, YEUX),
+                   boite(s * 0.05, 1.828, -0.122, 0.058, 0.01, 0.014, cheveux, rz=s * 0.22),
+                   cyl(s * 0.018, 1.688, -0.119, 0.006, 0.022, BLANC, r2=0.0, seg=5),
+                   loft([(s * 0.112, 1.76, 0.01, 0.012, 0.022), (s * 0.128, 1.8, 0.015, 0.01, 0.018),
+                         (s * 0.14, 1.85, 0.035, 0.002, 0.003)], PEAU, 8)]
+        visage[-3].rotation_euler.x = math.pi
+    # chevelure longue plaquée vers l'arrière
+    visage += [loft([(0, 1.955, 0.0, 0.03, 0.035), (0, 1.935, 0.008, 0.1, 0.115), (0, 1.885, 0.022, 0.128, 0.132),
+                     (0, 1.8, 0.055, 0.132, 0.105), (0, 1.69, 0.085, 0.13, 0.072), (0, 1.56, 0.12, 0.135, 0.045),
+                     (0, 1.45, 0.14, 0.085, 0.022)], cheveux, 20),
+               cyl(0, 1.9, -0.11, 0.04, 0.07, cheveux, r2=0.0, seg=4)]
+    visage[-1].rotation_euler.x = math.pi
+    for s in (-1, 1):
+        visage.append(loft([(s * 0.105, 1.87, -0.035, 0.028, 0.045), (s * 0.13, 1.74, -0.005, 0.022, 0.035),
+                            (s * 0.14, 1.56, -0.02, 0.012, 0.018)], cheveux, 8))
+    membre(r, "tete", (0, 1.66, 0), visage)
+
+    def voile(nom, parent, pivot, rangs, plis, ouverture=0.0):
+        """Tissu : extérieur sombre, doublure rouge."""
+        faces = []
+        for m, ecart in ((manteau, 0.0), (gilet, -0.012)):
+            pts = []
+            for j, (y, larg, prof) in enumerate(rangs):
+                ligne = []
+                for i in range(17):
+                    t = i / 16 * 2 - 1
+                    pli = plis * math.cos(i * math.pi / 1.6) * j / len(rangs)
+                    ligne.append((t * larg, y, prof - ouverture * t * t * (1 + j) + pli + ecart))
+                pts.append(ligne)
+            for j in range(len(rangs) - 1):
+                for i in range(16):
+                    q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]
+                    faces.append(poly(q if m is manteau else q[::-1], m))
+        membre(parent, nom, pivot, faces)
+
+    voile("col", r, (0, 1.6, 0), [(1.6, 0.17, 0.11), (1.72, 0.2, 0.14), (1.84, 0.23, 0.15)], 0.0, 0.04)
+    voile("cape", r, (0, 1.58, 0.14), [(1.58, 0.25, 0.15), (1.3, 0.31, 0.22), (1.0, 0.37, 0.27),
+                                       (0.65, 0.45, 0.34), (0.3, 0.53, 0.42), (0.1, 0.57, 0.47)], 0.05, 0.022)
 
 
 def chasseur():
@@ -676,7 +855,7 @@ def sceau():
 
 
 vampire(); chasseur(); rat(); chauve_souris(); coupe(); sceau()
-perso_objs = [o for o in bpy.context.scene.collection.objects if o not in decor_objs]
+perso_objs = [o for o in bpy.context.scene.collection.objects if o not in decor_objs + cath]
 
 
 def exporter(objs, fichier, normales=True):
@@ -691,6 +870,7 @@ def exporter(objs, fichier, normales=True):
 bpy.context.view_layer.update()
 exporter(decor_objs, "chateau.glb", normales=False)  # ombrage plat côté jeu
 exporter(perso_objs, "personnages.glb")
+exporter(cath, "cathedrale.glb", normales=False)
 with open(os.path.join(SORTIE, "niveau.json"), "w") as f:
     json.dump({"murs": MURS, "obstacles": OBSTACLES, "torches": TORCHES,
                "cercueil": CERCUEIL, "lutrin": LUTRIN, "candelabres": CANDELABRES,
@@ -706,6 +886,7 @@ def poser(nom, x, y, z, rz=0.0):
 
 
 poser("vampire", 0, 0, 3.8, math.pi)
+bpy.data.objects["cathedrale"].location = P(0, 0, -40)
 poser("chasseur", -3, 0, -16, math.pi / 2)
 poser("rat", -20, 0, -15, 1)
 poser("chauve_souris", 4, 3, -1)

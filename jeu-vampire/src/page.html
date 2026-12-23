@@ -57,17 +57,69 @@
   #jouer { font: 18px Georgia, serif; padding: 12px 28px; border-radius: 6px; border: 1px solid var(--or);
     background: var(--sang); color: #fff; cursor: pointer; }
   #jouer:disabled { opacity: .5; }
+
+  /* interface gothique */
+  #hud { visibility: hidden; }
+  .enjeu #hud { visibility: visible; }
+  #vie { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; display: flex; align-items: center; }
+  #portrait { width: 82px; height: 82px; border-radius: 50%; border: 3px solid #8d7a86; box-shadow: 0 0 0 2px #1a0d14, 0 0 18px #7a0018; background: #1a0d18; position: relative; z-index: 1; }
+  #stats { margin-left: -12px; text-shadow: 0 1px 3px #000; }
+  #barre { position: relative; width: min(260px, 40vw); height: 17px; border: 2px solid #76606c; border-left: 0; border-radius: 0 12px 12px 0; background: #170a10; margin: 0 0 4px; }
+  #jauge { border-radius: 0 9px 9px 0; }
+  #pv { position: absolute; inset: 0; text-align: center; font: bold 11px/13px Georgia, serif; }
+  #lieu, #info { padding-left: 20px; }
+  #sceau-compte { position: fixed; left: 16px; top: 104px; display: flex; align-items: center; gap: 6px; background: var(--fond); border: 1px solid #76606c; border-radius: 22px; padding: 4px 14px 4px 8px; }
+  #sceau-compte svg { width: 24px; height: 24px; fill: #e0162f; }
+  #outils { position: fixed; right: 10px; top: max(10px, env(safe-area-inset-top)); display: flex; gap: 8px; }
+  #outils button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #76606c; background: var(--fond); cursor: pointer; padding: 8px; }
+  #outils svg { width: 100%; height: 100%; fill: none; stroke: #ddd0dc; stroke-width: 1.6; }
+  #b-son.coupe { opacity: .4; }
+  #quetes { top: 60px; right: 10px; }
+  .rond { position: fixed; border-radius: 50%; width: 74px; height: 74px; padding: 14px; cursor: pointer; touch-action: none;
+    border: 3px solid #9b86b4; background: radial-gradient(circle, #4a1c52, #140a1c); box-shadow: 0 0 18px rgba(170, 60, 200, .55); }
+  .rond svg { width: 100%; height: 100%; fill: #f1e4f4; }
+  #b-agir { right: 18px; bottom: max(26px, env(safe-area-inset-bottom)); width: 88px; height: 88px; border-color: #c9606c; background: radial-gradient(circle, #8a1024, #1c070c); }
+  #b-vol { right: 118px; bottom: max(20px, env(safe-area-inset-bottom)); }
+  #carte { display: block; right: auto; left: 10px; bottom: 10px; background: rgba(10, 6, 16, .6); border-radius: 8px; }
+  #carte.masque { display: none; }
+  @media (pointer: coarse), (max-width: 700px), (max-height: 520px) {
+    #carte { bottom: auto; top: 140px; transform: scale(.7); transform-origin: top left; }
+    #message { bottom: 128px; }
+  }
+  @media (max-width: 700px) { #portrait { width: 62px; height: 62px; } #sceau-compte { top: 82px; } #carte { top: 122px; } #outils button { width: 34px; height: 34px; padding: 6px; } #stats { font-size: 12px; } #barre { width: 30vw; } }
+  #ecran { background: linear-gradient(transparent 36%, rgba(6, 3, 12, .93) 76%); }
+  #panneau { margin: auto auto 0; }
+  h1 { font-variant: small-caps; color: #f1e6ea; border-top: 3px solid #8f0c1f; padding-top: 6px; }
+  #aide { display: none; }
+  @media (max-height: 520px) and (orientation: landscape) {
+    #message { bottom: 8px; left: 42%; max-width: calc(100vw - 420px); font-size: 12px; }
+    h1 { font-size: 30px; } #texte-ecran { margin: 6px 0 10px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas>
 <div id="voile"></div>
-<div class="cadre" id="vie">Sang<div id="barre"><div id="jauge"></div></div><div id="lieu">La Crypte</div><div id="info"></div></div>
-<div class="cadre" id="quetes"><ul id="sceaux"></ul></div>
-<canvas id="carte" width="186" height="150"></canvas>
-<div class="cadre" id="message"></div>
-<button class="tactile" id="b-vol">Voler</button>
-<button class="tactile" id="b-agir">Mordre<br>Agir</button>
+<div id="hud">
+  <div id="vie">
+    <canvas id="portrait" width="160" height="160"></canvas>
+    <div id="stats">
+      <div id="barre"><div id="jauge"></div><span id="pv">100</span></div>
+      <div id="lieu">La Crypte</div><div id="info"></div>
+    </div>
+  </div>
+  <div id="sceau-compte"><svg viewBox="0 0 24 24"><path d="M12 2C9 7 5 10 5 15a7 7 0 0014 0c0-5-4-8-7-13z"/></svg><b id="compte">0/5</b></div>
+  <div id="outils">
+    <button id="b-quetes" aria-label="Défis"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5"/></svg></button>
+    <button id="b-carte" aria-label="Carte"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg></button>
+    <button id="b-son" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9c2 2 2 4 0 6M18.5 6c4 4 4 8 0 12"/></svg></button>
+  </div>
+  <div class="cadre" id="quetes"><ul id="sceaux"></ul></div>
+  <canvas id="carte" width="186" height="150"></canvas>
+  <div class="cadre" id="message"></div>
+  <button class="rond" id="b-vol" aria-label="Chauve-souris (F)"><svg viewBox="0 0 24 24"><path d="M1 8c4-3 7-2 9 1l1-3 1 2 1-2 1 3c2-3 5-4 9-1-2 1-3 3-3 6-2-2-3-1-4 1-1-2-2-1-4 3-2-4-3-5-4-3-1-2-2-3-4-1 0-3-1-5-3-6z"/></svg></button>
+  <button class="rond" id="b-agir" aria-label="Mordre, agir (E)"><svg viewBox="0 0 24 24"><path d="M3 6c6 3 12 3 18 0-1 5-3 8-4 9l-2-5-1 4h-4l-1-4-2 5c-1-1-3-4-4-9zM12 16c-1 2-2 3-2 4a2 2 0 004 0c0-1-1-2-2-4z"/></svg></button>
+</div>
 <div id="ecran"><div id="panneau">
   <h1 id="titre-ecran">Le Sang de Glencairn</h1>
   <p id="texte-ecran">Écosse, château de Glencairn. Le Comte Alasdair s’éveille après un siècle de sommeil.
