@@ -1,0 +1,4 @@
+{"kind":"ara-character","version":1,"preset":"The Gentleman","params":{"name":"chasseur","gender":1,"ageYears":48,"muscle":0.8,"weight":0.7,"height":0.6,"caucasian":1,"african":0,"asian":0,
+"skin":"middleage_caucasian_male","eyes":"green","hair":"short02","hairTint":"#8a3a14","facialHair":"full_beard","beardColor":"#8a3a14",
+"outfit":"none","top":"uniform_shirt_long","jacket":"biker_vest","bottom":"wrapper_knee","shoes":"combat_boots","hat":"baseball_cap","accessories":[],
+"garmentStyles":{"wrapper_knee":{"pattern":"shuka","color":"#1a4630","color2":"#8a1020"},"uniform_shirt_long":{"color":"#b7a98c"},"biker_vest":{"color":"#3a2314"}},"teeth":"none","tongue":false,"detail":"low","rig":"game","faceShapes":false}}

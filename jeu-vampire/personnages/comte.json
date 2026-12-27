@@ -1,0 +1,5 @@
+{"kind":"ara-character","version":1,"preset":"The Gentleman","params":{"name":"comte","gender":1,"ageYears":36,"muscle":0.45,"weight":0.4,"height":0.5,"proportions":0.95,"attractiveness":0.9,
+"caucasian":1,"african":0,"asian":0,"skin":"young_caucasian_male","skinTint":"#dcdcea","eyes":"ice","eyebrows":"eyebrow006","eyelashes":"eyelashes02","hair":"long01","hairTint":"#0c0a10",
+"facialHair":"none","outfit":"none","top":"uniform_shirt_long","jacket":"overcoat","bottom":"trousers","shoes":"combat_boots","hat":"none","accessories":[],
+"garmentStyles":{"uniform_shirt_long":{"color":"#5a0612"},"overcoat":{"color":"#0f0c14"},"trousers":{"color":"#121016","pattern":"solid"}},
+"modifiers":{"cheek/cheek-bones":0.7,"cheek/cheek-inner":-0.5,"chin/chin-prominent":0.3,"eyebrows/eyebrows-angle":-0.4},"teeth":"none","tongue":false,"detail":"medium","rig":"game","expression":"neutral","faceShapes":false}}

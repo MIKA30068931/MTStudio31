@@ -5,6 +5,7 @@ import chateauGlb from '../assets/chateau.glb';
 import persosGlb from '../assets/personnages.glb';
 import cathedraleGlb from '../assets/cathedrale.glb';
 import { creerAmbiance, texturer } from './ambiance.js';
+import { chargerModeles, poserObjets, creerPerso } from './modeles.js';
 
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -130,7 +131,7 @@ function vue(a, b) { // ligne de vue dégagée (murs et piliers)
 
 // ------------------------------------------------------------------ modèles
 let modeles = {};
-let vampire, chauve;
+let vampire, chauve, comte;
 const lustres = [];
 const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 32),
   new THREE.MeshBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.28, depthWrite: false }));
@@ -188,8 +189,8 @@ const cave = {
     this.pris = 0;
     this.reste = 45;
     for (let i = 0; i < 8; i++) {
-      const o = cloner('rat');
-      o.scale.setScalar(1.25);
+      const o = comte.rat();
+      o.scale.setScalar(5.5);
       let x, z, essais = 0;
       do { x = rand(-28, -14); z = rand(-25, -11); }
       while ((bloque(x, z, 0.5) || Math.hypot(x - J.x, z - J.z) < 5) && ++essais < 50);
@@ -215,7 +216,7 @@ const cave = {
       const x = r.position.x + Math.sin(u.cap) * v, z = r.position.z + Math.cos(u.cap) * v;
       if (bloque(x, z, 0.3) || !dans({ x, z }, [-29.3, -26.3, -12.7, -9.7])) u.cap += rand(1.5, 4.5);
       else r.position.set(x, 0, z);
-      r.rotation.y = u.cap + Math.PI;
+      r.rotation.y = u.cap;
     }
     if (this.reste <= 0) {
       this.vider();
@@ -316,13 +317,14 @@ const gardes = {
       [[-3, -20.5], [3, -20.5], [3, -16], [-3, -16]],
     ];
     for (const ronde of rondes) {
-      const o = cloner('chasseur');
+      const perso = comte.chasseur();
+      const o = perso.o;
       const cone = new THREE.Mesh(
         new THREE.CircleGeometry(PORTEE, 20, -Math.PI / 2 - DEMI_ANGLE, DEMI_ANGLE * 2),
         new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.2, depthWrite: false }));
       cone.rotation.x = -Math.PI / 2;
       scene.add(cone);
-      this.liste.push({ o, cone, ronde });
+      this.liste.push({ o, cone, ronde, perso });
     }
     this.reinit();
   },
@@ -331,6 +333,7 @@ const gardes = {
       g.i = 1; g.pause = 0; g.mort = false; g.alerte = 0;
       g.o.position.set(g.ronde[0][0], 0, g.ronde[0][1]);
       g.o.rotation.set(0, 0, 0);
+      g.perso.jouer('Idle');
       g.angle = Math.atan2(g.ronde[1][0] - g.ronde[0][0], g.ronde[1][1] - g.ronde[0][1]);
       g.cone.visible = true;
     }
@@ -351,10 +354,8 @@ const gardes = {
         p.x += (cx - p.x) / d * 1.9 * dt;
         p.z += (cz - p.z) / d * 1.9 * dt;
       }
-      g.o.rotation.y = g.angle + Math.PI;
-      const marche = g.pause > 0 ? 0 : Math.sin(J.temps * 7) * 0.45;
-      partie(g.o, 'jambe_g').rotation.x = marche;
-      partie(g.o, 'jambe_d').rotation.x = -marche;
+      g.o.rotation.y = g.angle;
+      g.perso.jouer(g.pause > 0 ? 'Idle' : 'Walk', 1.25);
       g.cone.position.set(p.x, 0.06, p.z);
       g.cone.rotation.z = g.angle;
 
@@ -386,8 +387,7 @@ const gardes = {
     }
     g.mort = true;
     g.cone.visible = false;
-    g.o.rotation.set(-Math.PI / 2, g.angle + Math.PI, 0, 'YXZ');
-    p.y = 0.35;
+    g.perso.jouer('Death', 1.3, true);
     eclat(p.x, 1.6, p.z);
     SONS.morsure();
     J.sang = Math.min(100, J.sang + 20);
@@ -497,7 +497,7 @@ function poserCoupes() {
 function agir() {
   if (!J.actif) return;
   if (J.chauve) { message('Reprenez forme humaine (F) pour cela.', 2); return; }
-  J.morsure = 0.3;
+  J.morsure = 0.55;
   for (const d of defis) if (d.action()) return;
   const c = coupes.find((k) => k.o.visible && dist(k.o.position, J) < 2);
   if (c) {
@@ -632,36 +632,23 @@ function deplacer(dt) {
 function animerPersonnage(vitesse, dt) {
   vampire.visible = !J.chauve;
   chauve.visible = J.chauve;
-  const o = J.chauve ? chauve : vampire;
   J.y = J.chauve ? 2.2 + Math.sin(J.temps * 9) * 0.15 : 0;
+  const o = J.chauve ? chauve : vampire;
   o.position.set(J.x, J.y, J.z);
-  const cible = J.angle + Math.PI;
-  o.rotation.y += Math.atan2(Math.sin(cible - o.rotation.y), Math.cos(cible - o.rotation.y)) * Math.min(1, dt * 14);
+  const cap = J.chauve ? J.angle + Math.PI : J.angle;
+  o.rotation.y += Math.atan2(Math.sin(cap - o.rotation.y), Math.cos(cap - o.rotation.y)) * Math.min(1, dt * 14);
   if (J.chauve) {
     const b = Math.sin(J.temps * 18) * 0.75;
     partie(chauve, 'aile_g').rotation.z = -b;
     partie(chauve, 'aile_d').rotation.z = b;
-  } else {
-    J.pas = (J.pas || 0) + dt * vitesse * 1.75;
-    const ampli = vitesse ? Math.min(0.75, 0.25 + vitesse * 0.06) : 0;
-    const s = Math.sin(J.pas) * ampli;
-    partie(vampire, 'jambe_g').rotation.x = s;
-    partie(vampire, 'jambe_d').rotation.x = -s;
-    partie(vampire, 'tibia_g').rotation.x = -Math.max(0, Math.cos(J.pas)) * ampli * 1.5;
-    partie(vampire, 'tibia_d').rotation.x = -Math.max(0, -Math.cos(J.pas)) * ampli * 1.5;
-    vampire.position.y = Math.abs(Math.cos(J.pas)) * ampli * 0.05;
-    J.morsure = Math.max(0, (J.morsure || 0) - dt);
-    const lever = J.morsure ? Math.sin(J.morsure / 0.3 * Math.PI) * 1.5 : 0;
-    const souffle = Math.sin(J.temps * 1.8) * 0.025;
-    for (const [c, sens] of [['g', -1], ['d', 1]]) {
-      const bras = partie(vampire, `bras_${c}`);
-      bras.rotation.x = sens * s * 0.7 + lever;
-      bras.rotation.z = sens * (0.06 + souffle);
-      partie(vampire, `avbras_${c}`).rotation.x = 0.15 + ampli * 0.5 + lever * 0.4;
-    }
-    partie(vampire, 'tete').rotation.y = vitesse ? 0 : Math.sin(J.temps * 0.5) * 0.25;
-    partie(vampire, 'cape').rotation.x = -(vitesse * 0.085 + Math.sin(J.temps * 3 + J.pas) * 0.04);
+    return;
   }
+  J.morsure = Math.max(0, (J.morsure || 0) - dt);
+  if (J.morsure) comte.perso.jouer('Punch', 1.5, true);
+  else if (vitesse > 3) comte.perso.jouer('Run', vitesse / 5.5);
+  else if (vitesse) comte.perso.jouer('Walk', vitesse / 1.8);
+  else comte.perso.jouer('Idle');
+  comte.cape.rotation.x = vitesse * 0.07 + Math.sin(J.temps * 3) * 0.03;
 }
 
 const cible = new THREE.Vector3(0, 1.6, 15);
@@ -772,6 +759,7 @@ function boucle(maintenant) {
   }
   placerCamera(dt);
   halo.visible = J.actif;
+  comte?.animer(dt);
   ambiance3d.rendre(dt, J);
   requestAnimationFrame(boucle);
 }
@@ -782,20 +770,42 @@ async function demarrer() {
   const charger = (octets) => chargeur.parseAsync(octets.slice().buffer, '');
   const [chateau, persos] = await Promise.all([charger(chateauGlb), charger(persosGlb)]);
   const cath = (await charger(cathedraleGlb)).scene;
+  const modelesReels = await chargerModeles(chargeur);
   chateau.scene.traverse((o) => {
     if (o.isMesh) texturer(o);
   });
   scene.add(chateau.scene);
-  lustres.push(...chateau.scene.children.filter((o) => o.name.startsWith('lustre')));
   chateau.scene.updateMatrixWorld(true);
   for (const o of persos.scene.children) modeles[o.name] = o;
   persos.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  vampire = cloner('vampire');
-  vampire.scale.setScalar(1.05);
+  lustres.push(...poserObjets(scene, modelesReels, niveau.objets));
+  const persosCrees = [];
+  const nouveau = (gltf) => { const p = creerPerso(gltf); persosCrees.push(p); scene.add(p.o); return p; };
+  const capeModele = modeles.vampire.children.find((c) => c.name.startsWith('cape'));
+  const habiller = (p) => { p.cape = p.porterCape(capeModele); return p; };
+  comte = {
+    animer: (dt) => persosCrees.forEach((p) => p.mixer.update(dt)),
+    chasseur: () => nouveau(modelesReels.chasseur).lanterne(),
+    rat: () => {
+      const r = new THREE.Group(), corps = modelesReels.street_rat.scene.clone(true);
+      const lueur = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.085, 20),
+        new THREE.MeshBasicMaterial({ color: 0xff3040, transparent: true, opacity: 0.7, depthWrite: false }));
+      lueur.rotation.x = -Math.PI / 2;
+      lueur.position.y = 0.004;
+      r.add(corps, lueur);
+      scene.add(r);
+      return r;
+    },
+  };
+  comte.perso = habiller(nouveau(modelesReels.comte));
+  comte.cape = comte.perso.cape;
+  vampire = comte.perso.o;
   chauve = cloner('chauve_souris');
   chauve.scale.setScalar(1.3);
-  ambiance3d.installer(cath, chateau.scene, cloner('vampire'));
-  ambiance3d.portrait(modeles.vampire, $('portrait'));
+  const heros = habiller(nouveau(modelesReels.comte));
+  heros.jouer('Idle');
+  ambiance3d.installer(cath, chateau.scene, heros.o);
+  ambiance3d.portrait(habiller(creerPerso(modelesReels.comte)), $('portrait'));
   biblio.init();
   gardes.init();
   chapelle.init();

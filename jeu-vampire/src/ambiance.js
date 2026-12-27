@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import mur from '../assets/textures/mur.jpg';
 import murN from '../assets/textures/mur_normal.jpg';
@@ -95,9 +96,9 @@ function ciel() {
 export function creerAmbiance(rendu, scene, camera) {
   rendu.shadowMap.enabled = true;
   rendu.shadowMap.type = THREE.PCFSoftShadowMap;
-  rendu.toneMappingExposure = 1.15;
+  rendu.toneMappingExposure = 0.98;
   scene.fog = new THREE.FogExp2(0x1a0c24, 0.011);
-  scene.add(new THREE.HemisphereLight(0x8f86d8, 0x2a1420, 1.2));
+  scene.add(new THREE.HemisphereLight(0x7d78d0, 0x1c0d18, 0.95));
   const lune = new THREE.DirectionalLight(0xa9a4ff, 1.3);
   lune.castShadow = true;
   lune.shadow.mapSize.set(1024, 1024);
@@ -108,6 +109,10 @@ export function creerAmbiance(rendu, scene, camera) {
   const contre = new THREE.PointLight(0xb48cff, 9, 6, 1.4);
   const appoint = new THREE.PointLight(0xff8a70, 5, 5, 1.4);
   scene.add(contre, appoint);
+  // reflets doux pour le laiton, le marbre et le cuir
+  const pmrem = new THREE.PMREMGenerator(rendu);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.12;
   const dome = ciel();
   scene.add(dome);
 
@@ -173,29 +178,33 @@ export function creerAmbiance(rendu, scene, camera) {
       }
       heros = vampireTitre;
       heros.position.set(-1.15, 0, PARVIS - 1.6);
-      heros.scale.setScalar(1.12);
-      heros.rotation.y = 0.35;
+      heros.scale.setScalar(1.2);
+      heros.rotation.y = Math.PI + 0.35;
     },
     cadrerTitre(cam, t) {
       const large = cam.aspect > 1;
       cam.position.set((large ? 0.5 : -0.2) + Math.sin(t * 0.15) * 0.3, 1.5, PARVIS + (large ? 1.8 : 2.8));
       cam.lookAt(large ? -0.1 : -0.8, large ? 2.0 : 1.1, PARVIS - 12);
     },
-    portrait(modele, toile2d) { // le portrait du menu est un vrai rendu du personnage
-      const s = new THREE.Scene(), v = modele.clone(true);
-      v.position.set(0, 0, 0); v.rotation.set(0, 0, 0);
-      const l = new THREE.DirectionalLight(0xffe4e0, 2.6); l.position.set(-1, 3, -3);
-      const c = new THREE.DirectionalLight(0x9060ff, 3); c.position.set(3, 2, 1);
-      s.add(v, l, c, new THREE.AmbientLight(0x665060, 1.4));
-      const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 10);
-      cam.position.set(0.3, 1.8, -1.15); cam.lookAt(0, 1.76, 0);
+    portrait(perso, toile2d) { // le portrait du menu est un vrai rendu du personnage
+      const s = new THREE.Scene(), v = perso.o;
+      const l = new THREE.DirectionalLight(0xffe4e0, 2.4); l.position.set(1, 1, 3);
+      const c = new THREE.DirectionalLight(0x9060ff, 3); c.position.set(-3, 2, -1);
+      s.add(v, l, c, new THREE.AmbientLight(0x665060, 1.6));
+      perso.jouer('Idle');
+      perso.mixer.update(0.1);
+      s.updateMatrixWorld(true);
+      const tete = v.getObjectByName('Head').getWorldPosition(new THREE.Vector3());
+      const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 10);
+      cam.position.set(tete.x + 0.2, tete.y + 0.1, tete.z + 0.95);
+      cam.lookAt(tete.x, tete.y + 0.04, tete.z);
       const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       r.setSize(160, 160);
       r.toneMapping = THREE.ACESFilmicToneMapping;
-      r.render(s, cam);
-      toile2d.getContext('2d').drawImage(r.domElement, 0, 0, 160, 160);
-      r.dispose();
-      r.forceContextLoss();
+      r.compile(s, cam);
+      const dessiner = () => { r.render(s, cam); toile2d.getContext('2d').clearRect(0, 0, 160, 160); toile2d.getContext('2d').drawImage(r.domElement, 0, 0, 160, 160); };
+      dessiner();
+      setTimeout(() => { dessiner(); r.dispose(); r.forceContextLoss(); }, 800); // textures décodées
     },
     rendre(dt, J) {
       dome.position.copy(camera.position);
@@ -206,8 +215,6 @@ export function creerAmbiance(rendu, scene, camera) {
       lune.position.set(x + 12, 26, z + 14);
       if (heros) {
         heros.visible = titre;
-        const cape = heros.children.find((c) => c.name.startsWith('cape'));
-        cape.rotation.x = -0.12 - Math.sin(performance.now() / 700) * 0.05;
       }
       if (titre) {
         contre.position.set(-2.4, 2.6, PARVIS - 3);

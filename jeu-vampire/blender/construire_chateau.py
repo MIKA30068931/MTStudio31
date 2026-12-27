@@ -21,6 +21,7 @@ H = 5.0      # hauteur des murs
 E = 0.8      # épaisseur des murs
 MATS = {}
 MURS, OBSTACLES, TORCHES = [], [], []
+OBJETS = []  # modèles réalistes (assets/objets) posés par le jeu
 
 
 def mat(nom, rgb, rugosite=0.85, metal=0.0, lueur=0.0):
@@ -156,6 +157,14 @@ def joindre(objs, nom, origine=(0, 0, 0)):
 def obstacle(x, z, lx, lz, h):
     OBSTACLES.append([round(x - lx / 2, 2), round(z - lz / 2, 2),
                       round(x + lx / 2, 2), round(z + lz / 2, 2), h])
+
+
+def objet3d(nom, x, y, z, ry=0.0, s=1.0, bloc=None):
+    """Place un modèle réaliste ; s = échelle ou (est, haut, sud) ; bloc = emprise au sol."""
+    s = list(s) if isinstance(s, (tuple, list)) else [s, s, s]
+    OBJETS.append({"id": nom, "p": [x, y, z], "r": round(ry, 3), "s": s})
+    if bloc:
+        obstacle(x, z, bloc[0], bloc[1], bloc[2])
 
 
 # ---------------------------------------------------------------- MURS
@@ -315,19 +324,10 @@ def pilier(x, z):
     obstacle(x, z, 1.1, 1.1, H)
 
 
-def armure(x, z):
-    cyl(x, 0.15, z, 0.45, 0.3, PIERRES[1], seg=8)
-    for dx in (-0.16, 0.16):
-        cyl(x + dx, 0.75, z, 0.11, 0.9, ACIER, seg=8)
-    boite(x, 1.55, z, 0.62, 0.75, 0.38, ACIER, biseau=0.12)
-    for dx in (-0.42, 0.42):
-        boule(x + dx, 1.85, z, 0.17, ACIER)
-        cyl(x + dx, 1.4, z, 0.08, 0.8, ACIER, seg=8)
-    boule(x, 2.18, z, 0.22, ACIER, (1, 1.2, 1))
-    cyl(x, 2.55, z, 0.07, 0.25, ROUGE, r2=0.01)
-    cyl(x + 0.52, 1.5, z, 0.035, 2.6, BOIS_F)
-    cyl(x + 0.52, 2.95, z, 0.1, 0.35, ACIER, r2=0.0, seg=4)
-    obstacle(x, z, 1.0, 0.8, 2.5)
+def armure(x, z, ry=0.0):
+    boite(x, 0.25, z, 1.3, 0.5, 1.0, PIERRES[2], biseau=0.08)
+    objet3d("gothic_statue", x, 0.5, z, ry, 0.95)
+    obstacle(x, z, 1.4, 1.1, 2.5)
 
 
 def bibliotheque(x, z, horiz=True, larg=3.0):
@@ -357,34 +357,23 @@ def table(x, z, lx, lz):
             boite(x + dx * (lx / 2 - 0.2), 0.45, z + dz * (lz / 2 - 0.2),
                   0.18, 0.9, 0.18, BOIS_F)
     boite(x, 1.03, z, lx * 0.96, 0.02, lz * 0.4, ROUGE)
-    for i in range(int(lx)):
-        u = x - lx / 2 + 0.6 + i
-        cyl(u, 1.14, z + random.uniform(-0.3, 0.3), 0.07, 0.2, OR, r2=0.11)
-    obstacle(x, z, lx, lz, 1.1)
+    objet3d("brass_goblets", x - lx / 4, 1.04, z, 0.4, 1.2)
+    objet3d("brass_goblets", x + lx / 4, 1.04, z, 2.6, 1.2)
+    objet3d("brass_candleholders", x, 1.04, z, 0, 0.85)
+    for u in (-lx / 4, lx / 4):
+        objet3d("dining_chair_02", x + u, 0, z - lz / 2 - 0.3, 0, 1.3)
+        objet3d("dining_chair_02", x + u, 0, z + lz / 2 + 0.3, math.pi, 1.3)
+    obstacle(x, z, lx, lz + 1.0, 1.1)
 
 
 def tonneau(x, z, y=0.0):
-    cyl(x, y + 0.7, z, 0.55, 1.4, BOIS, seg=14)
-    for h in (0.2, 0.7, 1.2):
-        cyl(x, y + h, z, 0.58, 0.08, FER, seg=14)
+    objet3d("wine_barrel_01", x, y, z, random.random() * 6.28, 1.6)
     if y == 0:
         obstacle(x, z, 1.15, 1.15, 1.4)
 
 
 def lustre(x, z, y=4.3):
-    avant = set(bpy.context.scene.collection.objects)
-    r = 1.1
-    for i in range(16):
-        a = i / 16 * math.tau
-        boite(x + r * math.cos(a), y, z + r * math.sin(a), 0.48, 0.1, 0.12, FER,
-              rz=math.pi / 2 - a)
-        if i % 2 == 0:
-            cyl(x + r * math.cos(a), y + 0.18, z + r * math.sin(a), 0.05, 0.28, CIRE, seg=6)
-            cyl(x + r * math.cos(a), y + 0.42, z + r * math.sin(a), 0.06, 0.2,
-                FLAMME, r2=0.0, seg=6)
-    cyl(x, y + 0.9, z, 0.025, 1.8, FER, seg=6)
-    joindre([o for o in bpy.context.scene.collection.objects if o not in avant],
-            f"lustre_{x}_{z}", (x, y, z))
+    objet3d("Chandelier_03", x, y + 1.9, z, 0, 2.1)
 
 
 # Grande salle : cheminée, trône, piliers, tables, armures, tartans
@@ -411,7 +400,7 @@ boite(0, 0.01, 0, 2.6, 0.04, 17, ROUGE)
 for s in (-1, 1):
     boite(s * 1.15, 0.015, 0, 0.08, 0.04, 17, OR)
 for x, z in [(-10.8, -7.6), (10.8, -7.6), (-10.8, 7.6), (10.8, 7.6)]:
-    armure(x, z)
+    armure(x, z, 0 if z < 0 else math.pi)
 banniere(5.5, -8.52); banniere(8.6, -8.52); banniere(-8, 8.52); banniere(8, 8.52)
 banniere(-3.5, -8.52); banniere(3.5, -8.52)
 for x, z, nx, nz in [(-11.6, -4, 1, 0), (-11.6, 4, 1, 0), (11.6, -4, -1, 0), (11.6, 4, -1, 0),
@@ -508,7 +497,7 @@ for x, z in [(-14, -25.6), (-15.4, -25.6), (-14, -24.2), (-28.4, -11), (-22, -19
              (-21.3, -17.8), (-17, -12.5)]:
     tonneau(x, z)
 for x, z in [(-24, -13.5), (-17, -22), (-25.5, -19.5)]:
-    boite(x, 0.55, z, 1.1, 1.1, 1.1, BOIS, rz=random.random(), biseau=0.08)
+    objet3d("wooden_crate_02", x, 0, z, random.random() * 6.28, (2.2, 2.4, 1.0))
     obstacle(x, z, 1.25, 1.25, 1.1)
 torche(-29.6, -18, 1, 0); torche(-21, -26.6, 0, 1)
 
@@ -874,7 +863,7 @@ exporter(cath, "cathedrale.glb", normales=False)
 with open(os.path.join(SORTIE, "niveau.json"), "w") as f:
     json.dump({"murs": MURS, "obstacles": OBSTACLES, "torches": TORCHES,
                "cercueil": CERCUEIL, "lutrin": LUTRIN, "candelabres": CANDELABRES,
-               "relique": RELIQUE, "gouffre": GOUFFRE}, f, separators=(",", ":"))
+               "relique": RELIQUE, "gouffre": GOUFFRE, "objets": OBJETS}, f, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------- SCÈNE .blend
@@ -892,6 +881,44 @@ poser("rat", -20, 0, -15, 1)
 poser("chauve_souris", 4, 3, -1)
 poser("coupe", -3, 1.02, 2.6)
 poser("sceau", 26.6, 1.6, 0)
+
+ASSETS_MODELES = {}
+
+
+def importer(chemin):
+    avant = set(bpy.context.scene.collection.objects)
+    bpy.ops.import_scene.gltf(filepath=chemin)
+    return [o for o in bpy.context.scene.collection.objects if o not in avant]
+
+
+def placer(objs, x, y, z, ry, s):
+    pivot = racine("modele")
+    pivot.location = P(x, y, z)
+    pivot.rotation_euler.z = ry
+    pivot.scale = (s[0], s[2], s[1])
+    for o in objs:
+        if o.parent is None:
+            o.parent = pivot
+
+
+for o in OBJETS:
+    if o["id"] not in ASSETS_MODELES:
+        ASSETS_MODELES[o["id"]] = importer(os.path.join(SORTIE, "objets", o["id"] + ".glb"))
+        copies = ASSETS_MODELES[o["id"]]
+    else:
+        table_de = {a: a.copy() for a in ASSETS_MODELES[o["id"]]}
+        for a, c in table_de.items():
+            bpy.context.scene.collection.objects.link(c)
+        for a, c in table_de.items():
+            c.parent = table_de.get(a.parent)
+        copies = list(table_de.values())
+    placer(copies, *o["p"], o["r"], o["s"])
+for nom in ("vampire", "chasseur", "rat"):
+    for o in [bpy.data.objects[nom], *bpy.data.objects[nom].children_recursive]:
+        o.hide_render = True
+        o.hide_set(True)
+placer(importer(os.path.join(SORTIE, "persos", "comte.glb")), 0, 0, 3.8, 0, [1, 1, 1])
+placer(importer(os.path.join(SORTIE, "persos", "chasseur.glb")), -3, 0, -16, math.pi / 2, [1, 1, 1])
 
 sc = bpy.context.scene
 monde = bpy.data.worlds.new("nuit")

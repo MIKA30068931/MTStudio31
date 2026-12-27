@@ -2,6 +2,19 @@
   "name": "le-sang-de-glencairn",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node construire_jeu.mjs" },
-  "devDependencies": { "esbuild": "^0.25.0", "three": "^0.180.0" }
+  "scripts": {
+    "build": "node construire_jeu.mjs",
+    "persos": "cd personnages && ARA3D_TELEMETRY=0 ara3d export --params comte.json --animations idle,walk,run,punch --out ../brut && ARA3D_TELEMETRY=0 ara3d export --params chasseur.json --animations idle,walk,death_backward --out ../brut && cd .. && node outils/optimiser.mjs brut/comte.glb assets/persos/comte.glb 40000 1024 comte && node outils/optimiser.mjs brut/chasseur.glb assets/persos/chasseur.glb 22000 512 chasseur"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.180.0",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "ara3d": "0.34.0",
+    "ara3d-data": "1.4.0"
+  }
 }

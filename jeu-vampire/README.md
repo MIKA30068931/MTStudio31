@@ -26,11 +26,23 @@ Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur 
 | Les Rayons de l'aube | Chapelle (est) | atteindre la relique sans toucher la lumière |
 | Les Ailes de la nuit | Cour (nord-est) | 7 anneaux en vol au-dessus du gouffre |
 
+## Sources des modèles
+
+| Élément | Source | Licence |
+|---|---|---|
+| Comte et chasseurs (visage, vêtements, squelette) | [ara3d](https://www.npmjs.com/package/ara3d), d'après MakeHuman | code MIT, données CC0 |
+| Animations (marche, course, coup, chute) | ara3d et CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, financée par NSF EIA-0196217) | libres d'usage, revente des mouvements seuls interdite |
+| Mobilier, statues, portes, rats | [Poly Haven](https://polyhaven.com) | CC0 |
+
+- `personnages/*.json` : apparence du comte et du chasseur (`npm run persos` pour les reconstruire).
+- `outils/telecharger_polyhaven.py <dossier> <noms…>` puis `outils/optimiser.mjs` : ajouter un meuble.
+
 ## Modifier le jeu
 
 - `blender/construire_chateau.py` : tout le château et les personnages sont modélisés par ce script.
 - `assets/chateau.blend` : la scène, à ouvrir dans Blender (le script la régénère et écrase les retouches manuelles).
 - `src/jeu.js` : règles, défis, commandes. `src/page.html` : interface.
+- `src/modeles.js` : chargement des modèles réalistes et animations.
 - `src/ambiance.js` : ciel, lune, cathédrale, écran titre, textures et halos.
 
 Textures de pierre, de dalles et de bois : [Poly Haven](https://polyhaven.com) (licence CC0) —
