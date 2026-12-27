@@ -284,6 +284,16 @@ def voiture(nom, spec):
         sections.append([(0, y, bas), (w * .82, y, bas)] + profil_)
     caisse = loft("caisse", sections, [peinture, carbone], lambda i, j: 1 if j < 2 else 0)
     largeur = max(w for _, w, _, _ in st)
+    def flanc(y, z):                        # demi-largeur de la caisse à cet endroit
+        i = min(range(len(st)), key=lambda k: abs(st[k][0] - y))
+        pts = [(q[2], q[0]) for q in sections[i][1:-3]]
+        for (z0, x0), (z1, x1) in zip(pts, pts[1:]):
+            if min(z0, z1) <= z <= max(z0, z1) and z0 != z1:
+                return x0 + (x1 - x0) * (z - z0) / (z1 - z0)
+        return pts[0][1] if z < pts[0][0] else pts[-1][1]
+
+    # chaque roue s'aligne sur la partie la plus étroite de son aile
+    voie = {y: min(largeur, min(flanc(y + d * r, r * 1.5) for d in (-.5, 0, .5)) + .03) - .2 for y in (yav, yar)}
     for s in (-1, 1):                       # passages de roue
         for y in (yav, yar):
             outil = cylindre("outil", (s * 1.05, y, r), r + .07, 1.1, noir, "X", 40)
@@ -292,6 +302,19 @@ def voiture(nom, spec):
             bpy.context.view_layer.objects.active = caisse
             bpy.ops.object.modifier_apply(modifier=mod.name)
             bpy.data.objects.remove(outil)
+            bm = bmesh.new()                # liseré sombre qui suit le galbe de l'aile
+            arc, points = r + .07, []
+            angles = [math.pi * (k / 40 * 1.16 - .08) for k in range(41)]
+            xs = [flanc(y + math.cos(a) * arc, r + math.sin(a) * arc) for a in angles]
+            for _ in range(6):              # sans à-coups d'une section à l'autre
+                xs = [(xs[max(k - 1, 0)] + 2 * xs[k] + xs[min(k + 1, 40)]) / 4 for k in range(41)]
+            for a, x in zip(angles, xs):
+                points.append([bm.verts.new((s * (x + dx), y + math.cos(a) * (arc + dr), r + math.sin(a) * (arc + dr)))
+                               for dx, dr in ((-.05, -.002), (.006, -.002), (.006, .008), (-.012, .011))])
+            for a_, b_ in zip(points, points[1:]):
+                for k in range(3):
+                    bm.faces.new((a_[k], a_[k + 1], b_[k + 1], b_[k]))
+            lisse(objet("lisere", bm, carbone), 60)
     lisse(caisse)
 
     hab = lisser(spec["habitacle"])
@@ -345,8 +368,8 @@ def voiture(nom, spec):
         cylindre(f"sortie{s}", (s * .55, arriere - .02, cul[2] + .08), .085, .18, chrome, "Y", 20)
         cylindre("trou", (s * .55, arriere + .075, cul[2] + .08), .062, .01, noir, "Y", 20)
         for cote, y in (("av", yav), ("ar", yar)):
-            boite("etrier", (s * (largeur - .215 + .06), y + r * .42, r + r * .1), (.075, r * .24, r * .42), mat("etrier", "c21d1d", .35), .02)
-            roue(f"roue_{cote}_{'g' if s > 0 else 'd'}", s, y, r, largeur - .215)
+            boite("etrier", (s * (voie[y] + .06), y + r * .42, r + r * .1), (.075, r * .24, r * .42), mat("etrier", "c21d1d", .35), .02)
+            roue(f"roue_{cote}_{'g' if s > 0 else 'd'}", s, y, r, voie[y])
     boite("plaque", (0, arriere + .02, z_ar - .2), (.5, .02, .13), mat("plaque", "e8e8e8", .5))
     if nom == "buffle":
         boite("compresseur", (0, -1.3, 1.1), (.55, .66, .2), chrome, .07)

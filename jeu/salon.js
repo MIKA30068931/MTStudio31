@@ -60,6 +60,7 @@ export function creerSalon(pmrem) {
       voiture = modele.clone(true);
       voiture.position.set(0, 0, 0);
       voiture.rotation.set(0, 0, 0);
+      voiture.getObjectByName('contact').visible = false; // le salon a sa propre ombre
       const mannequin = voiture.getObjectByName('conducteur');
       if (mannequin) mannequin.visible = false;
       reflet = voiture.clone(true);

@@ -304,9 +304,9 @@ export function creerDecor() {
     fragmentShader: `uniform sampler2D tDiffuse; uniform float uNuit; varying vec2 v;
       void main(){ vec3 c = texture2D(tDiffuse, v).rgb;
         float l = dot(c, vec3(.2126,.7152,.0722));
-        c = mix(vec3(l), c, 1.14);
+        c = mix(vec3(l), c, 1.03);
         c = mix(c, c * c * (3. - 2. * c), .28);
-        c *= mix(mix(vec3(.96,.99,1.05), vec3(1.05,1.,.94), smoothstep(.15,.8,l)), vec3(.97,1.,1.06), uNuit);
+        c *= mix(mix(vec3(.97,.99,1.03), vec3(1.02,1.,.97), smoothstep(.15,.8,l)), vec3(.97,1.,1.06), uNuit);
         vec2 q = v - .5; c *= 1. - dot(q, q) * .42;
         c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233))) * 43758.5453) - .5) / 170.;
         gl_FragColor = vec4(c, 1.); }`,
@@ -673,7 +673,9 @@ export function creerDecor() {
         // couche 1 : base métallisée, plus claire de face et plus dense en biais ; couche 2 : paillettes orientées au hasard
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           float face_ = saturate(dot(normal, normalize(vViewPosition)));
-          diffuseColor.rgb = mix(pow(diffuseColor.rgb, vec3(1.35)) * .62, diffuseColor.rgb * 1.22, smoothstep(.1, .95, face_));
+          diffuseColor.rgb = mix(pow(diffuseColor.rgb, vec3(1.35)) * .62, diffuseColor.rgb * 1.16, smoothstep(.1, .95, face_));
+          // le bas de caisse voit la route plutôt que le ciel
+          diffuseColor.rgb *= mix(.42, 1., smoothstep(.12, .62, vCaisse.y));
           vec3 cel = vCaisse * 620.; float pres = smoothstep(1.1, .25, length(fwidth(cel)));
           if (pres > 0.) {
             vec3 ic = floor(cel);
@@ -701,6 +703,18 @@ export function creerDecor() {
     return m;
   }
 
+  // ombre de contact : la voiture pèse sur la route même quand le soleil est voilé
+  const toileOmbre = document.createElement('canvas'), pinceau = toileOmbre.getContext('2d');
+  toileOmbre.width = 128;
+  toileOmbre.height = 256;
+  for (const [flou, marge, a] of [[14, 24, 0.75], [6, 32, 0.6]]) {
+    pinceau.filter = `blur(${flou}px)`;
+    pinceau.fillStyle = `rgba(0,0,0,${a})`;
+    pinceau.fillRect(marge, marge, 128 - 2 * marge, 256 - 2 * marge);
+  }
+  const matContact = new THREE.MeshBasicMaterial({ name: 'contact', map: new THREE.CanvasTexture(toileOmbre), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const planContact = new THREE.PlaneGeometry(2.7, 5.7).rotateX(-Math.PI / 2);
+
   function habillerVoiture(modele, joints) {
     const vus = new Map();
     modele.traverse((o) => {
@@ -715,6 +729,11 @@ export function creerDecor() {
       }
       o.material = vus.get(m);
     });
+    const contact = new THREE.Mesh(planContact, matContact);
+    contact.name = 'contact';
+    contact.position.y = 0.025;
+    contact.renderOrder = -1;
+    modele.add(contact);
   }
   function peindre(modele, couleur) {
     let p;
@@ -737,7 +756,7 @@ export function creerDecor() {
     scene.fog.color.set(nuit ? 0x1a1722 : 0xcfc3ba);
     scene.fog.density = nuit ? 0.0035 : 0.0021;
     hemi.intensity = nuit ? 0.75 : 0;
-    soleil.color.set(nuit ? 0x9db6ff : 0xffbe82);
+    soleil.color.set(nuit ? 0x9db6ff : 0xffd2a6);
     soleil.intensity = nuit ? 0.7 : 5;
     rendu.toneMappingExposure = nuit ? 1.25 : 0.78;
     halo.strength = nuit ? 0.38 : 0.12;
