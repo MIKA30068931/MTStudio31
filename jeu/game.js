@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { creerDecor } from './decor.js';
+import { creerEffets } from './effets.js';
 import { creerTrafic, etatFeu } from './trafic.js';
 import { DEFIS, MEDAILLES, creerRival, grille, medaille, seuilsChrono, situer, tracer } from './defis.js';
 
@@ -9,6 +10,12 @@ const PILOTES = {
   ines: { nom: 'Inès', role: 'La pilote de nuit' },
   tao: { nom: 'Tao', role: 'Le roi du drift' },
   jo: { nom: 'Jo', role: 'La stratège' },
+};
+// joints de carrosserie : capot, porte avant, porte arrière, coffre, bas de caisse, ceinture (mètres)
+const JOINTS = {
+  buffle: [0.85, 0.62, -0.72, -1.95, 0.42, 1.0], comete: [1.02, 0.72, -0.55, -1.86, 0.36, 0.86], mistral: [1.1, 0.72, -0.5, -1.82, 0.34, 0.8],
+  bison: [1.08, 0.72, -0.62, -2.2, 0.62, 1.22], berline: [1.08, 0.7, -0.42, -1.9, 0.36, 0.95], citadine: [1.12, 0.66, -0.55, -1.8, 0.36, 0.98],
+  familiale: [1.18, 0.72, -0.45, -2.15, 0.46, 1.1],
 };
 const PEINTURES = [0xe9e9e6, 0x1b1d20, 0x8d9399, 0x9c1f1f, 0x1f3d6b, 0xd8d2c0, 0x4b5a4a, 0xc7742c, 0x5fa3b0, 0xf2c230];
 const PASSANTS = [...Object.keys(PILOTES), 'passant1', 'passant2', 'passant3', 'passant4'];
@@ -29,7 +36,10 @@ const neuves = new Set(); // appuis pas encore traités
 
 const decor = creerDecor();
 const { rendu, scene, camera } = decor;
+const effets = creerEffets(scene, decor.horsReflets);
+let vitesseVue = 0;
 let grands = [], trafic, temps = 0;
+let voitureReflet = null;
 let ville, joueur, course = null, pause = false, message = '', finMessage = 0;
 const pietons = [], voitures = [], modeles = {};
 const balise = new THREE.Mesh(
@@ -55,7 +65,7 @@ async function charger() {
   grands = ville.obstacles.filter(([, , dx, dz]) => dx > 2 || dz > 2);
   decor.monter(modeles, ville, hauteurSol);
   preparerDefis();
-  Object.keys(VOITURES).forEach((n) => decor.habillerVoiture(modeles[`voiture_${n}`]));
+  Object.keys(VOITURES).forEach((n) => decor.habillerVoiture(modeles[`voiture_${n}`], JOINTS[n]));
 
   [['buffle', -6], ['comete', 0], ['mistral', 6]].forEach(([t, x]) => ajouterVoiture(t, x, 3, 0));
   ajouterVoiture('bison', -14, 18, Math.PI / 2);
@@ -94,7 +104,7 @@ function ajouterVoiture(type, x, z, cap, couleur) {
   modele.rotation.y = cap;
   decor.ombres(modele);
   scene.add(modele);
-  const v = { type, ...VOITURES[type], modele, roues, cap, vx: 0, vz: 0, braquage: 0, nitro: 1, ia: null };
+  const v = { type, ...VOITURES[type], modele, conducteur: modele.getObjectByName('conducteur'), roues, cap, vx: 0, vz: 0, braquage: 0, nitro: 1, ia: null };
   voitures.push(v);
   return v;
 }
@@ -649,6 +659,7 @@ function etape(dt) {
   for (const v of voitures) {
     if (v.ia) trafic.avancer(v, dt, temps, gens);
     v.modele.visible = v.modele.position.distanceToSquared(camera.position) < 170 ** 2;
+    if (v.conducteur) v.conducteur.visible = !!(v.ia || v.rival || v === c);
   }
   decor.reglerFeux((axeFeu) => etatFeu(axeFeu, temps));
 
@@ -676,6 +687,18 @@ function etape(dt) {
   compte.hidden = d0 < -0.9;
   compte.textContent = d0 > 0 ? Math.min(3, Math.ceil(d0)) : 'PARTEZ !';
   for (const d of DEFIS) traces[d.id].anneau.visible = !course;
+
+  // reflets, fumée, traces de pneus et flammes
+  if (c !== voitureReflet) decor.refleter((voitureReflet = c)?.modele ?? null);
+  if (c) {
+    const allure = Math.hypot(c.vx, c.vz), depart = avance() > 0 && allure < 7 && !(course?.decompte > 0);
+    effets.voiture(c, dt, {
+      patine: allure > 1 && (Math.abs(c.glisse ?? 0) > 3.2 || (touches.has('Space') && allure > 6) || depart),
+      nitro: nitroDemandee() && avance() > 0 && c.nitro > 0.01,
+    });
+  }
+  effets.avancer(dt, decor.estNuit(), innerHeight);
+  vitesseVue = vitesse;
 
   // caméra de poursuite
   const cap = c ? c.cap : joueur.cap, recul = c ? 6.8 : 5, hauteur = c ? 2.5 : 2.8;
@@ -742,7 +765,7 @@ rendu.setAnimationLoop((maintenant) => {
   const baisse = joueur && decor.surveiller((maintenant - precedent) / 1000);
   precedent = maintenant;
   if (baisse) dire(`Qualité ${baisse} pour rester fluide`, 3);
-  decor.dessiner(temps);
+  decor.dessiner(temps, pause ? 0 : vitesseVue);
 });
 
 // accès pour les tests automatiques

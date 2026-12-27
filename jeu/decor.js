@@ -13,7 +13,8 @@ const TEINTES = [0xf6ead8, 0xf0b9a2, 0xaed4cf, 0xf1d795, 0xfaf6ee, 0xdca58c, 0xc
 const TOILES = [0xc8452f, 0x1f6f78, 0xe9e2d2, 0xe0a030, 0x2f4a6d, 0x7a9a5a, 0xe77e5c, 0xf4f0e6];
 const NEONS = [0xff4fa8, 0x35d6ff, 0xffa53a, 0x7dffb2, 0xff6a4d, 0xb58cff, 0xfff0c9, 0x4fa8ff];
 const BRIQUES = [0xffffff, 0xf0dcc8, 0xd8c4b8, 0xffe8d8, 0xe0d0c0, 0xc8b0a0, 0xffffff, 0xd0c8c0];
-export const NIVEAUX = ['légère', 'haute', 'ultra'];
+export const NIVEAUX = ['légère', 'haute', 'ultra', 'cinéma'];
+const NOMS_URL = ['legere', 'haute', 'ultra', 'cinema'];
 
 // bruit sur plusieurs échelles, raccordable bord à bord
 function bruit(taille, graine) {
@@ -145,8 +146,8 @@ export function creerDecor() {
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 d;
       void main(){ float h = max(d.y, 0.);
-        vec3 c = mix(vec3(.07,.05,.10), vec3(.006,.011,.03), pow(h, .35));
-        c += vec3(.13,.06,.035) * exp(-h*8.);
+        vec3 c = mix(vec3(.045,.045,.085), vec3(.006,.011,.03), pow(h, .35));
+        c += vec3(.10,.06,.045) * exp(-h*9.);
         vec3 q = floor(normalize(d)*230.);
         float e = fract(sin(dot(q, vec3(12.9898,78.233,37.719))) * 43758.5453);
         c += step(.9988, e) * smoothstep(.1,.4,h) * .5;
@@ -193,6 +194,78 @@ export function creerDecor() {
   const lampesProches = [0, 1, 2, 3].map(() => new THREE.PointLight(0xffc27a, 0, 26, 1.6));
   scene.add(...lampesProches);
 
+  // ---------------------------------------------------------- reflets
+  // 1. sol mouillé : la scène est rendue une seconde fois, vue de sous la chaussée
+  const uReflet = { value: 0 }, uMatReflet = { value: new THREE.Matrix4() };
+  const miroir = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const camMiroir = new THREE.PerspectiveCamera(), sousSol = [];
+  const plan = new THREE.Plane(), clip = new THREE.Vector4(), qClip = new THREE.Vector4(), but = new THREE.Vector3();
+  function rendreMiroir() {
+    camera.updateMatrixWorld();
+    camMiroir.position.setFromMatrixPosition(camera.matrixWorld);
+    camera.getWorldDirection(but).add(camMiroir.position);
+    camMiroir.position.y *= -1;
+    but.y *= -1;
+    camMiroir.up.set(0, 1, 0);
+    camMiroir.lookAt(but);
+    camMiroir.far = 500;
+    camMiroir.updateMatrixWorld();
+    camMiroir.projectionMatrix.copy(camera.projectionMatrix);
+    uMatReflet.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+      .multiply(camMiroir.projectionMatrix).multiply(camMiroir.matrixWorldInverse);
+    // plan de coupe oblique : rien de ce qui est sous la route n'apparaît
+    plan.set(Y, 0.0).applyMatrix4(camMiroir.matrixWorldInverse);
+    clip.set(plan.normal.x, plan.normal.y, plan.normal.z, plan.constant);
+    const P = camMiroir.projectionMatrix.elements;
+    qClip.set((Math.sign(clip.x) + P[8]) / P[0], (Math.sign(clip.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]);
+    clip.multiplyScalar(2 / clip.dot(qClip));
+    P[2] = clip.x; P[6] = clip.y; P[10] = clip.z + 1; P[14] = clip.w;
+    camMiroir.projectionMatrixInverse.copy(camMiroir.projectionMatrix).invert();
+    rendreAnnexe(sousSol, () => { rendu.setRenderTarget(miroir); rendu.clear(); rendu.render(scene, camMiroir); });
+  }
+  // 2. carrosserie : une face de cube par image autour de la voiture pilotée
+  const cube = new THREE.WebGLCubeRenderTarget(192, { type: THREE.HalfFloatType });
+  const camCube = new THREE.CubeCamera(0.4, 160, cube);
+  scene.add(camCube);
+  let voitureRefl = null, face = -1;
+  function rendreCube() {
+    if (!voitureRefl) return;
+    if (face < 0 || face === 5) camCube.position.copy(voitureRefl.position).setY(1.1);
+    rendreAnnexe([voitureRefl], () => {
+      if (face < 0) camCube.update(rendu, scene);
+      else { rendu.setRenderTarget(cube, (face + 1) % 6); rendu.clear(); rendu.render(scene, camCube.children[(face + 1) % 6]); }
+    });
+    face = (face + 1) % 6;
+    if (face === 5) cube.texture.needsPMREMUpdate = true;
+  }
+  function rendreAnnexe(caches, f) {
+    const vus = caches.filter((o) => o.visible), cible = rendu.getRenderTarget();
+    vus.forEach((o) => { o.visible = false; });
+    rendu.shadowMap.autoUpdate = false;
+    f();
+    rendu.shadowMap.autoUpdate = true;
+    rendu.setRenderTarget(cible);
+    vus.forEach((o) => { o.visible = true; });
+  }
+  const cloner = (m) => Object.assign(m.clone(), { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
+  function refleter(modele) { // null quand le joueur descend
+    const brillant = /^(peinture|vitre|chrome|jante|optique)$/;
+    if (voitureRefl) voitureRefl.traverse((o) => { if (o.isMesh && o.material.envMap === cube.texture) { o.material.envMap = null; o.material.needsUpdate = true; } });
+    voitureRefl = niveau >= 1 ? modele : null;
+    face = -1;
+    if (!voitureRefl) return;
+    const copies = new Map();
+    modele.traverse((o) => {
+      if (!o.isMesh || !brillant.test(o.material.name)) return;
+      if (!copies.has(o.material)) copies.set(o.material, o.material.userData.perso ? o.material : cloner(o.material));
+      o.material = copies.get(o.material);
+      o.material.userData = { perso: true };
+      o.material.envMap = cube.texture;
+      o.material.envMapIntensity = 1;
+      o.material.needsUpdate = true;
+    });
+  }
+
   // ---------------------------------------------------------- chaîne d'effets
   const composeur = new EffectComposer(rendu, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
   composeur.addPass(new RenderPass(scene, camera));
@@ -200,6 +273,25 @@ export function creerDecor() {
   ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 1, scale: 1.15, samples: 12 });
   ao.blendIntensity = 0.9;
   composeur.addPass(ao);
+  // rayons du soleil et flou de vitesse, calculés avant la compression des lumières
+  const optique = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uSoleil: { value: new THREE.Vector3() }, uVitesse: { value: 0 } },
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uSoleil; uniform float uVitesse; varying vec2 v;
+      float alea(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+      void main(){
+        vec2 q = v - vec2(.5, .46); float j = alea(gl_FragCoord.xy);
+        vec3 c = texture2D(tDiffuse, v).rgb;
+        float force = uVitesse * smoothstep(.12, .7, length(q));
+        if (force > .001) { c = vec3(0.); for (int i = 0; i < 10; i++) c += min(texture2D(tDiffuse, v - q * force * (float(i) + j) / 10.).rgb, 12.); c /= 10.; }
+        if (uSoleil.z > .001) {
+          vec2 pas = (uSoleil.xy - v) / 28.; vec2 p = v + pas * j; vec3 r = vec3(0.); float w = 1.;
+          for (int i = 0; i < 28; i++) { vec3 e = min(texture2D(tDiffuse, clamp(p, .001, .999)).rgb, 6.); r += e * smoothstep(1.4, 3.2, dot(e, vec3(.333))) * w; w *= .95; p += pas; }
+          c += r / 28. * uSoleil.z * vec3(1., .82, .6);
+        }
+        gl_FragColor = vec4(c, 1.); }`,
+  });
+  composeur.addPass(optique);
   const halo = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.18, 0.6, 1);
   composeur.addPass(halo);
   composeur.addPass(new OutputPass());
@@ -218,20 +310,24 @@ export function creerDecor() {
   });
   composeur.addPass(etalonnage);
 
-  let niveau = params.has('leger') ? 0 : params.get('qualite') === 'ultra' ? 2 : 1;
+  let niveau = params.has('leger') ? 0 : NOMS_URL.indexOf(params.get('qualite'));
+  if (niveau < 0) niveau = matchMedia('(pointer:coarse)').matches ? 1 : 3;
   function appliquerQualite() {
-    rendu.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 1.75][niveau]));
+    rendu.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 1.5, 2][niveau]));
     soleil.castShadow = niveau > 0;
-    soleil.shadow.mapSize.setScalar(niveau === 2 ? 4096 : 2048);
+    soleil.shadow.mapSize.setScalar(niveau >= 2 ? 4096 : 2048);
     soleil.shadow.map?.dispose();
     soleil.shadow.map = null;
-    ao.enabled = niveau === 2;
+    ao.enabled = niveau >= 2;
+    uReflet.value = niveau >= 2 ? 1 : 0;
     composeur.setPixelRatio(rendu.getPixelRatio());
     redimensionner();
   }
   function redimensionner() {
     rendu.setSize(innerWidth, innerHeight);
     composeur.setSize(innerWidth, innerHeight);
+    const e = niveau === 3 ? 0.75 : 0.5, r = rendu.getPixelRatio();
+    miroir.setSize(Math.ceil(innerWidth * r * e), Math.ceil(innerHeight * r * e));
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -249,6 +345,7 @@ export function creerDecor() {
   };
   const photos = {};
   const matiere = (nom) => (photos[nom] ??= { map: photo(`${nom}_couleur`, true), normalMap: photo(`${nom}_relief`) });
+  const rugueux = (nom) => (photos[`r_${nom}`] ??= photo(`${nom}_rugosite`));
   const taches = bruit(256, 41), flaques = bruit(512, 1234), vagues = bruit(256, 77);
   const texTaches = texture(256, (i) => { const v = 128 + (taches[i] - 0.5) * 420; return [v, v, v]; });
   const texHumide = texture(512, (i) => { const v = 60 + (flaques[i] - 0.335) * 1500; return [v, Math.min(v, 225), v]; });
@@ -258,7 +355,7 @@ export function creerDecor() {
   });
 
   // casse la répétition : grandes taches, et salissures au pied des murs
-  function patiner(m, force, pied = 0) {
+  function patiner(m, force, pied = 0, mouille = false) {
     m.onBeforeCompile = (s) => {
       s.uniforms.uTaches = { value: texTaches };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMonde; varying vec3 vNMonde;')
@@ -270,8 +367,24 @@ export function creerDecor() {
           float tc = texture2D(uTaches, pt / 47.).r * .6 + texture2D(uTaches, pt / 9.3).r * .4;
           diffuseColor.rgb *= 1. + (tc - .5) * ${force.toFixed(2)};
           diffuseColor.rgb *= 1. - ${pied.toFixed(2)} * exp(-max(vMonde.y, 0.) * .55) * step(an.y, .6);`);
+      if (!mouille) return;
+      Object.assign(s.uniforms, { tReflet: { value: miroir.texture }, uReflet, uMatReflet, uNuit });
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tReflet; uniform mat4 uMatReflet; uniform float uReflet, uNuit;')
+        .replace('#include <opaque_fragment>', `
+          if (uReflet > 0.) {
+            float eau = 1. - smoothstep(.22, .62, roughnessFactor);
+            float humide = max(eau, uNuit * .22);
+            vec4 pr = uMatReflet * vec4(vMonde, 1.);
+            vec3 nm = inverseTransformDirection(normal, viewMatrix);
+            vec2 ur = pr.xy / pr.w + nm.xz * mix(.10, .018, eau);
+            float flou = mix(4.2, .6, eau);
+            vec3 rf = textureLod(tReflet, ur, flou).rgb * .4 + (textureLod(tReflet, ur + vec2(0., .012) * flou, flou).rgb + textureLod(tReflet, ur - vec2(0., .012) * flou, flou).rgb) * .3;
+            float fr = .05 + .95 * pow(1. - saturate(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz))), 4.);
+            outgoingLight = mix(outgoingLight, min(rf, 8.), clamp(fr * humide * mix(.95, 1.25, uNuit), 0., .92));
+          }
+          #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => `patine${force}|${pied}`;
+    m.customProgramCacheKey = () => `patine${force}|${pied}|${mouille}`;
     return m;
   }
 
@@ -306,7 +419,7 @@ export function creerDecor() {
       case 'mur': {
         const c = brique ? BRIQUES[variante] : TEINTES[variante];
         return partage(`mur|${brique}|${variante}`, () => {
-          const m = patiner(std({ color: c, roughness: 0.88, ...(brique ? matiere('brique') : matiere('enduit')) }), brique ? 0.35 : 0.22, 0.3);
+          const m = patiner(std({ color: c, roughness: 0.88, ...(brique ? { ...matiere('brique'), roughnessMap: rugueux('brique') } : matiere('enduit')) }), brique ? 0.35 : 0.22, 0.3);
           m.normalScale.setScalar(brique ? 1 : 0.7);
           return m;
         });
@@ -321,13 +434,13 @@ export function creerDecor() {
       case 'neon': return partage(nom, () => emettre(std({ color: 0xffffff, emissive: 0xe9f1ff }), 2, 2.4));
       case 'lumiere': return partage(nom, () => emettre(std({ color: 0xf5efe2, emissive: 0xffd79a }), 0, 6));
       case 'bitume': return partage(nom, () => {
-        const m = patiner(std({ color: 0xbcbfc4, roughness: 1, metalness: 0, ...matiere('bitume'), roughnessMap: texHumide }), 0.55);
+        const m = patiner(std({ color: 0xbcbfc4, roughness: 1, metalness: 0, ...matiere('bitume'), roughnessMap: texHumide }), 0.55, 0, true);
         texHumide.repeat.setScalar(0.17);
         return m;
       });
-      case 'trottoir': return partage(nom, () => patiner(std({ color: 0xf0e8dc, roughness: 0.82, ...matiere('trottoir') }), 0.35));
+      case 'trottoir': return partage(nom, () => patiner(std({ color: 0xf0e8dc, roughness: 0.95, ...matiere('trottoir'), roughnessMap: rugueux('trottoir') }), 0.35));
       case 'bordure': return partage(nom, () => patiner(std({ color: 0xe6dfd2, roughness: 0.85, ...matiere('beton') }), 0.3));
-      case 'herbe': return partage(nom, () => patiner(std({ color: 0xc6d69a, roughness: 1, ...matiere('herbe') }), 0.5));
+      case 'herbe': return partage(nom, () => patiner(std({ color: 0x9cc070, roughness: 1, ...matiere('herbe') }), 0.5));
       case 'sable': return partage(nom, () => patiner(std({ color: 0xffffff, roughness: 1, ...matiere('sable') }), 0.25));
       case 'lointain': return partage(nom, () => patiner(std({ color: 0xa8a294, roughness: 1, ...matiere('beton') }), 0.6));
       case 'garage': return partage(nom, () => patiner(std({ color: 0x59646b, roughness: 0.55, metalness: 0.4 }), 0.3));
@@ -426,12 +539,36 @@ export function creerDecor() {
     }
   }
 
+  // touffes d'herbe des parcs
+  function semerHerbe(d) {
+    const pos = [], nor = [], col = [];
+    for (let k = 0; k < 20; k++) {
+      const a = k * 2.4, r = 0.02 + 0.011 * k, h = 0.07 + ((k * 37) % 10) * 0.012, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const ux = -Math.sin(a) * 0.0055, uz = Math.cos(a) * 0.0055, px = x + Math.cos(a) * h * 0.45, pz = z + Math.sin(a) * h * 0.45;
+      pos.push(x - ux, 0, z - uz, x + ux, 0, z + uz, px, h, pz);
+      for (let i = 0; i < 3; i++) { nor.push(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3); const c = i === 2 ? 1 : 0.45; col.push(c, c, c); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x6f9440, roughness: 0.8, side: THREE.DoubleSide, vertexColors: true }));
+    const liste = [];
+    for (const [px, pz] of d.parcs) for (let k = 0; k < 9000; k++) {
+      const sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1;
+      liste.push([px + sx * 9.5 + (Math.random() - 0.5) * 15, pz + sz * 9.5 + (Math.random() - 0.5) * 15, Math.random() * 6, 0.7 + Math.random() * 0.9]);
+    }
+    semer(mesh, liste, () => 0.2, 42);
+  }
+
   // ---------------------------------------------------------- montage de la ville
   const feux = {};
   let taches2D, mer, donnees;
   function monter(modeles, d, hauteur) {
     donnees = d;
     scene.add(preparer(modeles.ville, null, 2));
+    sousSol.push(modeles.ville);
+    semerHerbe(d);
     for (const [nom, x, z, tourne, variante] of d.batiments) {
       const m = modeles[`bat_${nom}`].clone(true);
       // chaque copie part des noms d'origine pour recevoir sa propre teinte
@@ -510,18 +647,53 @@ export function creerDecor() {
     mer = new THREE.Mesh(geo, matMer);
     mer.position.set(rive + 690, 0.02, 0);
     scene.add(mer);
+    sousSol.push(mer, taches2D);
     reglerHeure(nuit);
   }
 
-  function habillerVoiture(modele) {
+  // joints de portes, capot et coffre tracés dans la peinture
+  function carrosser(m, [capot, porteAv, porteAr, coffre, bas, ceinture]) {
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCaisse, vNCaisse;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCaisse = position; vNCaisse = normal;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+          varying vec3 vCaisse, vNCaisse;
+          float joint(float d){ float l = max(fwidth(d), 1e-4); return 1. - smoothstep(.0035, .0035 + l * 1.3, abs(d)); }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          float cote = step(.45, abs(vNCaisse.x)), h = vCaisse.y, lg = vCaisse.z, trait = 0.;
+          if (h > ${bas.toFixed(3)} && h < ${ceinture.toFixed(3)}) trait = cote * max(joint(lg - ${porteAv.toFixed(3)} + (h - ${bas.toFixed(3)}) * .08), joint(lg - ${porteAr.toFixed(3)} - (h - ${bas.toFixed(3)}) * .12));
+          if (lg < ${porteAv.toFixed(3)} && lg > ${porteAr.toFixed(3)}) trait = max(trait, cote * joint(h - ${bas.toFixed(3)}));
+          trait = max(trait, step(.6, vNCaisse.y) * max(joint(lg - ${capot.toFixed(3)}), joint(lg - ${coffre.toFixed(3)})) * step(h, ${(ceinture + 0.3).toFixed(3)}));
+          diffuseColor.rgb *= 1. - .9 * trait; roughnessFactor = mix(roughnessFactor, 1., trait);
+          // paillettes dans le vernis
+          vec3 gr = floor(vCaisse * 900.); float pa = fract(sin(dot(gr, vec3(12.9898,78.233,37.719))) * 43758.5453);
+          diffuseColor.rgb *= 1. + (pa - .5) * .16 * smoothstep(9., 2., length(vViewPosition));`);
+    };
+    m.customProgramCacheKey = () => `caisse${[capot, porteAv, porteAr, coffre, bas, ceinture]}`;
+    return m;
+  }
+
+  // plus la vitre reflète, plus elle est opaque : on voit l'habitacle de face, le ciel en biais
+  function vitrer(m) {
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+        float rasant = pow(1. - saturate(abs(dot(normalize(vViewPosition), normal))), 2.5);
+        diffuseColor.a = clamp(opacity + rasant * .5 + dot(outgoingLight, vec3(.333)) * .25, 0., 1.);
+        #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'vitre';
+    return m;
+  }
+
+  function habillerVoiture(modele, joints) {
     const vus = new Map();
     modele.traverse((o) => {
       if (!o.isMesh) return;
       const m = o.material;
       if (!vus.has(m)) {
         const base = { name: m.name, color: m.color };
-        vus.set(m, m.name === 'peinture' ? new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.35, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.03 })
-          : m.name === 'vitre' ? new THREE.MeshPhysicalMaterial({ ...base, metalness: 0, roughness: 0.03, ior: 2 })
+        vus.set(m, m.name === 'peinture' ? carrosser(new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.45, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.02 }), joints)
+          : m.name === 'vitre' ? vitrer(new THREE.MeshPhysicalMaterial({ ...base, metalness: 0, roughness: 0.02, ior: 1.8, envMapIntensity: 1.6, transparent: true, opacity: 0.6, depthWrite: false }))
             : m.name === 'phare' ? emettre(m, 0.5, 4) : m.name === 'feu' ? emettre(m, 0.7, 3) : m);
       }
       o.material = vus.get(m);
@@ -530,7 +702,7 @@ export function creerDecor() {
   function peindre(modele, couleur) {
     let p;
     modele.traverse((o) => {
-      if (o.isMesh && o.material.name === 'peinture') o.material = (p ??= Object.assign(o.material.clone(), { color: new THREE.Color(couleur) }));
+      if (o.isMesh && o.material.name === 'peinture') o.material = (p ??= Object.assign(cloner(o.material), { color: new THREE.Color(couleur) }));
     });
   }
   function ombres(objet) {
@@ -586,7 +758,8 @@ export function creerDecor() {
 
   // baisse la qualité si la machine ne suit pas (sauf réglage imposé dans l'adresse)
   let cumul = 0, images = 0;
-  const impose = params.has('qualite') || params.has('leger');
+  let impose = params.has('qualite') || params.has('leger');
+  const astre = new THREE.Vector3(Math.cos(0.709), 0.085, Math.sin(0.709)), ecran = new THREE.Vector3();
   function surveiller(dt) {
     if (impose || niveau === 0) return null;
     cumul += dt;
@@ -599,10 +772,18 @@ export function creerDecor() {
     return NIVEAUX[niveau];
   }
 
-  function dessiner(temps) {
+  function dessiner(temps, vitesse = 0) {
     uTemps.value = temps;
     ciel.position.copy(camera.position);
     trier(temps);
+    if (niveau >= 1) rendreCube();
+    if (niveau >= 2) rendreMiroir();
+    // soleil à l'écran : z porte l'intensité des rayons
+    camera.getWorldDirection(avantCam);
+    const vue = Math.max(0, avantCam.dot(astre));
+    ecran.copy(camera.position).addScaledVector(astre, 500).project(camera);
+    optique.uniforms.uSoleil.value.set(ecran.x / 2 + 0.5, ecran.y / 2 + 0.5, niveau >= 2 && !nuit ? Math.pow(vue, 3) * 0.5 : 0);
+    optique.uniforms.uVitesse.value = Math.max(0, Math.min(0.09, (Math.abs(vitesse) - 14) * 0.0021));
     if (niveau) composeur.render();
     else rendu.render(scene, camera);
   }
@@ -611,6 +792,7 @@ export function creerDecor() {
     estNuit: () => nuit,
     mettreNuit: reglerHeure,
     basculerHeure() { reglerHeure(!nuit); return nuit; },
-    basculerQualite() { niveau = (niveau + 1) % 3; appliquerQualite(); return NIVEAUX[niveau]; },
+    basculerQualite() { niveau = (niveau + 1) % 4; impose = true; appliquerQualite(); return NIVEAUX[niveau]; },
+    refleter, horsReflets: (o) => sousSol.push(o),
   };
 }

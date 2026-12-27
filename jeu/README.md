@@ -22,10 +22,10 @@ puis ouvrir http://localhost:8000. Pour le mettre en ligne, copier le dossier `j
 | R | replacer la voiture (en défi : à la dernière porte) |
 | M | son |
 | N | fin de journée / nuit |
-| P | qualité graphique : légère, haute, ultra |
+| P | qualité graphique : légère, haute, ultra, cinéma |
 
-Le jeu démarre en « haute » et baisse seul la qualité si la machine ne suit pas.
-Pour l'imposer : `?qualite=ultra` ou `?leger` dans l'adresse ; `?nuit` démarre de nuit.
+Le jeu démarre en « cinéma » (« haute » sur téléphone) et baisse seul la qualité si la machine ne suit pas.
+Pour l'imposer : `?qualite=cinema`, `ultra`, `haute` ou `?leger` dans l'adresse ; `?nuit` démarre de nuit.
 
 ## Défis
 
@@ -41,6 +41,7 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
   `python ville.py scans <dossier>` allège les objets scannés, à télécharger d'abord sur Poly Haven.
   Les deux scripts demandent le module Blender : `pip install bpy`.
 - `game.js` : déplacements, conduite, course, son, interface.
+- `effets.js` : fumée, traces de pneus, flammes de nitro.
 - `defis.js` : épreuves, tracés, rivaux et médailles.
 - `trafic.js` : voitures automatiques et feux tricolores.
 - `decor.js` : ciel, éclairage, matériaux, vitres, océan, effets.

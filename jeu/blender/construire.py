@@ -207,6 +207,39 @@ def roue(nom, s, y, r, demi_voie):
     joindre(pieces)
 
 
+def interieur(hab, toit):
+    """Habitacle visible derrière les vitres : plancher, sièges, volant, conducteur."""
+    noir, cuir = mat("habillage", "17181b", .8), mat("cuir", "3a2a22", .6)
+    bm = bmesh.new()
+    g = [bm.verts.new((-wb * .955, y, b + .1)) for y, wb, wt, b, h in hab[2:-2]]
+    d = [bm.verts.new((wb * .955, y, b + .1)) for y, wb, wt, b, h in hab[2:-2]]
+    for i in range(len(g) - 1):
+        bm.faces.new((g[i], g[i + 1], d[i + 1], d[i]))
+    objet("plancher", bm, noir)
+    haut = [q for q in hab if q[4] > toit - .1]
+    y0, y1, base = haut[0][0], haut[-1][0], haut[0][3]
+    ys = y0 + (y1 - y0) * .2               # dossiers avant
+    tete = toit - .07
+    boite("tableau", (0, y0 - .32, base + .1), (haut[0][1] * 1.7, .3, .12), noir, .04)
+    boite("retro_int", (0, y0 + .02, toit - .13), (.2, .03, .06), noir, .01)
+    for s in (-1, 1):
+        boite("dossier", (s * .36, ys + .16, base + .17), (.46, .14, .42), cuir, .05).rotation_euler.x = -.18
+        boite("appui", (s * .36, ys + .22, min(base + .46, tete - .1)), (.25, .09, .17), cuir, .04)
+    if hab[-1][0] - y1 > .3 and y1 - ys > .5:
+        boite("banquette", (0, y1 - .02, base + .14), (1.25, .14, .3), cuir, .05)
+    v = tour("volant", 0, 0, 0, [(-.014, .165), (.014, .165), (.014, .19), (-.014, .19), (-.014, .165)], noir, 28)
+    v.location, v.rotation_euler = (.36, y0 - .1, base + .17), (0, 0, math.pi / 2 - .0)
+    v.rotation_euler = (0, .45, math.pi / 2)
+    ht, peau, habit = min(base + .4, tete - .13), mat("peau", "b98662", .6), mat("habit", "39424f", .9)
+    corps = [boule("conducteur", (.36, ys + .02, ht), (.085, .1, .125), peau),
+             boule("c", (.36, ys + .045, ht + .035), (.093, .1, .105), mat("cheveux", "20150f", .8)),
+             boule("b", (.36, ys + .05, ht - .34), (.23, .13, .24), habit)]
+    for s in (-1, 1):
+        b = boule("b", (.36 + s * .19, (ys + y0) / 2 - .02, ht - .3), (.05, abs(ys - y0) / 2 + .12, .05), habit)
+        corps.append(b)
+    joindre(corps).name = "conducteur"
+
+
 def voiture(nom, spec):
     vider()
     r, (yav, yar) = spec["r"], spec["essieux"]
@@ -243,6 +276,7 @@ def voiture(nom, spec):
                          (wt * .84, y, base + d * .99), (0, y, h + .035)])
     loft("habitacle", sections, [vitre, peinture],
          lambda i, j: 1 if j == 2 or (j == 3 and min(hab[i][4], hab[i + 1][4]) > toit - .09) else 0)
+    interieur(hab, toit)
     milieu = len(hab) // 2                  # montant central
     y, wb, wt, base, h = hab[milieu]
     for s in (-1, 1):
@@ -259,7 +293,16 @@ def voiture(nom, spec):
     boite("lame_av", (0, avant + .05, nez[2] - .05), (nez[1] * 1.75, .3, .04), carbone, .012)
     boite("diffuseur", (0, arriere - .06, cul[2] - .02), (cul[1] * 1.5, .25, .16), carbone, .03)
     for s in (-1, 1):
-        boite(f"phare{s}", (s * nez[1] * .72, avant - .005, z_av), (nez[1] * .36, .07, .1), mat("phare", "eaf4ff", lueur=2.2), .025)
+        px, pl = s * nez[1] * .72, nez[1] * .4
+        boite("optique", (px, avant - .005, z_av), (pl, .07, .13), mat("optique", "0c0e12", .12, .3), .03)
+        for q in (-.26, .2):                # deux projecteurs cerclés et un filet diurne
+            cylindre("cercle", (px + q * pl, avant - .04, z_av + .012), .042, .02, chrome, "Y", 20)
+            cylindre("projecteur", (px + q * pl, avant - .047, z_av + .012), .032, .02, mat("phare", "eaf4ff", lueur=2.2), "Y", 20)
+        boite(f"phare{s}", (px, avant - .043, z_av - .046), (pl * .86, .012, .012), mat("phare", "eaf4ff", lueur=2.2), .004)
+        # poignée de porte
+        ym = hab[len(hab) // 2][0] + .12
+        w = next(q for q in st if q[0] >= ym)
+        boite("poignee", (s * (w[1] * .965 + .008), ym, w[2] + (w[3] - w[2]) * .8), (.03, .17, .028), chrome, .01)
         boite(f"feu{s}", (s * cul[1] * .6, arriere + .005, z_ar), (cul[1] * .55, .06, .07), mat("feu", "ff0a18", lueur=3), .018)
         yr, hr = spec["habitacle"][0][0] + .42, spec["habitacle"][0][3] + .14
         boite("pied_retro", (s * (spec["habitacle"][0][1] + .08), yr, hr - .04), (.22, .05, .04), noir, .01)
@@ -290,7 +333,7 @@ def voiture(nom, spec):
         for x in (-.55, -.18, .18, .55):
             boite(f"spot{x}", (x, 1.08, 2.05), (.22, .06, .12), mat("phare", "eaf4ff", lueur=2.2), .02)
     appliquer_modificateurs()
-    fixes = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith("roue_")]
+    fixes = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith(("roue_", "conducteur"))]
     bpy.context.view_layer.update()
     joindre(fixes).name = "carrosserie"
     exporter(f"voiture_{nom}")
