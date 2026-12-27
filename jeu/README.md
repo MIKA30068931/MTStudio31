@@ -30,6 +30,7 @@ puis ouvrir http://localhost:8000. Pour le mettre en ligne, copier le dossier `j
 - `game.js` : déplacements, conduite, course, son, interface.
 - `decor.js` : éclairage, reflets, textures, halo.
 - `tests/jouer.js` : test de bout en bout (`node tests/jouer.js`, Playwright requis).
+- `assets/textures/` : bitume, brique et dallage de Poly Haven (licence CC0).
 - `vendor/` : three.js (licence MIT).
 
 ## Limites

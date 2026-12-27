@@ -1,4 +1,4 @@
-// Rendu « nuit après la pluie » : textures générées, reflets, ombres, halo.
+// Rendu « nuit après la pluie » : textures photo CC0, reflets, ombres, halo.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -52,7 +52,7 @@ export function creerDecor() {
   const rendu = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   rendu.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   rendu.toneMapping = THREE.ACESFilmicToneMapping;
-  rendu.toneMappingExposure = 1.15;
+  rendu.toneMappingExposure = 1.35;
   rendu.shadowMap.enabled = true;
   rendu.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.prepend(rendu.domElement);
@@ -98,7 +98,7 @@ export function creerDecor() {
   scene.environment = pmrem.fromScene(studio, 0.02).texture;
   scene.environmentIntensity = 0.9;
 
-  scene.add(new THREE.HemisphereLight(0x6f86c9, 0x2a1a18, 0.9));
+  scene.add(new THREE.HemisphereLight(0x8aa0e0, 0x3a2620, 1.4));
   const lune = new THREE.DirectionalLight(0xa9c1ff, 1.7);
   lune.castShadow = true;
   lune.shadow.mapSize.set(2048, 2048);
@@ -131,14 +131,22 @@ export function creerDecor() {
     objet.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   }
 
+  // textures photographiques Poly Haven (CC0)
+  const chargeur = new THREE.TextureLoader();
+  function photo(nom, couleur) {
+    const t = chargeur.load(`assets/textures/${nom}.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (couleur) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const matiere = (nom) => ({ map: photo(`${nom}_couleur`, true), normalMap: photo(`${nom}_relief`) });
+
   function habillerVille(modele, donnees) {
-    const grain = bruit(512, 7), flaques = bruit(512, 1234), crepi = bruit(256, 99);
-    const asphalte = texture(512, (i) => 150 + (grain[i] - 0.5) * 190 + ((i * 7919) % 23) * 2, true);
     // rugosité faible dans les flaques : elles reflètent les lumières
+    const flaques = bruit(512, 1234);
     const humidite = texture(512, (i) => (flaques[i] - 0.44) * 900 + 25);
-    const dalles = texture(256, (i, x, y) => (x % 64 < 2 || y % 64 < 2 ? 90 : 190 + (crepi[i] - 0.5) * 120), true);
-    const brique = texture(256, (i, x, y) =>
-      y % 16 < 2 || (x + (((y / 16) | 0) % 2) * 16) % 32 < 2 ? 130 : 215 + (crepi[i] - 0.5) * 150, true);
+    const route = matiere('bitume'), dalles = matiere('trottoir'), brique = matiere('brique');
 
     modele.traverse((o) => {
       if (!o.isMesh) return;
@@ -146,15 +154,17 @@ export function creerDecor() {
       o.receiveShadow = true;
       o.castShadow = /facade|trottoir|tronc|feuille|metal|muret|garage/.test(nom);
       if (nom === 'bitume') {
-        uvMonde(o.geometry, 14);
-        Object.assign(m, { map: asphalte, roughnessMap: humidite, roughness: 1, metalness: 0.15, envMapIntensity: 1.4 });
-        m.color.set(0x55585f);
+        uvMonde(o.geometry, 7);
+        humidite.repeat.set(0.5, 0.5);
+        Object.assign(m, route, { roughnessMap: humidite, roughness: 1, metalness: 0.15, envMapIntensity: 1.4 });
+        m.normalScale.set(0.6, 0.6);
+        m.color.set(0xd5dcea);
       } else if (nom === 'trottoir' || nom === 'muret') {
-        uvMonde(o.geometry, 8);
-        Object.assign(m, { map: dalles, roughness: 0.55 });
+        uvMonde(o.geometry, 3);
+        Object.assign(m, dalles, { roughness: 0.55 });
       } else if (nom.startsWith('facade')) {
         uvMonde(o.geometry, 3.2);
-        Object.assign(m, { map: brique });
+        Object.assign(m, brique);
       } else if (nom.startsWith('ligne')) {
         Object.assign(m, { roughness: 0.3 });
       } else if (nom.startsWith('fenetre') && !nom.includes('allumee')) {
