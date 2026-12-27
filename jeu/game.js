@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { creerDecor } from './decor.js';
+import { creerTrafic, etatFeu } from './trafic.js';
 
 const PILOTES = {
   rafa: { nom: 'Rafa', role: 'Le mécano' },
@@ -8,12 +9,17 @@ const PILOTES = {
   tao: { nom: 'Tao', role: 'Le roi du drift' },
   jo: { nom: 'Jo', role: 'La stratège' },
 };
+const PEINTURES = [0xe9e9e6, 0x1b1d20, 0x8d9399, 0x9c1f1f, 0x1f3d6b, 0xd8d2c0, 0x4b5a4a, 0xc7742c, 0x5fa3b0, 0xf2c230];
+const PASSANTS = [...Object.keys(PILOTES), 'passant1', 'passant2', 'passant3', 'passant4'];
 // vmax en m/s, accel en m/s², virage en rad/s
 const VOITURES = {
   buffle: { nom: 'Buffle V8', rayon: 0.45, vmax: 58, accel: 19, virage: 1.9, adherence: 5 },
   comete: { nom: 'Comète', rayon: 0.39, vmax: 54, accel: 22, virage: 2.4, adherence: 4 },
   mistral: { nom: 'Mistral GT', rayon: 0.41, vmax: 64, accel: 17, virage: 2.2, adherence: 7 },
   bison: { nom: 'Bison 4x4', rayon: 0.52, vmax: 45, accel: 15, virage: 1.9, adherence: 8 },
+  berline: { nom: 'Berline', rayon: 0.35, vmax: 42, accel: 10, virage: 1.9, adherence: 8 },
+  citadine: { nom: 'Citadine', rayon: 0.32, vmax: 36, accel: 9, virage: 2.2, adherence: 8 },
+  familiale: { nom: 'Familiale', rayon: 0.39, vmax: 39, accel: 9, virage: 1.8, adherence: 8 },
 };
 
 const $ = (s) => document.querySelector(s);
@@ -22,6 +28,7 @@ const neuves = new Set(); // appuis pas encore traités
 
 const decor = creerDecor();
 const { rendu, scene, camera } = decor;
+let grands = [], trafic, temps = 0;
 let ville, joueur, course = null, record = null, message = '', finMessage = 0;
 const pietons = [], voitures = [], modeles = {};
 const balise = new THREE.Mesh(
@@ -33,18 +40,30 @@ scene.add(balise);
 // ------------------------------------------------------------ chargement
 async function charger() {
   const gltf = new GLTFLoader();
-  const noms = ['ville', ...Object.keys(VOITURES).map((n) => `voiture_${n}`), ...Object.keys(PILOTES).map((n) => `pilote_${n}`)];
-  const [donnees] = await Promise.all([
-    fetch('assets/ville.json').then((r) => r.json()),
-    ...noms.map(async (n) => { modeles[n] = (await gltf.loadAsync(`assets/${n}.glb`)).scene; }),
-  ]);
+  ville = null;
+  const donnees = await fetch('assets/ville.json').then((r) => r.json());
+  const noms = ['ville', 'feu_tricolore', 'palmier_royal_loin', 'palmier_penche_loin', ...Object.keys(donnees.objets),
+    ...new Set(donnees.batiments.map(([n]) => `bat_${n}`)),
+    ...Object.keys(VOITURES).map((n) => `voiture_${n}`), ...PASSANTS.map((n) => `pilote_${n}`)];
+  let faits = 0;
+  await Promise.all([decor.cielCharge, ...noms.map(async (n) => {
+    modeles[n] = (await gltf.loadAsync(`assets/${n}.glb`)).scene;
+    $('#etat').textContent = `Chargement… ${Math.round((++faits / noms.length) * 100)} %`;
+  })]);
   ville = donnees;
-  decor.habillerVille(modeles.ville, ville);
+  grands = ville.obstacles.filter(([, , dx, dz]) => dx > 2 || dz > 2);
+  decor.monter(modeles, ville, hauteurSol);
   Object.keys(VOITURES).forEach((n) => decor.habillerVoiture(modeles[`voiture_${n}`]));
 
-  const r = ville.rues;
-  [['buffle', -6, 3], ['comete', 0, 3], ['mistral', 6, 3], ['bison', r[1] + 4 , -20]].forEach(([t, x, z]) => ajouterVoiture(t, x, z, 0));
-  [['mistral', r[0] + 4, 40], ['buffle', 30, r[4] - 4], ['comete', r[5] - 4, -50]].forEach(([t, x, z], i) => ajouterVoiture(t, x, z, i === 1 ? Math.PI / 2 : 0));
+  [['buffle', -6], ['comete', 0], ['mistral', 6]].forEach(([t, x]) => ajouterVoiture(t, x, 3, 0));
+  ajouterVoiture('bison', -14, 18, Math.PI / 2);
+  const ordinaires = ['berline', 'citadine', 'familiale'], tirage = (l) => l[Math.floor(Math.random() * l.length)];
+  for (const [x, z, cap] of ville.garees) {
+    if (Math.random() < 0.12) ajouterVoiture(tirage(['buffle', 'comete', 'mistral', 'bison']), x, z, cap);
+    else ajouterVoiture(tirage(ordinaires), x, z, cap, tirage(PEINTURES));
+  }
+  trafic = creerTrafic(ville.rues);
+  for (let i = 0; i < 30; i++) trafic.engager(ajouterVoiture(tirage(ordinaires), 0, 0, 0, tirage(PEINTURES)), i);
 
   $('#etat').textContent = 'Choisis ton pilote';
   for (const [id, p] of Object.entries(PILOTES)) {
@@ -56,23 +75,34 @@ async function charger() {
   }
 }
 
-function ajouterVoiture(type, x, z, cap) {
+// hauteur du sol : trottoirs et promenade dépassent de la chaussée
+function hauteurSol(x, z) {
+  const { rues, demi, bloc } = ville;
+  if (x > demi) return 0.06;
+  const pas = rues[1] - rues[0], dans = (v) => Math.abs((((v - rues[0]) % pas) + pas) % pas - pas / 2) < bloc / 2;
+  return dans(x) && dans(z) ? 0.145 : 0;
+}
+
+function ajouterVoiture(type, x, z, cap, couleur) {
   const modele = modeles[`voiture_${type}`].clone(true);
   const roues = ['av_g', 'av_d', 'ar_g', 'ar_d'].map((n) => modele.getObjectByName(`roue_${n}`));
   roues.forEach((o) => o && (o.rotation.order = 'YXZ'));
-  modele.position.set(x, 0, z);
+  if (couleur !== undefined) decor.peindre(modele, couleur);
+  modele.position.set(x, hauteurSol(x, z), z);
   modele.rotation.y = cap;
   decor.ombres(modele);
   scene.add(modele);
-  voitures.push({ type, ...VOITURES[type], modele, roues, cap, vx: 0, vz: 0, braquage: 0, nitro: 1 });
+  const v = { type, ...VOITURES[type], modele, roues, cap, vx: 0, vz: 0, braquage: 0, nitro: 1, ia: null };
+  voitures.push(v);
+  return v;
 }
 
 function creerPersonnage(id, x, z) {
   const modele = modeles[`pilote_${id}`].clone(true);
-  modele.position.set(x, 0, z);
+  modele.position.set(x, hauteurSol(x, z), z);
   decor.ombres(modele);
   scene.add(modele);
-  const membres = ['bras_g', 'bras_d', 'jambe_g', 'jambe_d'].map((n) => modele.getObjectByName(n));
+  const membres = ['bras_g', 'bras_d', 'jambe_g', 'jambe_d', 'avant_bras_g', 'avant_bras_d', 'tibia_g', 'tibia_d'].map((n) => modele.getObjectByName(n));
   return { id, modele, membres, cap: 0, pas: 0, voiture: null };
 }
 
@@ -82,17 +112,22 @@ function commencer(id) {
   joueur = creerPersonnage(id, 0, 9);
   joueur.cap = Math.PI;
   // les autres pilotes se promènent sur les trottoirs autour de leur pâté
-  Object.keys(PILOTES).filter((n) => n !== id).forEach((n, i) => {
-    for (let k = 0; k < 3; k++) {
-      const cx = ville.rues[(i + k) % 5] + ville.route / 2 + ville.bloc / 2;
-      const cz = ville.rues[(i * 2 + k + 1) % 5] + ville.route / 2 + ville.bloc / 2;
-      const d = ville.bloc / 2 - 0.6;
-      const p = creerPersonnage(n, cx - d, cz - d);
-      p.trajet = [[cx + d, cz - d], [cx + d, cz + d], [cx - d, cz + d], [cx - d, cz - d]];
-      p.etape = 0;
-      pietons.push(p);
-    }
-  });
+  const autres = PASSANTS.filter((n) => n !== id);
+  for (let k = 0; k < 40; k++) {
+    // les premiers marchent près du garage, les autres dans toute la ville
+    const i = k < 6 ? 2 : Math.floor(Math.random() * 5), j = k < 6 ? 2 + (k % 2) : Math.floor(Math.random() * 5);
+    const cx = ville.rues[i] + ville.route / 2 + ville.bloc / 2, cz = ville.rues[j] + ville.route / 2 + ville.bloc / 2;
+    const d = ville.bloc / 2 - 2.6 - Math.random() * 0.9, sens = Math.random() < 0.5;
+    const coins = [[cx + d, cz - d], [cx + d, cz + d], [cx - d, cz + d], [cx - d, cz - d]];
+    if (sens) coins.reverse();
+    const e = Math.floor(Math.random() * 4), a = coins[e], b = coins[(e + 1) % 4], u = Math.random();
+    const p = creerPersonnage(autres[k % autres.length], a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u);
+    p.trajet = coins;
+    p.etape = (e + 1) % 4;
+    p.allure = 1.15 + Math.random() * 0.5;
+    p.modele.scale.setScalar(0.95 + Math.random() * 0.1);
+    pietons.push(p);
+  }
   dire(`Salut ${PILOTES[id].nom} ! Les voitures sont devant le garage.`, 5);
 }
 
@@ -123,10 +158,21 @@ const tourne = () => axe(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
 const nitroDemandee = () => touches.has('ShiftLeft') || touches.has('ShiftRight');
 
 function animer(p, vitesse, dt) {
-  p.pas += vitesse * dt * 2.2;
-  const a = vitesse ? Math.sin(p.pas) * Math.min(0.9, vitesse / 7) : 0;
-  p.membres.forEach((m, i) => m && (m.rotation.x = i === 0 || i === 3 ? a : -a));
-  p.modele.rotation.y = p.cap;
+  p.pas += vitesse * dt * (vitesse > 5 ? 1.7 : 2.6);
+  const ampli = vitesse ? Math.min(0.85, 0.22 + vitesse * 0.095) : 0, course = vitesse > 5;
+  const [bg, bd, jg, jd, ag, ad, tg, td] = p.membres;
+  const s = Math.sin(p.pas), c = Math.cos(p.pas);
+  jg.rotation.x = -s * ampli;
+  jd.rotation.x = s * ampli;
+  tg.rotation.x = Math.max(0, c) * ampli * 1.7 + 0.04;  // le genou plie quand la jambe revient
+  td.rotation.x = Math.max(0, -c) * ampli * 1.7 + 0.04;
+  bg.rotation.x = s * ampli * 0.8;
+  bd.rotation.x = -s * ampli * 0.8;
+  ag.rotation.x = ad.rotation.x = course ? -1.4 : -0.18 - ampli * 0.35;
+  const sol = hauteurSol(p.modele.position.x, p.modele.position.z);
+  p.sol = (p.sol ?? sol) + (sol - (p.sol ?? sol)) * Math.min(1, dt * 14);
+  p.modele.position.y = p.sol + Math.abs(c) * ampli * 0.05 - ampli * 0.035;
+  p.modele.rotation.set(course ? 0.12 : 0, p.cap, 0, 'YXZ');
 }
 
 function marcher(dt) {
@@ -185,7 +231,11 @@ function conduire(c, dt) {
       if (vn < 0) { c.vx -= 1.3 * vn * choc[0]; c.vz -= 1.3 * vn * choc[1]; }
     }
   }
-  c.modele.rotation.y = c.cap;
+  // caisse : hauteur du sol, tangage et roulis
+  pos.y += (hauteurSol(pos.x, pos.z) - pos.y) * Math.min(1, dt * 12);
+  c.tangage = (c.tangage ?? 0) + (-gaz * 0.018 - (c.tangage ?? 0)) * Math.min(1, dt * 5);
+  c.roulis = (c.roulis ?? 0) + (c.braquage * prise * 0.035 - (c.roulis ?? 0)) * Math.min(1, dt * 5);
+  c.modele.rotation.set(c.tangage, c.cap, c.roulis, 'YXZ');
   c.roues.forEach((r, i) => {
     if (!r) return;
     r.rotation.x += (long / c.rayon) * dt;
@@ -202,6 +252,7 @@ function monterOuDescendre() {
   if (!c) {
     const proche = voitureProche();
     if (!proche) return;
+    proche.ia = null;                        // le trafic laisse la place au joueur
     joueur.voiture = proche;
     joueur.modele.visible = false;
     dire(proche.nom, 2);
@@ -320,7 +371,7 @@ function carte(pos, cap) {
   ctx.rotate(cap - Math.PI);
   ctx.translate(-pos.x * e, -pos.z * e);
   ctx.fillStyle = '#5b527d';
-  for (const [x, z, dx, dz] of ville.obstacles) ctx.fillRect((x - dx) * e, (z - dz) * e, 2 * dx * e, 2 * dz * e);
+  for (const [x, z, dx, dz] of grands) if (Math.abs(x - pos.x) < 125 + dx && Math.abs(z - pos.z) < 125 + dz) ctx.fillRect((x - dx) * e, (z - dz) * e, 2 * dx * e, 2 * dz * e);
   const point = (p, couleur, r) => {
     ctx.fillStyle = couleur;
     ctx.beginPath();
@@ -348,7 +399,8 @@ function etape(dt) {
   if (neuves.has('KeyE') || neuves.has('KeyF')) monterOuDescendre();
   if (neuves.has('KeyC')) lancerCourse();
   if (neuves.has('KeyM')) muet = !muet;
-  if (neuves.has('KeyP')) decor.basculerQualite();
+  if (neuves.has('KeyP')) dire(`Qualité ${decor.basculerQualite()}`, 2);
+  if (neuves.has('KeyN')) dire(decor.basculerHeure() ? 'Nuit' : 'Fin de journée', 2);
   const c = joueur.voiture;
   if (neuves.has('KeyR') && c) { // retour au carrefour le plus proche
     const proche = (v) => ville.rues.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
@@ -363,7 +415,15 @@ function etape(dt) {
     joueur.modele.position.copy(c.modele.position);
   } else marcher(dt);
 
+  const gens = [...voitures, ...pietons, joueur];
+  for (const v of voitures) {
+    if (v.ia) trafic.avancer(v, dt, temps, gens);
+    v.modele.visible = v.modele.position.distanceToSquared(camera.position) < 170 ** 2;
+  }
+  decor.reglerFeux((axeFeu) => etatFeu(axeFeu, temps));
+
   for (const p of pietons) {
+    p.modele.visible = p.modele.position.distanceToSquared(camera.position) < 110 ** 2;
     const [x, z] = p.trajet[p.etape];
     const pos = p.modele.position, dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz);
     const menace = c && pos.distanceTo(c.modele.position) < 4;
@@ -375,9 +435,9 @@ function etape(dt) {
     }
     if (d < 0.4) { p.etape = (p.etape + 1) % p.trajet.length; continue; }
     p.cap = Math.atan2(dx, dz);
-    pos.x += (dx / d) * 1.8 * dt;
-    pos.z += (dz / d) * 1.8 * dt;
-    animer(p, 1.8, dt);
+    pos.x += (dx / d) * p.allure * dt;
+    pos.z += (dz / d) * p.allure * dt;
+    animer(p, p.allure, dt);
   }
 
   if (course) {
@@ -396,6 +456,13 @@ function etape(dt) {
   const cap = c ? c.cap : joueur.cap, recul = c ? 6.8 : 5, hauteur = c ? 2.5 : 2.8;
   const pos = joueur.modele.position;
   voulue.set(pos.x - Math.sin(cap) * recul, hauteur, pos.z - Math.cos(cap) * recul);
+  // la caméra se rapproche plutôt que d'entrer dans un immeuble
+  for (let k = 1; k <= 10; k++) {
+    const x = pos.x + ((voulue.x - pos.x) * k) / 10, z = pos.z + ((voulue.z - pos.z) * k) / 10;
+    if (!grands.some(([ox, oz, dx, dz]) => Math.abs(x - ox) < dx + 0.4 && Math.abs(z - oz) < dz + 0.4)) continue;
+    voulue.lerpVectors(pos, voulue, Math.max(0.15, (k - 1) / 10)).setY(hauteur);
+    break;
+  }
   if (placee) camera.position.lerp(voulue, 1 - Math.exp(-7 * dt));
   else { camera.position.copy(voulue); placee = true; }
   const secousse = c ? Math.max(0, Math.abs(vitesse) - 35) * 0.0016 : 0;
@@ -425,20 +492,31 @@ function etape(dt) {
   carte(pos, cap);
 }
 
-let avant = performance.now();
+let avant = performance.now(), precedent = avant, vueLibre = null;
 rendu.setAnimationLoop((maintenant) => {
   const dt = Math.max(0, Math.min(0.05, (maintenant - avant) / 1000));
   avant = maintenant;
+  temps += dt;
   if (joueur) etape(dt);
-  else if (ville) { // vue tournante derrière le menu
-    const a = maintenant / 14000;
-    camera.position.set(Math.sin(a) * 70, 32, Math.cos(a) * 70);
-    camera.lookAt(0, 4, 0);
+  else if (ville) { // survol du front de mer derrière le menu
+    const a = maintenant / 16000;
+    camera.position.set(205 + Math.sin(a) * 12, 13, 60 + Math.cos(a * 0.7) * 50);
+    camera.lookAt(120, 12, 0);
+    decor.suivre(new THREE.Vector3(170, 0, 30), null);
   }
-  decor.dessiner();
+  if (vueLibre) { // cadrage imposé par les captures
+    camera.position.fromArray(vueLibre[0]);
+    camera.lookAt(...vueLibre[1]);
+    decor.suivre(new THREE.Vector3(...vueLibre[0]), null);
+  }
+  if (!ville) return;
+  const baisse = joueur && decor.surveiller((maintenant - precedent) / 1000);
+  precedent = maintenant;
+  if (baisse) dire(`Qualité ${baisse} pour rester fluide`, 3);
+  decor.dessiner(temps);
 });
 
 // accès pour les tests automatiques
-window.__jeu = { get joueur() { return joueur; }, get course() { return course; }, voitures, pietons, rendu };
+window.__jeu = { get joueur() { return joueur; }, get course() { return course; }, voitures, pietons, rendu, decor, set vue(v) { vueLibre = v; } };
 
 charger().catch((e) => { $('#etat').textContent = `Erreur de chargement : ${e.message}`; });

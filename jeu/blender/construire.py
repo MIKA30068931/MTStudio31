@@ -1,9 +1,9 @@
-"""Modélise la ville, les voitures et les pilotes, puis les exporte en GLB.
+"""Modélise les voitures et les personnages, puis les exporte en GLB (ville : voir ville.py).
 
 Usage : python construire.py   (module bpy)  ou  blender -b -P construire.py
 Toutes les créations sont originales. Avant = axe -Y (devient +Z dans le jeu).
 """
-import bpy, bmesh, json, math, random
+import bpy, bmesh, math, sys
 from pathlib import Path
 from mathutils import Vector
 
@@ -99,12 +99,12 @@ VOITURES = {
         habitacle=[(-.75, .86, .8, .98, 1.04), (.05, .86, .66, 1.0, 1.48), (.55, .86, .66, 1.02, 1.52),
                    (1.05, .86, .64, 1.04, 1.47), (1.85, .84, .72, 1.08, 1.13)]),
     "comete": dict(couleur="e86a0c", r=0.39, essieux=(-1.35, 1.3),
-        caisse=[(-2.25, .66, .34, .55), (-2.0, .86, .24, .68), (-1.35, .96, .23, .82), (-.6, .9, .23, .88),
+        caisse=[(-2.25, .66, .34, .55), (-2.0, .86, .24, .68), (-1.35, .96, .23, .91), (-.6, .9, .23, .88),
                 (.4, .89, .23, .93), (1.3, .97, .23, 1.02), (1.9, .93, .28, .98), (2.18, .8, .4, .9)],
         habitacle=[(-.95, .78, .72, .84, .9), (.0, .8, .6, .88, 1.36), (.45, .8, .6, .9, 1.39),
                    (.95, .8, .58, .93, 1.33), (1.8, .76, .64, .96, 1.03)]),
     "mistral": dict(couleur="0f56c9", r=0.41, essieux=(-1.45, 1.35),
-        caisse=[(-2.38, .7, .26, .42), (-2.1, .9, .2, .56), (-1.45, 1.02, .2, .82), (-.7, .9, .2, .8),
+        caisse=[(-2.38, .7, .26, .42), (-2.1, .9, .2, .56), (-1.45, 1.02, .2, .93), (-.7, .9, .2, .8),
                 (.3, .9, .2, .86), (1.35, 1.05, .22, 1.02), (1.95, .98, .28, .98), (2.28, .84, .4, .88)],
         habitacle=[(-1.0, .74, .68, .76, .82), (-.1, .8, .56, .82, 1.19), (.35, .8, .54, .85, 1.23),
                    (.8, .78, .52, .88, 1.18), (1.75, .66, .56, .96, 1.01)]),
@@ -113,6 +113,22 @@ VOITURES = {
                 (.9, 1.02, .46, 1.28), (1.55, 1.07, .48, 1.3), (2.25, 1.03, .5, 1.27), (2.45, .96, .62, 1.2)],
         habitacle=[(-1.0, .94, .9, 1.24, 1.3), (-.55, .95, .8, 1.25, 1.95), (.1, .95, .8, 1.26, 2.0),
                    (.75, .95, .8, 1.26, 1.96), (.9, .94, .88, 1.24, 1.32)]),
+    # voitures de la circulation : peinture recolorée dans le jeu
+    "berline": dict(couleur="c9ccd0", r=0.35, essieux=(-1.42, 1.4),
+        caisse=[(-2.38, .7, .34, .66), (-2.1, .87, .24, .82), (-1.42, .92, .22, .93), (-.6, .91, .22, .97),
+                (.6, .91, .22, 1.0), (1.4, .92, .22, 1.04), (2.05, .89, .28, 1.02), (2.38, .76, .4, .92)],
+        habitacle=[(-1.0, .8, .74, .92, .98), (-.15, .81, .62, .96, 1.42), (.45, .81, .62, .98, 1.47),
+                   (1.05, .81, .61, 1.0, 1.42), (1.85, .78, .68, 1.02, 1.08)]),
+    "citadine": dict(couleur="c9ccd0", r=0.32, essieux=(-1.2, 1.2),
+        caisse=[(-1.92, .68, .34, .7), (-1.68, .82, .24, .86), (-1.2, .86, .22, .96), (-.4, .85, .22, 1.0),
+                (.5, .85, .22, 1.03), (1.2, .87, .22, 1.06), (1.7, .84, .28, 1.05), (1.92, .74, .4, .98)],
+        habitacle=[(-1.05, .75, .7, .94, 1.0), (-.35, .77, .6, .98, 1.45), (.2, .77, .61, 1.0, 1.52),
+                   (1.2, .76, .59, 1.02, 1.46), (1.72, .74, .64, 1.02, 1.1)]),
+    "familiale": dict(couleur="c9ccd0", r=0.39, essieux=(-1.42, 1.42),
+        caisse=[(-2.32, .8, .42, .86), (-2.08, .93, .32, 1.02), (-1.42, .97, .3, 1.1), (-.5, .95, .3, 1.13),
+                (.6, .95, .3, 1.15), (1.42, .97, .3, 1.17), (2.05, .94, .36, 1.15), (2.3, .84, .48, 1.06)],
+        habitacle=[(-1.1, .85, .79, 1.08, 1.14), (-.4, .86, .7, 1.1, 1.66), (.3, .86, .71, 1.12, 1.74),
+                   (1.5, .85, .69, 1.14, 1.68), (2.1, .83, .74, 1.14, 1.22)]),
 }
 
 
@@ -297,194 +313,124 @@ def appliquer_modificateurs():
                 bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-# ---------------------------------------------------------------- pilotes
+# ---------------------------------------------------------------- pilotes et passants
 PILOTES = {
-    # nom : (peau, haut, pantalon, cheveux, style, carrure)
-    "rafa": ("b97c52", "d8d8d8", "2b3a55", "1c120c", "court", 1.15),
-    "ines": ("c98e66", "c2185b", "1d1d22", "2a140a", "queue", .9),
-    "tao": ("e0b088", "f2b705", "3d3f45", "08080a", "casquette", .95),
-    "jo": ("6b4129", "1f8a70", "6e6251", "0d0806", "afro", 1.05),
+    # nom : (peau, haut, pantalon, cheveux, coiffure, carrure, tenue)
+    "rafa": ("b97c52", "d8d8d8", "2b3a55", "1c120c", "court", 1.08, "pantalon"),
+    "ines": ("c98e66", "a81f4d", "1d1d22", "2a140a", "queue", .9, "pantalon"),
+    "tao": ("e0b088", "e0a80a", "3d3f45", "08080a", "casquette", .95, "pantalon"),
+    "jo": ("6b4129", "1f8a70", "6e6251", "0d0806", "afro", 1.02, "pantalon"),
+    "passant1": ("d9a37c", "f0ede4", "7a94ad", "4a3020", "court", 1.0, "short"),
+    "passant2": ("8a5a3b", "e58a6b", "efe6d2", "120b07", "long", .88, "short"),
+    "passant3": ("e3b592", "5c7fa3", "c2ab84", "8a8580", "court", 1.1, "short"),
+    "passant4": ("5a3724", "f3d36b", "2f3b52", "0d0806", "afro", .92, "pantalon"),
 }
 
 
+def galbe(nom, sections, materiau, seg=18):
+    """Peau tendue sur des ellipses (cx, cy, z, rayon x, rayon y)."""
+    st = lisser(sections, 4)
+    bm = bmesh.new()
+    an = [[bm.verts.new((cx + rx * math.cos(k * math.tau / seg), cy + ry * math.sin(k * math.tau / seg), z))
+           for k in range(seg)] for cx, cy, z, rx, ry in st]
+    for a, b in zip(an, an[1:]):
+        for k in range(seg):
+            bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    bm.faces.new(an[0])
+    bm.faces.new(an[-1])
+    o = objet(nom, bm, materiau)
+    lisse(o, 70)
+    return o
+
+
+def pivot(o, p):
+    p = Vector(p)
+    for v in o.data.vertices:
+        v.co -= p
+    o.location = p
+
+
+def boule(nom, centre, rayons, materiau):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=1)
+    bmesh.ops.scale(bm, verts=bm.verts, vec=rayons)
+    bmesh.ops.translate(bm, verts=bm.verts, vec=centre)
+    o = objet(nom, bm, materiau)
+    lisse(o, 80)
+    return o
+
+
 def pilote(nom, spec):
-    peau_c, haut_c, bas_c, chev_c, style, k = spec
+    peau_c, haut_c, bas_c, chev_c, coiffure, k, tenue = spec
     vider()
-    peau, haut = mat("peau", peau_c, .6), mat("haut", haut_c, .8)
-    bas, chev = mat("bas", bas_c, .9), mat("cheveux", chev_c, .9)
-    chaussure = mat("chaussure", "17171a", .5)
-    boite("torse", (0, 0, 1.22), (.5 * k, .28, .6), haut, .1)
-    boite("bassin", (0, 0, .9), (.42 * k, .26, .16), bas, .05)
-    boite("cou", (0, 0, 1.56), (.13, .13, .12), peau, .03)
-    boite("tete", (0, 0, 1.75), (.29, .28, .32), peau, .12)
+    peau, haut = mat("peau", peau_c, .55), mat("haut", haut_c, .85)
+    bas, chev = mat("bas", bas_c, .9), mat("cheveux", chev_c, .75)
+    chaussure, blanc = mat("chaussure", "e4e1da", .6), mat("blanc_oeil", "f4f1ec", .3)
+    fonce = mat("fonce", "1a1310", .4)
+    corps = [
+        galbe("torse", [(0, 0, .93, .165 * k, .115), (0, 0, 1.05, .15 * k, .108), (0, -.01, 1.2, .172 * k, .12),
+                        (0, -.005, 1.34, .195 * k, .122), (0, 0, 1.43, .175 * k, .1), (0, .01, 1.485, .075, .07)], haut, 22),
+        galbe("bassin", [(0, .005, .8, .15 * k, .11), (0, .01, .88, .172 * k, .125), (0, 0, .97, .158 * k, .115)], bas, 22),
+        galbe("cou", [(0, .012, 1.44, .06, .062), (0, .008, 1.52, .053, .056), (0, 0, 1.58, .056, .06)], peau),
+        galbe("tete", [(0, -.028, 1.545, .028, .034), (0, -.022, 1.565, .05, .062), (0, -.012, 1.61, .066, .083),
+                       (0, -.004, 1.665, .074, .094), (0, .002, 1.72, .077, .098), (0, .008, 1.77, .067, .086),
+                       (0, .012, 1.8, .03, .04)], peau, 24),
+        boule("nez", (0, -.1, 1.655), (.012, .02, .022), peau),
+        boite("bouche", (0, -.089, 1.603), (.042, .008, .009), mat("levres", "8c4a40", .5), .003),
+    ]
     for s in (-1, 1):
-        boite(f"oeil{s}", (s * .065, -.142, 1.78), (.045, .012, .03), chaussure)
-        cote = "g" if s > 0 else "d"
-        x = s * (.25 * k + .09)
-        epaule = (x, 0, 1.46)
-        bras = boite(f"bras_{cote}", (x, 0, 1.31), (.15 * k, .17, .34), haut, .06, epaule)
-        av = boite("av", (x, 0, 1.0), (.12 * k, .13, .32), peau, .05)
-        main = boite("m", (x, 0, .8), (.1, .11, .12), peau, .04)
-        appliquer_modificateurs()
-        joindre([bras, av, main])
-        hanche = (s * .12 * k, 0, .9)
-        jambe = boite(f"jambe_{cote}", (s * .12 * k, 0, .5), (.19 * k, .21, .8), bas, .06, hanche)
-        pied = boite("p", (s * .12 * k, -.05, .06), (.2 * k, .34, .12), chaussure, .04)
-        appliquer_modificateurs()
-        joindre([jambe, pied])
-    if style == "court":
-        boite("coupe", (0, .02, 1.9), (.31, .27, .07), chev, .03)
-    elif style == "queue":
-        boite("coupe", (0, .03, 1.9), (.33, .3, .11), chev, .05)
-        boite("queue", (0, .2, 1.68), (.13, .12, .4), chev, .06)
-    elif style == "casquette":
-        boite("calotte", (0, 0, 1.91), (.32, .31, .11), mat("casquette", "c62828", .8), .05)
-        boite("visiere", (0, -.22, 1.87), (.24, .18, .03), mat("casquette", "c62828", .8), .01)
+        corps += [boule("oeil", (s * .031, -.084, 1.682), (.013, .008, .008), blanc),
+                  boule("iris", (s * .031, -.0905, 1.682), (.006, .004, .006), fonce),
+                  boite("sourcil", (s * .032, -.092, 1.702), (.032, .008, .006), chev, .002),
+                  boule("oreille", (s * .078, .008, 1.665), (.01, .02, .028), peau)]
+    if coiffure == "afro":
+        corps.append(boule("coupe", (0, .035, 1.745), (.125, .125, .115), chev))
     else:
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=3, radius=.23)
-        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, .06, 1.93))
-        objet("coupe", bm, chev)
+        corps.append(boule("coupe", (0, .024, 1.722), (.086, .1, .096), chev))
+    if coiffure == "queue":
+        corps.append(galbe("queue", [(0, .12, 1.76, .02, .02), (0, .16, 1.7, .035, .03), (0, .15, 1.58, .03, .025), (0, .13, 1.46, .008, .008)], chev))
+    if coiffure == "long":
+        corps.append(galbe("meches", [(0, .05, 1.74, .085, .07), (0, .06, 1.62, .092, .06), (0, .065, 1.48, .1, .045), (0, .07, 1.36, .07, .02)], chev))
+    if coiffure == "casquette":
+        rouge = mat("casquette", "a92a22", .8)
+        corps += [boule("calotte", (0, .012, 1.745), (.092, .108, .08), rouge),
+                  boite("visiere", (0, -.125, 1.745), (.14, .11, .012), rouge, .005)]
     appliquer_modificateurs()
-    for o in bpy.context.scene.objects:
-        lisse(o, 55)
+    joindre(corps).name = "corps"
+    for s in (-1, 1):
+        c, x, h = "g" if s > 0 else "d", s * .215 * k, s * .088 * k
+        bras = galbe(f"bras_{c}", [(x - s * .03, 0, 1.44, .035, .045), (x, 0, 1.4, .056, .06), (x + s * .012, 0, 1.3, .052, .056), (x + s * .02, 0, 1.2, .053, .055)], haut)
+        coude = galbe("c", [(x + s * .02, 0, 1.23, .04, .042), (x + s * .025, 0, 1.13, .036, .038)], peau)
+        joindre([bras, coude])
+        pivot(bras, (x, 0, 1.41))
+        av = galbe(f"avant_bras_{c}", [(x + s * .025, 0, 1.16, .034, .036), (x + s * .027, -.005, 1.06, .037, .04), (x + s * .03, -.012, .92, .025, .029)], peau)
+        main = galbe("m", [(x + s * .03, -.012, .93, .022, .027), (x + s * .03, -.016, .87, .021, .042), (x + s * .027, -.022, .8, .017, .036), (x + s * .024, -.028, .745, .01, .02)], peau)
+        joindre([av, main])
+        pivot(av, (x + s * .025, 0, 1.14))
+        court = tenue == "short"
+        jambe = galbe(f"jambe_{c}", [(h, 0, .9, .083 * k, .1), (h, 0, .78, .084 * k, .093), (h, 0, .62, .07, .076), (h, 0, .5, .072 if court else .06, .076 if court else .064)], bas)
+        genou = galbe("c", [(h, 0, .56, .05, .054), (h, 0, .46, .048, .05)], peau if court else bas)
+        joindre([jambe, genou])
+        pivot(jambe, (h, 0, .88))
+        mol = peau if court else bas
+        tibia = galbe(f"tibia_{c}", [(h, 0, .5, .049, .052), (h, .012, .38, .05, .058), (h, .008, .22, .04 if court else .052, .044 if court else .058), (h, .008, .09, .032 if court else .055, .038 if court else .06)], mol)
+        pied = galbe("p", [(h, .01, .1, .038, .05), (h, -.005, .075, .043, .08), (h, -.03, .045, .048, .118), (h, -.035, .0, .05, .128)], chaussure)
+        joindre([tibia, pied])
+        pivot(tibia, (h, 0, .48))
+        for enfant, parent in ((av, bras), (tibia, jambe)):
+            enfant.location -= parent.location
+            enfant.parent = parent
     exporter(f"pilote_{nom}")
 
 
-# ---------------------------------------------------------------- ville
-BLOC, ROUTE, N = 46, 16, 5          # côté d'un pâté, largeur de rue, pâtés par côté
-PAS = BLOC + ROUTE
-DEMI = (N * PAS + ROUTE) / 2
-
-
-def ville():
-    vider()
-    random.seed(31)
-    lampes = []
-    obstacles = []                   # [x, z, demi-largeur, demi-profondeur] repère du jeu
-    bitume = mat("bitume", "33353b", .9)
-    trottoir = mat("trottoir", "8d8a86", .95)
-    jaune, blanc = mat("ligne_jaune", "e8b923", .7), mat("ligne_blanche", "e6e6e6", .7)
-    facades = [mat(f"facade{i}", c, .85) for i, c in enumerate(
-        ["9a4f3f", "c9b79c", "4f6272", "7d7f86", "b5754a", "5b4a63"])]
-    fen_on = mat("fenetre_allumee", "ffd27a", lueur=1.6)
-    fen_off = mat("fenetre", "1b2838", .15, .5)
-    neons = [mat(f"neon{i}", c, lueur=3) for i, c in enumerate(["ff2bd6", "22e5ff", "ff8a1e"])]
-    boite("sol", (0, 0, -.25), (DEMI * 2, DEMI * 2, .5), bitume)
-
-    def obstacle(x, y, dx, dy):
-        obstacles.append([round(x, 2), round(-y, 2), round(dx, 2), round(dy, 2)])
-
-    centres = [-DEMI + ROUTE + BLOC / 2 + i * PAS for i in range(N)]
-    rues = [-DEMI + ROUTE / 2 + i * PAS for i in range(N + 1)]
-
-    for rx in rues:                  # marquage au sol
-        t = -DEMI + 2
-        while t < DEMI - 2:
-            if all(abs(t - r) > ROUTE / 2 + 1 for r in rues):
-                boite("l", (rx, t, .012), (.22, 2.4, .01), jaune)
-                boite("l", (t, rx, .012), (2.4, .22, .01), jaune)
-            t += 4.5
-        for ry in rues:              # passages piétons
-            for k in range(-3, 4):
-                for s in (-1, 1):
-                    boite("z", (rx + k * 1.9, ry + s * 10, .011), (.8, 2.6, .01), blanc)
-                    boite("z", (rx + s * 10, ry + k * 1.9, .011), (2.6, .8, .01), blanc)
-
-    def immeuble(x, y, dx, dy, h):
-        boite("imm", (x, y, h / 2), (dx, dy, h), random.choice(facades))
-        boite("corniche", (x, y, h + .2), (dx + .5, dy + .5, .4), trottoir)
-        obstacle(x, y, dx / 2, dy / 2)
-        z = 4.2
-        while z < h - 1.5:
-            for face in range(4):
-                long = dx if face < 2 else dy
-                n = int((long - 2) // 2.6)
-                for i in range(n):
-                    u = (i - (n - 1) / 2) * 2.6
-                    m = fen_on if random.random() < .28 else fen_off
-                    s = -1 if face % 2 else 1
-                    if face < 2:
-                        boite("f", (x + u, y + s * (dy / 2 + .03), z), (1.3, .06, 1.5), m)
-                    else:
-                        boite("f", (x + s * (dx / 2 + .03), y + u, z), (.06, 1.3, 1.5), m)
-            z += 3.2
-        neon, s = random.choice(neons), random.choice((-1, 1))
-        boite("enseigne", (x, y + s * (dy / 2 + .12), 3.1), (dx * .55, .16, .55), neon)
-        boite("vitrine", (x, y + s * (dy / 2 + .05), 1.4), (dx * .7, .1, 2.3), fen_off)
-
-    def palmier(x, y):
-        h = random.uniform(5.5, 8)
-        cylindre("tronc", (x, y, h / 2), .28, h, mat("tronc", "7a5532"), seg=8, rayon2=.18)
-        feuille = mat("feuille", "2f8f46", .8)
-        for k in range(7):
-            a = k * math.tau / 7
-            f = boite("feuille", (x + math.cos(a) * 1.25, y + math.sin(a) * 1.25, h - .1), (2.6, .55, .08), feuille)
-            f.rotation_euler = (0, .35, a)
-        obstacle(x, y, .3, .3)
-
-    def lampadaire(x, y):
-        metal = mat("metal", "2a2d33", .4, .8)
-        cylindre("mat", (x, y, 2.8), .12, 5.6, metal, seg=8)
-        boite("lampe", (x, y, 5.7), (.7, .7, .25), mat("lumiere", "ffe3a3", lueur=4), .06)
-        obstacle(x, y, .15, .15)
-
-    for i, cx in enumerate(centres):
-        for j, cy in enumerate(centres):
-            boite("trottoir", (cx, cy, .06), (BLOC, BLOC, .12), trottoir)
-            b = BLOC / 2 - 1.2
-            for s in (-1, 1):
-                for t in (-1, 1):
-                    lampadaire(cx + s * b, cy + t * b)
-                    lampes.append([round(cx + s * (b + .8), 2), round(-(cy + t * (b + .8)), 2)])
-                if (i, j) != (2, 2):
-                    palmier(cx + s * b, cy)
-                    palmier(cx, cy + s * b)
-            if (i, j) == (2, 2):     # place centrale : le garage
-                mur = mat("garage", "37474f", .7)
-                for nom, c, d in (("fond", (cx, cy + 13, 3), (22, 1, 6)),
-                                  ("cote_g", (cx - 11, cy + 7, 3), (1, 13, 6)),
-                                  ("cote_d", (cx + 11, cy + 7, 3), (1, 13, 6))):
-                    boite(nom, c, d, mur)
-                    obstacle(c[0], c[1], d[0] / 2, d[1] / 2)
-                boite("auvent", (cx, cy + 7, 6.2), (23, 13.5, .4), mur)
-                boite("enseigne_garage", (cx, cy + .2, 6.9), (9, .3, .45), mat("neon_garage", "ff8a1e", lueur=1.2))
-                continue
-            for s in (-1, 1):
-                for t in (-1, 1):
-                    dx, dy = random.uniform(12, 16), random.uniform(12, 16)
-                    immeuble(cx + s * 10, cy + t * 10, dx, dy, random.uniform(7, 24 if (i + j) % 3 else 34))
-
-    for s in (-1, 1):                # murets de bord de carte
-        beton = mat("muret", "b9b4ab")
-        boite("muret", (s * DEMI, 0, .7), (1, DEMI * 2, 1.4), beton)
-        boite("muret", (0, s * DEMI, .7), (DEMI * 2, 1, 1.4), beton)
-        obstacle(s * DEMI, 0, .5, DEMI)
-        obstacle(0, s * DEMI, DEMI, .5)
-
-    # fusion par matériau : très peu d'appels de dessin dans le navigateur
-    par_mat = {}
-    bpy.context.view_layer.update()
-    for o in bpy.context.scene.objects:
-        par_mat.setdefault(o.data.materials[0].name, []).append(o)
-    for nom, objs in par_mat.items():
-        appliquer = [o for o in objs if o.modifiers]
-        for o in appliquer:
-            o.modifiers.clear()
-        joindre(objs).name = f"ville_{nom}"
-    exporter("ville")
-    (SORTIE / "ville.json").write_text(json.dumps(
-        {"demi": DEMI, "rues": [round(r, 2) for r in rues], "bloc": BLOC, "route": ROUTE,
-         "obstacles": obstacles, "lampes": lampes}))
-
-
-if __name__ == "__main__":
+if __name__ == "__main__":                    # python construire.py [voitures|pilotes]
+    quoi = sys.argv[1] if len(sys.argv) > 1 else "tout"
     SORTIE.mkdir(exist_ok=True)
-    for nom, spec in VOITURES.items():
-        voiture(nom, spec)
-        print("voiture", nom)
-    for nom, spec in PILOTES.items():
-        pilote(nom, spec)
-        print("pilote", nom)
-    ville()
-    print("ville ok")
+    if quoi in ("voitures", "tout"):
+        for nom, spec in VOITURES.items():
+            voiture(nom, spec)
+            print("voiture", nom)
+    if quoi in ("pilotes", "tout"):
+        for nom, spec in PILOTES.items():
+            pilote(nom, spec)
+            print("pilote", nom)

@@ -2,11 +2,11 @@
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const { chromium } = require('playwright');
 const racine = path.resolve(__dirname, '..'), captures = process.argv[2];
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.hdr': 'application/octet-stream' };
 
 (async () => {
   const serveur = http.createServer((q, r) => {
-    const f = path.join(racine, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+    const f = path.join(racine, q.url.split('?')[0].replace(/^\/$/, 'index.html'));
     if (!f.startsWith(racine) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
     fs.createReadStream(f).pipe(r);
@@ -22,11 +22,11 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const attendre = (f) => page.waitForFunction(f, null, { timeout: 90000 });
   const tenir = async (touche, f) => { await page.keyboard.down(touche); await attendre(f); await page.keyboard.up(touche); };
 
-  await page.goto(`http://localhost:${serveur.address().port}/`);
+  await page.goto(`http://localhost:${serveur.address().port}/?leger`);
   await page.waitForSelector('[data-pilote=ines]', { timeout: 90000 });
   await vue('1-menu');
   await page.click('[data-pilote=ines]');
-  assert.equal(await page.evaluate(() => __jeu.pietons.length), 9);
+  assert.equal(await page.evaluate(() => __jeu.pietons.length), 40);
   await vue('2-rue');
   await tenir('KeyW', () => __jeu.joueur.modele.position.z < 6);
   console.log('ok marche');
