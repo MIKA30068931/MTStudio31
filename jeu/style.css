@@ -21,6 +21,14 @@ h1 span{color:#ff8a1e}
 #compteur span{top:142px;opacity:.7}
 #nitro{position:absolute;left:55px;bottom:22px;width:110px;height:8px;background:#fff2;border-radius:4px;overflow:hidden}
 #nitro i{display:block;height:100%;background:#22e5ff}
+#panneau{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px;padding:5vh 20px;background:#0d0a1ccc;backdrop-filter:blur(6px);text-align:center;overflow:auto;touch-action:pan-y}
+#panneau h2{font-size:clamp(26px,5vw,46px);font-style:italic;margin-top:auto}
+#cartes{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:980px;margin-bottom:auto}
+#cartes button{width:300px;padding:16px;text-align:left;background:#1d1836;color:#fff;border:2px solid #4b3f7a;border-radius:12px;cursor:pointer;font:inherit}
+#cartes button:hover,#cartes button:focus-visible{border-color:#ff8a1e;outline:0}
+#cartes b{display:block;font-size:19px}
+#cartes span{display:block;margin-top:6px;opacity:.85}
+#decompte{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:clamp(60px,14vw,150px);font-weight:900;font-style:italic;color:#ff8a1e;text-shadow:0 6px 24px #000}
 #tactile{display:none}
 @media (pointer:coarse){
  #tactile{display:flex;position:fixed;inset:auto 10px 10px;justify-content:space-between;align-items:flex-end}

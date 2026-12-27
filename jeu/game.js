@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { creerDecor } from './decor.js';
 import { creerTrafic, etatFeu } from './trafic.js';
+import { DEFIS, MEDAILLES, creerRival, grille, medaille, seuilsChrono, situer, tracer } from './defis.js';
 
 const PILOTES = {
   rafa: { nom: 'Rafa', role: 'Le mécano' },
@@ -29,7 +30,7 @@ const neuves = new Set(); // appuis pas encore traités
 const decor = creerDecor();
 const { rendu, scene, camera } = decor;
 let grands = [], trafic, temps = 0;
-let ville, joueur, course = null, record = null, message = '', finMessage = 0;
+let ville, joueur, course = null, pause = false, message = '', finMessage = 0;
 const pietons = [], voitures = [], modeles = {};
 const balise = new THREE.Mesh(
   new THREE.CylinderGeometry(4, 4, 14, 24, 1, true),
@@ -53,6 +54,7 @@ async function charger() {
   ville = donnees;
   grands = ville.obstacles.filter(([, , dx, dz]) => dx > 2 || dz > 2);
   decor.monter(modeles, ville, hauteurSol);
+  preparerDefis();
   Object.keys(VOITURES).forEach((n) => decor.habillerVoiture(modeles[`voiture_${n}`]));
 
   [['buffle', -6], ['comete', 0], ['mistral', 6]].forEach(([t, x]) => ajouterVoiture(t, x, 3, 0));
@@ -207,6 +209,7 @@ function conduire(c, dt) {
   const prise = Math.min(1, Math.abs(long) / 9) * Math.sign(long);
   c.cap += c.braquage * c.virage * prise * (frein ? 1.35 : 1) * (1 - Math.min(0.45, Math.abs(long) / 130)) * dt;
   // recomposée avec l'ancien cap : l'inertie fait le dérapage
+  c.glisse = lat;
   c.vx = fx * long + fz * lat;
   c.vz = fz * long - fx * lat;
 
@@ -228,6 +231,7 @@ function conduire(c, dt) {
       pos.x += p.x - ax;
       pos.z += p.z - az;
       const vn = c.vx * choc[0] + c.vz * choc[1];
+      if (vn < -3) c.choc = true;
       if (vn < 0) { c.vx -= 1.3 * vn * choc[0]; c.vz -= 1.3 * vn * choc[1]; }
     }
   }
@@ -269,23 +273,222 @@ function monterOuDescendre() {
   joueur.cap = c.cap;
   joueur.voiture = null;
   joueur.modele.visible = true;
-  if (course) finCourse('Course abandonnée.');
+  if (course) finCourse('Défi abandonné.');
 }
 
-function lancerCourse() {
-  if (course) return finCourse('Course annulée.');
-  if (!joueur.voiture) return dire('Monte d’abord dans une voiture.', 2);
-  // chaque porte est un carrefour relié au précédent par une rue droite
-  const r = ville.rues;
-  const points = [[2, 1], [4, 1], [4, 4], [1, 4], [1, 2], [0, 2], [0, 0], [3, 0], [3, 3], [2, 3]].map(([i, j]) => [r[i], r[j]]);
-  course = { points, i: 0, t: 0 };
-  dire('C’est parti ! Suis les colonnes bleues.', 3);
+// ------------------------------------------------------------ défis
+const CLE = 'nitro-quartier-defis';
+let palmares = {};
+try { palmares = JSON.parse(localStorage.getItem(CLE)) || {}; } catch { /* stockage indisponible */ }
+const RIVAUX = { rafa: ['buffle', 0x20242b], ines: ['mistral', 0xd8dde2], tao: ['comete', 0xf2c230], jo: ['bison', 0x9c3a1f] };
+const traces = {};
+let circulation = [];
+
+function preparerDefis() {
+  for (const d of DEFIS) {
+    const t = tracer(ville.rues, d);
+    traces[d.id] = { ...t, seuils: d.type === 'chrono' ? seuilsChrono(t) : d.seuils };
+    // anneau au sol à l'endroit du départ
+    const anneau = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.16, 8, 48).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xff8a1e }));
+    const p = situer(t, grille(d.rivaux ?? 0).s);
+    anneau.position.set(p.x, 0.25, p.z);
+    anneau.visible = false;
+    scene.add(anneau);
+    traces[d.id].anneau = anneau;
+  }
+}
+const format = (d, v) => (d.type === 'derive' ? `${v} pts` : d.type === 'radar' ? `${v} km/h` : chrono(v));
+function objectifs(d) {
+  if (d.type === 'course') return d.rivaux === 1 ? '🥇 victoire' : '🥇 1er · 🥈 2e · 🥉 3e';
+  return traces[d.id].seuils.map((v, i) => `${MEDAILLES[i + 1]} ${format(d, v)}`).reverse().join(' · ');
+}
+const defiProche = () => !course && joueur?.voiture && DEFIS.find((d) => traces[d.id].anneau.position.distanceTo(joueur.modele.position) < 9);
+
+function fermerPanneau() {
+  $('#panneau').hidden = true;
+  pause = false;
+  touches.clear();
+}
+function ouvrirPanneau(titre, sousTitre, boutons) {
+  pause = true;
+  touches.clear();
+  son(0, true);
+  $('#panneau h2').textContent = titre;
+  $('#panneau p').textContent = sousTitre;
+  $('#cartes').replaceChildren(...boutons.map(({ titre: t, lignes = [], action }, i) => {
+    const b = document.createElement('button');
+    b.append(Object.assign(document.createElement('b'), { textContent: `${i + 1}. ${t}` }),
+      ...lignes.map((l) => Object.assign(document.createElement('span'), { textContent: l })));
+    b.onclick = action;
+    return b;
+  }));
+  $('#panneau').hidden = false;
+}
+function menuDefis() {
+  const ors = DEFIS.filter((d) => palmares[d.id]?.medaille === 3).length, proche = defiProche();
+  ouvrirPanneau('Défis', `${ors}/${DEFIS.length} médailles d’or · touches 1 à ${DEFIS.length} pour choisir, Échap pour fermer`, DEFIS.map((d) => {
+    const p = palmares[d.id];
+    return {
+      titre: `${d.nom} ${MEDAILLES[p?.medaille ?? 0]}`,
+      lignes: [d.texte, objectifs(d), p ? `Record : ${format(d, p.record)}` : 'Jamais terminé'],
+      action: () => lancerDefi(d.id),
+    };
+  }));
+  if (proche) $('#cartes').children[DEFIS.indexOf(proche)].focus();
 }
 
-function finCourse(texte) {
+// à pied, le pilote prend la voiture libre la plus proche
+function voitureDuJoueur() {
+  if (joueur.voiture) return joueur.voiture;
+  const d = (v) => v.modele.position.distanceToSquared(joueur.modele.position);
+  const libre = voitures.filter((v) => !v.ia).reduce((a, b) => (d(b) < d(a) ? b : a));
+  joueur.voiture = libre;
+  joueur.modele.visible = false;
+  return libre;
+}
+
+function lancerDefi(id) {
+  if (course) nettoyerCourse();
+  fermerPanneau();
+  const defi = DEFIS.find((d) => d.id === id), trace = traces[id], c = voitureDuJoueur();
+  if (defi.type === 'course' || defi.type === 'radar') { // rues fermées à la circulation
+    circulation = voitures.filter((v) => v.ia);
+    for (const v of circulation) { v.modele.visible = false; voitures.splice(voitures.indexOf(v), 1); }
+  }
+  // dégage la piste des voitures abandonnées sur le tracé
+  for (const v of voitures) {
+    if (v === c || v.ia) continue;
+    const q = v.modele.position;
+    if (!trace.pts.some((p) => Math.abs(p.x - q.x) < 5.2 && Math.abs(p.z - q.z) < 5.2)) continue;
+    q.set(...placeLibre());
+    v.vx = v.vz = 0;
+  }
+  const rivaux = Object.keys(RIVAUX).filter((n) => n !== joueur.id).slice(0, defi.rivaux ?? 0).map((pilote, k) => {
+    const [type, teinte] = RIVAUX[pilote];
+    const r = creerRival(trace, defi.force * (1 - k * 0.035), k);
+    const v = ajouterVoiture(type, r.x, r.z, r.cap, teinte);
+    v.rival = true;
+    return { pilote, r, v };
+  });
+  const place = grille(rivaux.length), p = situer(trace, place.s, rivaux.length ? place.decalage : 0);
+  c.modele.position.set(p.x, 0, p.z);
+  c.modele.rotation.set(0, p.cap, 0);
+  Object.assign(c, { cap: p.cap, vx: 0, vz: 0, braquage: 0, nitro: 1, choc: false });
+  joueur.modele.position.copy(c.modele.position);
+  course = { defi, trace, rivaux, points: trace.noeuds, i: 1, t: 0, decompte: 3.6, score: 0, serie: 0, calme: 0, nuitAvant: decor.estNuit() };
+  if (defi.nuit) decor.mettreNuit(true);
+  placee = false;
+  dire(defi.nom, 4);
+}
+const placeLibre = () => {
+  for (const [x, z] of [...ville.garees, [-20, 12], [20, 12]]) {
+    if (!voitures.some((v) => Math.hypot(v.modele.position.x - x, v.modele.position.z - z) < 5)) return [x, 0.05, z];
+  }
+  return [0, 0.145, -4];
+};
+
+function nettoyerCourse() {
+  for (const { v } of course.rivaux) {
+    scene.remove(v.modele);
+    voitures.splice(voitures.indexOf(v), 1);
+  }
+  voitures.push(...circulation);
+  circulation = [];
+  if (course.defi.nuit) decor.mettreNuit(course.nuitAvant);
   course = null;
-  balise.visible = false;
-  dire(texte, 5);
+  balise.visible = fleche.visible = false;
+}
+function finCourse(texte) {
+  nettoyerCourse();
+  dire(texte, 4);
+}
+
+// valeur : place (course), secondes, points ou km/h selon l'épreuve
+function terminerDefi(valeur) {
+  const { defi, trace, t, rivaux } = course, estCourse = defi.type === 'course';
+  const m = medaille(defi, valeur, trace.seuils), mesure = estCourse ? t : valeur;
+  const ancien = palmares[defi.id], mieux = defi.type === 'derive' || defi.type === 'radar' ? (a, b) => a > b : (a, b) => a < b;
+  const record = !ancien || mieux(mesure, ancien.record);
+  palmares[defi.id] = { medaille: Math.max(m, ancien?.medaille ?? 0), record: record ? mesure : ancien.record };
+  try { localStorage.setItem(CLE, JSON.stringify(palmares)); } catch { /* partie non sauvegardée */ }
+  const titre = estCourse ? (valeur === 1 ? 'Victoire !' : `${valeur}e sur ${rivaux.length + 1}`) : format(defi, valeur);
+  const premier = rivaux.filter((x) => x.r.temps !== null).sort((a, b) => a.r.temps - b.r.temps)[0];
+  nettoyerCourse();
+  joueur.voiture.vx *= 0.3;
+  joueur.voiture.vz *= 0.3;
+  const details = [m ? `${MEDAILLES[m]} Médaille ${['', 'de bronze', 'd’argent', 'd’or'][m]}` : 'Pas de médaille cette fois', estCourse ? `Temps ${chrono(t)}` : '',
+    record ? 'Nouveau record !' : `Record ${format(defi, ancien.record)}`,
+    premier && valeur > 1 ? `Vainqueur : ${PILOTES[premier.pilote].nom} en ${chrono(premier.r.temps)}` : ''].filter(Boolean).join(' · ');
+  ouvrirPanneau(`${defi.nom} : ${titre}`, details, [
+    { titre: 'Rejouer', action: () => lancerDefi(defi.id) },
+    { titre: 'Autres défis', action: menuDefis },
+    { titre: 'Continuer en ville', action: fermerPanneau },
+  ]);
+}
+
+const progres = () => {
+  const [x, z] = course.points[Math.min(course.i, course.points.length - 1)], p = joueur.modele.position;
+  return course.trace.portes[Math.min(course.i, course.points.length - 1)] - Math.hypot(p.x - x, p.z - z);
+};
+const placeJoueur = () => 1 + course.rivaux.filter(({ r }) => r.temps !== null || r.s > progres()).length;
+
+const fleche = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.1, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x22e5ff }));
+fleche.visible = false;
+scene.add(fleche);
+
+function etapeDefi(dt, vitesse) {
+  const { defi } = course, c = joueur.voiture, pos = joueur.modele.position;
+  if (course.decompte > 0) {
+    const avantBip = Math.ceil(course.decompte);
+    course.decompte -= dt;
+    if (Math.ceil(course.decompte) !== avantBip) bip(course.decompte > 0 ? 440 : 880);
+    c.choc = false;
+    return;
+  }
+  course.t += dt;
+  course.decompte -= dt;
+  const s = progres();
+  for (const { r, v } of course.rivaux) {
+    const cap = v.cap;
+    r.avancer(dt, course.t, s);
+    v.modele.position.set(r.x, hauteurSol(r.x, r.z), r.z);
+    v.cap = v.modele.rotation.y = r.cap;
+    v.vx = Math.sin(r.cap) * r.v;
+    v.vz = Math.cos(r.cap) * r.v;
+    const braque = Math.max(-1, Math.min(1, Math.sin(r.cap - cap) * 14));
+    v.roues.forEach((o, k) => { if (o) { o.rotation.x += (r.v / v.rayon) * dt; o.rotation.y = k < 2 ? braque * 0.4 : 0; } });
+  }
+
+  if (defi.type === 'derive') {
+    const glisse = Math.abs(c.glisse ?? 0);
+    if (c.choc) { if (course.serie > 50) dire('Choc : série perdue', 1.5); course.serie = 0; }
+    else if (glisse > 3.5 && Math.abs(vitesse) > 5) { course.serie += glisse * 14 * dt * (1 + Math.min(2, course.serie / 800)); course.calme = 0; }
+    else if (course.serie && (course.calme += dt) > 1) { course.score += Math.round(course.serie); dire(`+${Math.round(course.serie)}`, 1.5); course.serie = 0; }
+    c.choc = false;
+    if (course.t >= defi.duree) terminerDefi(course.score + Math.round(course.serie));
+    return;
+  }
+
+  const [x, z] = course.points[course.i];
+  balise.position.set(x, 7, z);
+  balise.visible = fleche.visible = true;
+  fleche.position.set(pos.x, 2.9, pos.z);
+  fleche.rotation.y = Math.atan2(x - pos.x, z - pos.z);
+  if (Math.hypot(pos.x - x, pos.z - z) >= 13) return;
+  if (course.i < course.points.length - 1) { course.i++; bip(660); return; }
+  if (defi.type === 'radar') terminerDefi(Math.round(Math.abs(vitesse) * 3.6));
+  else if (defi.type === 'chrono') terminerDefi(course.t);
+  else terminerDefi(1 + course.rivaux.filter(({ r }) => r.temps !== null).length);
+}
+
+function texteDefi() {
+  const { defi, i, points, t } = course, porte = `Porte ${i}/${points.length - 1}`;
+  if (defi.type === 'derive') return `💨 ${course.score} pts${course.serie > 1 ? ` + ${Math.round(course.serie)}` : ''} · reste ${Math.max(0, defi.duree - t).toFixed(0)} s`;
+  if (defi.type === 'radar') return `📸 Fonce ! ${chrono(t)}`;
+  if (defi.type === 'chrono') return `⏱ ${chrono(t)} · ${porte}`;
+  const n = defi.portes.length, tour = defi.boucle ? ` · Tour ${Math.min(defi.tours, Math.floor((i - 1) / n) + 1)}/${defi.tours}` : '';
+  return `🏁 ${placeJoueur()}${placeJoueur() === 1 ? 'er' : 'e'}/${course.rivaux.length + 1}${tour} · ${porte} · ${chrono(t)}`;
 }
 
 const dire = (texte, duree) => { message = texte; finMessage = duree; };
@@ -319,12 +522,22 @@ function dessinerCadran(regime) {
 
 // ------------------------------------------------------------ son (synthétisé)
 let audio, moteur, second, volume, muet = false;
-function son(regime) {
+function bip(f) {
+  if (!audio || muet) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.value = f;
+  g.gain.setValueAtTime(0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+  o.connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + 0.25);
+}
+function son(regime, coupe = false) {
   if (!audio) return;
   second.frequency.setTargetAtTime((45 + regime * 160) * 0.5, audio.currentTime, 0.05);
   if (!audio) return;
   moteur.frequency.setTargetAtTime(45 + regime * 160, audio.currentTime, 0.05);
-  volume.gain.setTargetAtTime(muet || !joueur.voiture ? 0 : 0.03 + Math.min(regime, 1) * 0.04, audio.currentTime, 0.1);
+  volume.gain.setTargetAtTime(coupe || muet || !joueur.voiture ? 0 : 0.03 + Math.min(regime, 1) * 0.04, audio.currentTime, 0.1);
 }
 function demarrerSon() {
   if (audio) return;
@@ -350,6 +563,12 @@ function appuyer(code) {
 }
 addEventListener('keydown', (e) => {
   if (!joueur) return;
+  if (pause) {
+    const n = /^(Digit|Numpad)([1-9])$/.exec(e.code)?.[2];
+    if (n) $('#cartes').children[n - 1]?.click();
+    else if (e.code === 'Escape' || e.code === 'KeyC') fermerPanneau();
+    return;
+  }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   demarrerSon();
   appuyer(e.code);
@@ -378,9 +597,10 @@ function carte(pos, cap) {
     ctx.arc(p.x * e, p.z * e, r, 0, 7);
     ctx.fill();
   };
-  voitures.forEach((c) => point(c.modele.position, '#ff8a1e', 4));
+  voitures.forEach((c) => point(c.modele.position, c.rival ? '#ff2d55' : '#ff8a1e', c.rival ? 6 : 4));
+  if (!course) DEFIS.forEach((d) => point(traces[d.id].anneau.position, '#ffe14d', 6));
   pietons.forEach((p) => point(p.modele.position, '#7dff8a', 2));
-  if (course) {
+  if (course && balise.visible) {
     // ramenée au bord de la carte si elle est hors champ
     const b = balise.position, d = Math.hypot(b.x - pos.x, b.z - pos.z), k = Math.min(1, 82 / e / d);
     point({ x: pos.x + (b.x - pos.x) * k, z: pos.z + (b.z - pos.z) * k }, '#22e5ff', 6);
@@ -397,12 +617,21 @@ const cible = new THREE.Vector3(), voulue = new THREE.Vector3();
 let placee = false;
 function etape(dt) {
   if (neuves.has('KeyE') || neuves.has('KeyF')) monterOuDescendre();
-  if (neuves.has('KeyC')) lancerCourse();
+  if (neuves.has('KeyC')) {
+    neuves.clear();
+    if (course) finCourse('Défi abandonné.');
+    else return menuDefis();
+  }
   if (neuves.has('KeyM')) muet = !muet;
   if (neuves.has('KeyP')) dire(`Qualité ${decor.basculerQualite()}`, 2);
   if (neuves.has('KeyN')) dire(decor.basculerHeure() ? 'Nuit' : 'Fin de journée', 2);
   const c = joueur.voiture;
-  if (neuves.has('KeyR') && c) { // retour au carrefour le plus proche
+  if (neuves.has('KeyR') && c && course && course.defi.type !== 'derive') {
+    const p = situer(course.trace, Math.max(grille(0).s, course.trace.portes[course.i - 1] + 14));
+    c.modele.position.set(p.x, 0, p.z);
+    c.cap = p.cap;
+    c.vx = c.vz = 0;
+  } else if (neuves.has('KeyR') && c) { // retour au carrefour le plus proche
     const proche = (v) => ville.rues.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
     c.modele.position.set(proche(c.modele.position.x), 0, proche(c.modele.position.z));
     c.vx = c.vz = 0;
@@ -411,7 +640,8 @@ function etape(dt) {
 
   let vitesse = 0;
   if (c) {
-    vitesse = conduire(c, dt);
+    if (course?.decompte > 0) c.modele.rotation.set(0, c.cap, 0);
+    else vitesse = conduire(c, dt);
     joueur.modele.position.copy(c.modele.position);
   } else marcher(dt);
 
@@ -440,17 +670,12 @@ function etape(dt) {
     animer(p, p.allure, dt);
   }
 
-  if (course) {
-    course.t += dt;
-    const [x, z] = course.points[course.i];
-    balise.position.set(x, 7, z);
-    balise.visible = true;
-    if (Math.hypot(joueur.modele.position.x - x, joueur.modele.position.z - z) < 7 && ++course.i === course.points.length) {
-      const t = course.t, mieux = record === null || t < record;
-      if (mieux) record = t;
-      finCourse(`Arrivée en ${chrono(t)}${mieux ? ' : record !' : ''}`);
-    }
-  }
+  if (course) etapeDefi(dt, vitesse);
+  if (pause) return; // le défi vient de se terminer
+  const compte = $('#decompte'), d0 = course?.decompte ?? -9;
+  compte.hidden = d0 < -0.9;
+  compte.textContent = d0 > 0 ? Math.min(3, Math.ceil(d0)) : 'PARTEZ !';
+  for (const d of DEFIS) traces[d.id].anneau.visible = !course;
 
   // caméra de poursuite
   const cap = c ? c.cap : joueur.cap, recul = c ? 6.8 : 5, hauteur = c ? 2.5 : 2.8;
@@ -475,11 +700,15 @@ function etape(dt) {
 
   finMessage -= dt;
   $('#info').textContent = [PILOTES[joueur.id].nom,
-    course ? `🏁 Porte ${course.i + 1}/${course.points.length} · ${chrono(course.t)}` : 'C : lancer la course',
-    record !== null ? `Record ${chrono(record)}` : '', finMessage > 0 ? message : ''].filter(Boolean).join('\n');
+    course ? texteDefi() : 'C : défis', finMessage > 0 ? message : ''].filter(Boolean).join('\n');
   const proche = !c && voitureProche();
   $('#invite').hidden = !proche;
   if (proche) $('#invite').textContent = `E : monter dans la ${proche.nom}`;
+  const defiIci = defiProche();
+  if (defiIci) {
+    $('#invite').hidden = false;
+    $('#invite').textContent = `C : relever le défi « ${defiIci.nom} »`;
+  }
   $('#compteur').hidden = !c;
   if (c) {
     $('#vitesse').textContent = Math.round(Math.abs(vitesse) * 3.6);
@@ -497,7 +726,7 @@ rendu.setAnimationLoop((maintenant) => {
   const dt = Math.max(0, Math.min(0.05, (maintenant - avant) / 1000));
   avant = maintenant;
   temps += dt;
-  if (joueur) etape(dt);
+  if (joueur) { if (!pause) etape(dt); }
   else if (ville) { // survol du front de mer derrière le menu
     const a = maintenant / 16000;
     camera.position.set(205 + Math.sin(a) * 12, 13, 60 + Math.cos(a * 0.7) * 50);
@@ -517,6 +746,11 @@ rendu.setAnimationLoop((maintenant) => {
 });
 
 // accès pour les tests automatiques
-window.__jeu = { get joueur() { return joueur; }, get course() { return course; }, voitures, pietons, rendu, decor, set vue(v) { vueLibre = v; } };
+window.__jeu = { get joueur() { return joueur; }, get course() { return course; }, voitures, pietons, rendu, decor, touches, traces, menu: () => menuDefis(), get pause() { return pause; },
+  // avance la partie de n pas sans rien dessiner ; pilote(jeu) peut agir avant chaque pas
+  simuler(n, dt = 1 / 60, pilote) {
+    for (let k = 0; k < n && !pause; k++) { pilote?.(this); temps += dt; etape(dt); }
+  },
+  set vue(v) { vueLibre = v; } };
 
 charger().catch((e) => { $('#etat').textContent = `Erreur de chargement : ${e.message}`; });

@@ -447,7 +447,7 @@ export function creerDecor() {
     for (const [nom, liste] of Object.entries(d.objets)) {
       preparer(modeles[nom]);
       const loin = modeles[`${nom}_loin`];
-      semer(modeles[nom], liste, hauteur, portees[nom] ?? 65, loin && preparer(loin));
+      semer(modeles[nom], liste, nom === 'scan_water_manhole_cover' ? () => -0.055 : hauteur, portees[nom] ?? 65, loin && preparer(loin));
     }
     // feux tricolores : un jeu de matériaux par axe
     const c = new THREE.Color();
@@ -608,6 +608,8 @@ export function creerDecor() {
   }
   return {
     rendu, scene, camera, cielCharge, monter, habillerVoiture, peindre, ombres, suivre, reglerFeux, surveiller, dessiner,
+    estNuit: () => nuit,
+    mettreNuit: reglerHeure,
     basculerHeure() { reglerHeure(!nuit); return nuit; },
     basculerQualite() { niveau = (niveau + 1) % 3; appliquerQualite(); return NIVEAUX[niveau]; },
   };

@@ -13,16 +13,18 @@
   <p id="etat">Chargement…</p>
   <div id="choix"></div>
   <p class="aide">ZQSD / WASD ou flèches : bouger · <b>E</b> : monter / descendre · <b>Espace</b> : frein à main ·
-  <b>Maj</b> : courir / nitro · <b>C</b> : course · <b>R</b> : replacer · <b>M</b> : son · <b>N</b> : jour / nuit · <b>P</b> : qualité graphique</p>
+  <b>Maj</b> : courir / nitro · <b>C</b> : défis · <b>R</b> : replacer · <b>M</b> : son · <b>N</b> : jour / nuit · <b>P</b> : qualité graphique</p>
 </div>
+<div id="panneau" hidden><h2></h2><p></p><div id="cartes"></div></div>
 <div id="hud" hidden>
+  <div id="decompte" hidden></div>
   <div id="info"></div>
   <canvas id="carte" width="180" height="180"></canvas>
   <div id="invite" hidden></div>
   <div id="compteur" hidden><canvas id="cadran" width="220" height="220"></canvas><b id="rapport">1</b><b id="vitesse">0</b><span>km/h</span><div id="nitro"><i></i></div></div>
   <div id="tactile">
     <div><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button></div>
-    <div><button data-k="KeyE">E</button><button data-k="KeyC">🏁</button><button data-k="KeyN">🌙</button><button data-k="ShiftLeft">N₂O</button><button data-k="KeyS">▼</button><button data-k="KeyW">▲</button></div>
+    <div><button data-k="KeyE">E</button><button data-k="KeyC">🏁</button><button data-k="KeyR">↺</button><button data-k="KeyN">🌙</button><button data-k="ShiftLeft">N₂O</button><button data-k="KeyS">▼</button><button data-k="KeyW">▲</button></div>
   </div>
 </div>
 <script type="module" src="game.js"></script>
