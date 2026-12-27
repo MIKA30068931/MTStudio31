@@ -315,11 +315,17 @@ function objectifs(d) {
 const defiProche = () => !course && joueur?.voiture && DEFIS.find((d) => traces[d.id].anneau.position.distanceTo(joueur.modele.position) < 9);
 
 function fermerPanneau() {
+  decor.exposer(null);
+  $('#panneau').classList.remove('salon');
+  document.body.classList.remove('au-salon');
   $('#panneau').hidden = true;
   pause = false;
   touches.clear();
 }
 function ouvrirPanneau(titre, sousTitre, boutons) {
+  decor.exposer(null);
+  $('#panneau').classList.remove('salon');
+  document.body.classList.remove('au-salon');
   pause = true;
   touches.clear();
   son(0, true);
@@ -351,6 +357,16 @@ function menuGarage(mot = '') {
       },
     };
   }));
+  // survoler ou parcourir une carte expose la voiture sur le plateau
+  const ids = Object.keys(PRIX), cartes = [...$('#cartes').children];
+  const voir = (i) => {
+    cartes.forEach((b, k) => b.classList.toggle('vue', k === i));
+    decor.exposer(modeles[`voiture_${ids[i]}`]);
+  };
+  cartes.forEach((b, i) => { b.onpointerenter = b.onfocus = () => { if (!b.classList.contains('vue')) voir(i); }; });
+  $('#panneau').classList.add('salon');
+  document.body.classList.add('au-salon');
+  voir(Math.max(0, ids.findIndex((id) => !banque.possede(id))));
 }
 // la voiture arrive sous le joueur, ou sur la rue la plus proche s'il est à pied
 function livrer(id) {

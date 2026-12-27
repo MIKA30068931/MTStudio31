@@ -13,6 +13,8 @@ const TEINTES = [0xf6ead8, 0xf0b9a2, 0xaed4cf, 0xf1d795, 0xfaf6ee, 0xdca58c, 0xc
 const TOILES = [0xc8452f, 0x1f6f78, 0xe9e2d2, 0xe0a030, 0x2f4a6d, 0x7a9a5a, 0xe77e5c, 0xf4f0e6];
 const NEONS = [0xff4fa8, 0x35d6ff, 0xffa53a, 0x7dffb2, 0xff6a4d, 0xb58cff, 0xfff0c9, 0x4fa8ff];
 const BRIQUES = [0xffffff, 0xf0dcc8, 0xd8c4b8, 0xffe8d8, 0xe0d0c0, 0xc8b0a0, 0xffffff, 0xd0c8c0];
+import { creerSalon } from './salon.js';
+
 export const NIVEAUX = ['légère', 'haute', 'ultra', 'cinéma'];
 const NOMS_URL = ['legere', 'haute', 'ultra', 'cinema'];
 
@@ -268,7 +270,8 @@ export function creerDecor() {
 
   // ---------------------------------------------------------- chaîne d'effets
   const composeur = new EffectComposer(rendu, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
-  composeur.addPass(new RenderPass(scene, camera));
+  const passe = new RenderPass(scene, camera);
+  composeur.addPass(passe);
   const ao = new GTAOPass(scene, camera, 4, 4);
   ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 1, scale: 1.15, samples: 12 });
   ao.blendIntensity = 0.9;
@@ -786,8 +789,30 @@ export function creerDecor() {
     return NIVEAUX[niveau];
   }
 
+  // salon du garage : même chaîne d'effets, autre scène
+  let salon = null;
+  function dessinerSalon(temps) {
+    const expo = rendu.toneMappingExposure, force = halo.strength, seuil = halo.threshold, occ = ao.enabled, n = uNuit.value;
+    salon.animer(temps, innerWidth / innerHeight);
+    Object.assign(passe, { scene: salon.scene, camera: salon.camera });
+    ao.enabled = false;
+    rendu.toneMappingExposure = 0.95;
+    Object.assign(halo, { strength: 0.16, threshold: 1 });
+    uNuit.value = 0;
+    optique.uniforms.uSoleil.value.z = 0;
+    optique.uniforms.uVitesse.value = 0;
+    if (niveau) composeur.render();
+    else rendu.render(salon.scene, salon.camera);
+    Object.assign(passe, { scene, camera });
+    ao.enabled = occ;
+    rendu.toneMappingExposure = expo;
+    Object.assign(halo, { strength: force, threshold: seuil });
+    uNuit.value = n;
+  }
+
   function dessiner(temps, vitesse = 0) {
     uTemps.value = temps;
+    if (salon?.actif) return dessinerSalon(temps);
     ciel.position.copy(camera.position);
     trier(temps);
     if (niveau >= 1) rendreCube();
@@ -807,6 +832,8 @@ export function creerDecor() {
     mettreNuit: reglerHeure,
     basculerHeure() { reglerHeure(!nuit); return nuit; },
     basculerQualite() { niveau = (niveau + 1) % 4; impose = true; appliquerQualite(); return NIVEAUX[niveau]; },
+    // expose une voiture au salon ; null pour revenir en ville
+    exposer(modele) { if (modele) salon ??= creerSalon(pmrem); salon?.montrer(modele); },
     // feux stop : la voiture reçoit sa propre matière de feux
     freiner(modele, oui) {
       const u = modele.userData;

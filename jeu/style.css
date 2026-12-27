@@ -26,6 +26,15 @@ h1 span{color:#ff8a1e}
 #cartes{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:980px;margin-bottom:auto}
 #cartes button{width:300px;padding:16px;text-align:left;background:#1d1836;color:#fff;border:2px solid #4b3f7a;border-radius:12px;cursor:pointer;font:inherit}
 #cartes button:hover,#cartes button:focus-visible{border-color:#ff8a1e;outline:0}
+#panneau.salon{background:linear-gradient(#08090dcc,#0000 26%,#0000 58%,#08090de6);backdrop-filter:none;padding:3vh 20px}
+#panneau.salon h2{margin-top:0}
+#panneau.salon #cartes{margin:auto 0 0;gap:10px;flex-wrap:nowrap;align-items:flex-end;width:100%;max-width:900px}
+#panneau.salon #cartes button{flex:1 1 0;width:auto;min-width:0;padding:9px 12px;background:#12131cd9;font-size:13px}
+#panneau.salon #cartes span{margin-top:3px}
+#panneau.salon #cartes button:not(.vue) span:not(:last-child){display:none}
+.au-salon #hud{visibility:hidden}
+@media (max-width:640px){#panneau.salon #cartes{flex-direction:column;align-items:stretch}#panneau.salon #cartes button{flex:none}}
+#panneau.salon #cartes .vue{border-color:#ff8a1e}
 #cartes b{display:block;font-size:19px}
 #cartes span{display:block;margin-top:6px;opacity:.85}
 #decompte{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:clamp(48px,10vw,120px);font-weight:900;font-style:italic;color:#ff8a1e;text-shadow:0 6px 24px #000}

@@ -40,6 +40,7 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
 - `blender/personnages.py` et `blender/fusionner.py` : fiches des huit personnages, puis fusion en un seul maillage léger. Le mode d'emploi est en tête de chaque fichier.
 - `personnages.js` : personnes animées (marche, course, volant, foule), matériau peau / cheveux / tissu.
 - `cinematique.js` : scène d'avant-course (foule, burn-out, pilotes, départ donné par Le Phare).
+- `salon.js` : salon du garage, plateau tournant et éclairage de studio.
 - `banque.js` : gains, prix et garage. Les ₿ sont une monnaie fictive du jeu, sans valeur réelle ni lien avec un vrai portefeuille.
 - `sons.js` : bruitages entièrement synthétisés (foule, moteurs, pneus, corne).
 - `blender/ville.py` : bâtiments, végétation, mobilier et plan (`python ville.py [batiments|nature]`).
