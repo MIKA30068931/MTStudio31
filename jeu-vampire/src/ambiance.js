@@ -9,6 +9,8 @@ import mur from '../assets/textures/mur.jpg';
 import murN from '../assets/textures/mur_normal.jpg';
 import sol from '../assets/textures/sol.jpg';
 import solN from '../assets/textures/sol_normal.jpg';
+import taille from '../assets/textures/taille.jpg';
+import tailleN from '../assets/textures/taille_normal.jpg';
 import bois from '../assets/textures/bois.jpg';
 import boisN from '../assets/textures/bois_normal.jpg';
 
@@ -27,19 +29,66 @@ function photo(url, couleur) {
 let jeux;
 const textures = () => (jeux ||= {
   mur: [photo(mur, true), photo(murN)],
+  taille: [photo(taille, true), photo(tailleN)],
   sol: [photo(sol, true), photo(solN)],
   bois: [photo(bois, true), photo(boisN)],
 });
+
+// verre au plomb : losanges colorés dessinés puis répétés sur les vitres
+function verre(teintes) {
+  const t = document.createElement('canvas');
+  t.width = t.height = 256;
+  const g = t.getContext('2d');
+  let graine = 7;
+  const alea = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+  const cases = Array.from({ length: 4 * 8 }, () => [teintes[Math.floor(alea() * teintes.length)], 0.7 + alea() * 0.6]);
+  for (let r = -1; r <= 8; r++) {
+    for (let c = -1; c <= 4; c++) {
+      const [teinte, force] = cases[((r + 8) % 8) * 4 + ((c + 4) % 4)];
+      const x = c * 64 + (r & 1) * 32, y = r * 32;
+      const d = g.createRadialGradient(x - 6, y - 8, 2, x, y, 34);
+      const rgb = (k) => `rgb(${teinte.map((v) => Math.min(255, v * force * k)).join(',')})`;
+      d.addColorStop(0, rgb(1.35));
+      d.addColorStop(1, rgb(0.6));
+      g.beginPath();
+      g.moveTo(x, y - 32); g.lineTo(x + 32, y); g.lineTo(x, y + 32); g.lineTo(x - 32, y);
+      g.closePath();
+      g.fillStyle = d;
+      g.fill();
+      g.strokeStyle = '#0a0608';
+      g.lineWidth = 4.5;
+      g.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(t);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+let verres;
+const vitres = () => (verres ||= {
+  verre_rouge: verre([[220, 30, 24], [190, 18, 30], [240, 80, 24], [150, 12, 40], [250, 140, 40]]),
+  verre_vitrail: verre([[30, 46, 130], [22, 34, 100], [40, 62, 150], [92, 22, 104], [130, 16, 34], [150, 104, 30]]),
+});
+
+// teinte et échelle (en mètres) de chaque matière
+const MATIERES = {
+  pierre: ['mur', 2.6, 0xaaa4ae], facade: ['mur', 3, 0x8a7ca6], facade_taille: ['taille', 2.2, 0x8c7e9c],
+  ardoise: ['mur', 2, 0x45406a], taille0: ['taille', 2.4, 0xbab2b4], taille1: ['taille', 2.4, 0xcfc4bc],
+  taille2: ['taille', 2.4, 0xa9a7b4], dalle0: ['sol', 3], dalle1: ['sol', 3], dalle2: ['sol', 3],
+  bois: ['bois', 3], bois_fonce: ['bois', 3], verre_rouge: ['verre', 1.1], verre_vitrail: ['verre', 1.1],
+};
 
 export function texturer(o) {
   const m = o.material;
   m.flatShading = true;
   if (m.name === 'abime') { m.roughness = 1; m.metalness = 0; m.color.set(0x05040a); }
-  const type = /^(pierre|facade|ardoise)/.test(m.name) ? 'mur'
-    : /^dalle/.test(m.name) ? 'sol' : /^bois/.test(m.name) ? 'bois' : null;
-  if (!type) return;
-  o.receiveShadow = true;
-  if (/^pierre/.test(m.name)) o.castShadow = true;
+  const matiere = MATIERES[m.name];
+  if (!matiere) return;
+  const [type, echelle, teinte] = matiere;
+  if (type !== 'verre') o.receiveShadow = true;
+  if (type === 'mur' || type === 'taille') o.castShadow = true;
   // coordonnées de texture par projection sur la face dominante
   const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
   o.updateWorldMatrix(true, false);
@@ -52,16 +101,27 @@ export function texturer(o) {
     n.subVectors(c, b).cross(a.clone().sub(b));
     const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
     [a, b, c].forEach((v, k) => {
-      uv[(i + k) * 2] = (ax > ay && ax > az ? v.z : v.x) / 3;
-      uv[(i + k) * 2 + 1] = (ay >= ax && ay >= az ? v.z : v.y) / 3;
+      uv[(i + k) * 2] = (ax > ay && ax > az ? v.z : v.x) / echelle;
+      uv[(i + k) * 2 + 1] = (ay >= ax && ay >= az ? v.z : v.y) / echelle;
     });
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   o.geometry = geo;
-  if (m.map) return; // matériau partagé : ne l'éclaircir qu'une fois
-  [m.map, m.normalMap] = textures()[type];
-  m.normalScale.set(1.2, 1.2);
-  m.color.multiplyScalar(1.8);
+  if (m.userData.pret) return; // matériau partagé : ne le préparer qu'une fois
+  m.userData.pret = true;
+  if (type === 'verre') {
+    m.map = m.emissiveMap = vitres()[m.name];
+    m.color.set(0x333038);
+    m.emissive.set(0xffffff);
+    m.emissiveIntensity = m.name === 'verre_vitrail' ? 1 : 1.35;
+    m.roughness = 0.2;
+    m.side = THREE.DoubleSide;
+  } else {
+    [m.map, m.normalMap] = textures()[type];
+    m.normalScale.set(1.5, 1.5);
+    if (teinte) m.color.set(teinte); else m.color.multiplyScalar(1.8);
+    m.roughness = 0.9;
+  }
   m.needsUpdate = true;
 }
 

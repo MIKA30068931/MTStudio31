@@ -42,11 +42,12 @@ Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur 
 - `blender/construire_chateau.py` : tout le château et les personnages sont modélisés par ce script.
 - `assets/chateau.blend` : la scène, à ouvrir dans Blender (le script la régénère et écrase les retouches manuelles).
 - `src/jeu.js` : règles, défis, commandes. `src/page.html` : interface.
+- `src/flammes.js` : flammes animées des torches, bougies et de la cheminée.
 - `src/modeles.js` : chargement des modèles réalistes et animations.
 - `src/ambiance.js` : ciel, lune, cathédrale, écran titre, textures et halos.
 
 Textures de pierre, de dalles et de bois : [Poly Haven](https://polyhaven.com) (licence CC0) —
-`worn_rock_natural_01`, `monastery_stone_floor`, `dark_wood`.
+`castle_wall_slates`, `medieval_blocks_03`, `monastery_stone_floor`, `dark_wood`.
 
 ```sh
 pip install bpy==5.3.1          # Python 3.13, ou Blender installé

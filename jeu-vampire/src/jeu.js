@@ -5,6 +5,7 @@ import chateauGlb from '../assets/chateau.glb';
 import persosGlb from '../assets/personnages.glb';
 import cathedraleGlb from '../assets/cathedrale.glb';
 import { creerAmbiance, texturer } from './ambiance.js';
+import { creerFlamme, animerFlammes } from './flammes.js';
 import { chargerModeles, poserObjets, creerPerso } from './modeles.js';
 
 const $ = (id) => document.getElementById(id);
@@ -244,9 +245,8 @@ const biblio = {
   init() {
     const couleurs = [0xff3040, 0x40a0ff, 0x50ff80, 0xd060ff];
     niveau.candelabres.forEach(([x, z], i) => {
-      const f = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.8, 10),
-        new THREE.MeshBasicMaterial({ color: couleurs[i] }));
-      f.position.set(x, 2.55, z);
+      const f = creerFlamme(0.8, couleurs[i]);
+      f.position.set(x, 2.3, z);
       const socle = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 24),
         new THREE.MeshBasicMaterial({ color: couleurs[i] }));
       socle.rotation.x = -Math.PI / 2;
@@ -760,6 +760,7 @@ function boucle(maintenant) {
   placerCamera(dt);
   halo.visible = J.actif;
   comte?.animer(dt);
+  animerFlammes(dt);
   ambiance3d.rendre(dt, J);
   requestAnimationFrame(boucle);
 }
@@ -775,6 +776,11 @@ async function demarrer() {
     if (o.isMesh) texturer(o);
   });
   scene.add(chateau.scene);
+  for (const [x, y, z, h] of niveau.flammes) {
+    const f = creerFlamme(h);
+    f.position.set(x, y, z);
+    scene.add(f);
+  }
   chateau.scene.updateMatrixWorld(true);
   for (const o of persos.scene.children) modeles[o.name] = o;
   persos.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });

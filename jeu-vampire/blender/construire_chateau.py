@@ -20,7 +20,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 H = 5.0      # hauteur des murs
 E = 0.8      # épaisseur des murs
 MATS = {}
-MURS, OBSTACLES, TORCHES = [], [], []
+MURS, OBSTACLES, TORCHES, FLAMMES = [], [], [], []
 OBJETS = []  # modèles réalistes (assets/objets) posés par le jeu
 
 
@@ -40,8 +40,10 @@ def mat(nom, rgb, rugosite=0.85, metal=0.0, lueur=0.0):
     return MATS[nom]
 
 
-PIERRES = [mat(f"pierre{i}", c) for i, c in enumerate(
-    [(104, 100, 98), (92, 90, 92), (116, 108, 100), (84, 84, 88)])]
+# pierre = moellons des murs ; taille = pierre taillée (angles, arcs, encadrements)
+MOELLON = mat("pierre", (104, 100, 98))
+PIERRES = [MOELLON] + [mat(f"taille{i}", c) for i, c in enumerate(
+    [(112, 108, 106), (128, 120, 112), (100, 100, 104)])]
 DALLES = [mat(f"dalle{i}", c) for i, c in enumerate(
     [(62, 58, 60), (72, 66, 64), (54, 52, 58)])]
 BOIS = mat("bois", (86, 50, 28), 0.7)
@@ -167,71 +169,134 @@ def objet3d(nom, x, y, z, ry=0.0, s=1.0, bloc=None):
         obstacle(x, z, bloc[0], bloc[1], bloc[2])
 
 
+# ---------------------------------------------------------------- OUTILS DE MAÇONNERIE
+def prisme(pts, pos, d0, d1, m, nom="pr"):
+    """Extrude un contour 2D (u, v) entre les profondeurs d0 et d1 ; pos(u, v, d) -> point du jeu."""
+    bm = bmesh.new()
+    a = [bm.verts.new(P(*pos(u, v, d0))) for u, v in pts]
+    b = [bm.verts.new(P(*pos(u, v, d1))) for u, v in pts]
+    n = len(pts)
+    bm.faces.new(a)
+    bm.faces.new(b)
+    for i in range(n):
+        bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return objet(nom, bm, m)
+
+
+def arc_brise(demi, montee, n):
+    """Moitié droite d'un arc brisé, de la naissance (demi, 0) à la pointe (0, montee)."""
+    cx = (demi * demi - montee * montee) / (2 * demi)
+    r, fin = demi - cx, math.atan2(montee, -cx)
+    pts = [(cx + r * math.cos(fin * i / n), r * math.sin(fin * i / n)) for i in range(n + 1)]
+    pts[-1] = (0.0, montee)
+    return pts, (cx, 0.0)
+
+
+def claveaux(pos, demi, naissance, montee, ep, d0, d1, m, n=7):
+    """Les pierres en coin qui forment l'arc."""
+    arc, (cx, _) = arc_brise(demi, montee, n)
+    res = []
+    for s in (1, -1):
+        for i in range(n):
+            coin = []
+            for (u, v), k in ((arc[i], 0), (arc[i + 1], 0), (arc[i + 1], 1), (arc[i], 1)):
+                du, dv = u - cx, v
+                l = math.hypot(du, dv)
+                e = ep * k * (1.12 if i % 2 else 1.0)
+                coin.append((s * max(0.0, u + du / l * e), naissance + v + dv / l * e))
+            joint = 0.006 * (i % 2)
+            res.append(prisme(coin, pos, d0 - joint, d1 + joint, m))
+    return res
+
+
 # ---------------------------------------------------------------- MURS
-def troncon(ax, az, bx, bz, y0=0.0, y1=H, collision=True, deco=()):
-    """Mur de pierres appareillées entre deux points (axe x ou z)."""
+def outils_mur(ax, az, bx, bz):
     horiz = az == bz
     a, b = (ax, bx) if horiz else (az, bz)
     fixe = az if horiz else ax
-    morceaux = []
 
-    def bloc(c, y, long, haut, ep, m):
-        if horiz:
-            morceaux.append(boite(c, y, fixe, long, haut, ep, m, biseau=0.035))
-        else:
-            morceaux.append(boite(fixe, y, c, ep, haut, long, m, biseau=0.035))
+    def pos(c, y, d=0.0):  # c = le long du mur, d = à travers
+        return (c, y, fixe + d) if horiz else (fixe + d, y, c)
 
-    rang, y = 0, y0
-    while y < y1 - 0.01:
-        haut = min(0.62, y1 - y)
-        c = a
-        if rang % 2:
-            premier = min(0.7, b - c)
-            bloc(c + premier / 2, y + haut / 2, premier, haut, E, random.choice(PIERRES))
-            c += premier
-        while c < b - 0.01:
-            long = min(random.uniform(1.1, 1.7), b - c)
-            bloc(c + long / 2, y + haut / 2, long, haut,
-                 E + random.uniform(-0.05, 0.05), random.choice(PIERRES))
-            c += long
-        y += haut
-        rang += 1
-    if y1 >= H:  # créneaux
-        c = a + 0.35
-        while c < b - 0.6:
-            bloc(c + 0.3, y1 + 0.2, 0.6, 0.4, E, PIERRES[1])
-            c += 1.4
+    def bloc(c, y, long, haut, ep, m, biseau=0.03, d=0.0):
+        x, yy, z = pos(c, y, d)
+        return (boite(x, yy, z, long, haut, ep, m, biseau=biseau) if horiz
+                else boite(x, yy, z, ep, haut, long, m, biseau=biseau))
+
+    return horiz, a, b, fixe, pos, bloc
+
+
+def couronnement(a, b, bloc, merlons=True):
+    """Corniche en pierre taillée et créneaux."""
+    c = a
+    while c < b - 0.01:
+        long = min(random.uniform(0.9, 1.5), b - c)
+        bloc(c + long / 2, H - 0.09, long - 0.015, 0.18, E + 0.2, PIERRES[1])
+        c += long
+    if not merlons:
+        return []
+    res, c = [], a + 0.3
+    while c < b - 0.7:
+        res.append(bloc(c + 0.35, H + 0.24, 0.7, 0.48, E - 0.06, MOELLON, 0.02))
+        res.append(bloc(c + 0.35, H + 0.54, 0.84, 0.12, E + 0.08, PIERRES[2], 0.04))
+        c += 1.45
+    return res
+
+
+def enregistrer(avant, centre, rect, collision):
     nom = f"mur_{len(MURS):02d}"
+    joindre([o for o in bpy.context.scene.collection.objects if o not in avant], nom, centre)
+    MURS.append({"nom": nom, "rect": [round(v, 2) for v in rect], "bloque": collision})
+
+
+def troncon(ax, az, bx, bz):
+    """Mur plein : moellons, soubassement, corniche, chaînes d'angle et créneaux."""
+    avant = set(bpy.context.scene.collection.objects)
+    horiz, a, b, fixe, pos, bloc = outils_mur(ax, az, bx, bz)
+    bloc((a + b) / 2, H / 2, b - a, H, E, MOELLON, 0)
+    c = a
+    while c < b - 0.01:  # soubassement
+        long = min(random.uniform(0.8, 1.4), b - c)
+        bloc(c + long / 2, 0.2, long - 0.02, 0.4, E + 0.16, PIERRES[3], 0.05)
+        c += long
+    for bout, sens in ((a, 1), (b, -1)):  # chaînes d'angle harpées
+        for r in range(10):
+            long = 0.62 if r % 2 else 0.38
+            bloc(bout + sens * long / 2, 0.4 + r * 0.45 + 0.22, long, 0.43,
+                 E + 0.09 + 0.012 * (r % 2), PIERRES[1 + r % 2], 0.035)
+    couronnement(a, b, bloc)
     milieu = (a + b) / 2
     centre = (milieu, 0, fixe) if horiz else (fixe, 0, milieu)
-    joindre(morceaux + list(deco), nom, centre)
-    rect = ([a, fixe - E / 2, b, fixe + E / 2] if horiz
-            else [fixe - E / 2, a, fixe + E / 2, b])
-    MURS.append({"nom": nom, "rect": [round(v, 2) for v in rect],
-                 "bloque": collision})
+    rect = ([a, fixe - E / 2, b, fixe + E / 2] if horiz else [fixe - E / 2, a, fixe + E / 2, b])
+    enregistrer(avant, centre, rect, True)
 
 
 def mur(ax, az, bx, bz, porte=False):
     if not porte:
         troncon(ax, az, bx, bz)
         return
-    horiz = az == bz
-    a, b = (ax, bx) if horiz else (az, bz)
+    horiz, a, b, fixe, pos, bloc = outils_mur(ax, az, bx, bz)
     m, d = (a + b) / 2, 1.8
     pt = (lambda c: (c, az)) if horiz else (lambda c: (ax, c))
     troncon(*pt(a), *pt(m - d))
     troncon(*pt(m + d), *pt(b))
-    # linteau en ogive au-dessus du passage
-    arc = []
-    for i in range(9):
-        t = -1 + i / 4
-        y = 3.0 + 0.9 * (1 - abs(t) ** 1.6)
-        c = m + t * d
-        if horiz:
-            arc.append(boite(c, y, az, 0.5, 0.35, E + 0.15, PIERRES[2], biseau=0.05))
-        else:
-            arc.append(boite(ax, y, c, E + 0.15, 0.35, 0.5, PIERRES[2], biseau=0.05))
-    troncon(*pt(m - d), *pt(m + d), y0=4.0, collision=False, deco=arc)
+    # passage en arc brisé : tympan plein au-dessus, claveaux autour
+    avant = set(bpy.context.scene.collection.objects)
+    naissance, montee = 2.4, 2.0
+    arc, _ = arc_brise(d, montee, 10)
+    contour = ([(-u, naissance + v) for u, v in arc] +
+               [(u, naissance + v) for u, v in arc[-2::-1]] + [(d, H), (-d, H)])
+    prisme(contour, lambda u, v, p: pos(m + u, v, p), -E / 2, E / 2, MOELLON)
+    claveaux(lambda u, v, p: pos(m + u, v, p), d, naissance, montee, 0.36,
+             -E / 2 - 0.07, E / 2 + 0.07, PIERRES[2])
+    for s in (-1, 1):  # impostes
+        bloc(m + s * (d + 0.08), naissance - 0.09, 0.44, 0.18, E + 0.2, PIERRES[1], 0.04)
+    couronnement(m - d, m + d, bloc)
+    centre = (m, 0, fixe) if horiz else (fixe, 0, m)
+    rect = ([m - d, fixe - E / 2, m + d, fixe + E / 2] if horiz
+            else [fixe - E / 2, m - d, fixe + E / 2, m + d])
+    enregistrer(avant, centre, rect, False)
 
 
 mur(-30, -27, -12, -27); mur(-12, -27, 12, -27); mur(12, -27, 30, -27)
@@ -280,13 +345,24 @@ for _ in range(26):
 
 
 # ---------------------------------------------------------------- DÉCOR
+def flamme(x, y, z, h):
+    """Flamme animée par le jeu ; (x, y, z) = sa base."""
+    FLAMMES.append([round(x, 3), round(y, 3), round(z, 3), round(h, 3)])
+
+
 def torche(x, z, nx, nz, y=2.7):
     """Torche murale ; (nx,nz) = direction qui s'éloigne du mur."""
     px, pz = x + nx * 0.55, z + nz * 0.55
-    boite(x + nx * 0.45, y - 0.25, z + nz * 0.45,
-          0.3 if nx else 0.12, 0.12, 0.3 if nz else 0.12, FER)
-    cyl(px, y, pz, 0.07, 0.55, BOIS)
-    cyl(px, y + 0.45, pz, 0.14, 0.4, FLAMME, r2=0.0, seg=8)
+    boite(x + nx * 0.42, y - 0.18, z + nz * 0.42,
+          0.05 if nx else 0.22, 0.5, 0.05 if nz else 0.22, FER, biseau=0.015)
+    for dy in (-0.32, -0.02):
+        boite(x + nx * 0.49, y + dy, z + nz * 0.49,
+              0.16 if nx else 0.045, 0.045, 0.16 if nz else 0.045, FER)
+        cyl(px, y + dy, pz, 0.085, 0.05, FER, seg=10)
+    cyl(px, y - 0.06, pz, 0.045, 0.66, BOIS_F, r2=0.062, seg=8)
+    cyl(px, y + 0.33, pz, 0.075, 0.18, NOIR, r2=0.11, seg=10)
+    cyl(px, y + 0.41, pz, 0.116, 0.035, FER, seg=10)
+    flamme(px, y + 0.38, pz, 0.55)
     TORCHES.append([px, y + 0.55, pz])
 
 
@@ -306,20 +382,13 @@ def banniere(x, z, horiz=True, y=3.0, larg=1.6, haut=2.6):
     bande(0, haut / 2 + 0.08, larg + 0.35, 0.1, OR, 0.14)
 
 
-def vitrail(x, z, horiz=True):
-    for i in range(3):
-        for j in range(5):
-            du, y = (i - 1) * 0.55, 1.6 + j * 0.55
-            if j == 4 and i != 1:
-                continue
-            boite(x + (du if horiz else 0), y, z + (0 if horiz else du),
-                  0.48 if horiz else 0.08, 0.48, 0.08 if horiz else 0.48,
-                  VITRAIL[(i + j * 2) % 4])
-
-
 def pilier(x, z):
     boite(x, 0.2, z, 1.4, 0.4, 1.4, PIERRES[2], biseau=0.08)
-    cyl(x, H / 2, z, 0.5, H - 0.4, PIERRES[0], seg=8)
+    cyl(x, 0.55, z, 0.62, 0.3, PIERRES[1], r2=0.5, seg=16)
+    cyl(x, H / 2, z, 0.44, H - 0.4, PIERRES[1], seg=16, lisse=False)
+    for dx, dz in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+        cyl(x + dx * 0.44, H / 2, z + dz * 0.44, 0.14, H - 0.6, PIERRES[2], seg=10)
+    cyl(x, H - 0.48, z, 0.5, 0.36, PIERRES[2], r2=0.68, seg=16)
     boite(x, H - 0.15, z, 1.4, 0.3, 1.4, PIERRES[2], biseau=0.08)
     obstacle(x, z, 1.1, 1.1, H)
 
@@ -380,13 +449,38 @@ def lustre(x, z, y=4.3):
 for x in (-7, 7):
     for z in (-4.5, 4.5):
         pilier(x, z)
-boite(-7.2, 1.4, -8.35, 3.6, 2.8, 0.7, PIERRES[3], biseau=0.1)
-boite(-7.2, 0.95, -8.0, 2.4, 1.8, 0.1, NOIR)
-boite(-7.2, 2.95, -8.2, 4.1, 0.3, 1.0, PIERRES[2], biseau=0.06)
-for dx in (-0.7, -0.25, 0.2, 0.65):
-    cyl(-7.2 + dx, 0.55, -7.9, 0.22, random.uniform(0.7, 1.2), FLAMME, r2=0.0, seg=7)
-    cyl(-7.2 + dx * 0.6, 0.16, -7.85, 0.12, 0.9, BOIS_F).rotation_euler.y = 1.4
-obstacle(-7.2, -8.2, 3.8, 1.1, 3)
+def foyer(u, v, d):
+    return (-7.2 + u, v, -8.6 + d)
+
+
+boite(-7.2, 1.05, -8.55, 2.3, 2.1, 0.1, mat("suie", (10, 8, 8), 1))
+for s in (-1, 1):
+    for r in range(4):
+        boite(-7.2 + s * 1.45, r * 0.42 + 0.21, -8.2, 0.56 + 0.06 * (r % 2), 0.41, 0.8,
+              PIERRES[1 + r % 2], biseau=0.04)
+    boite(-7.2 + s * 1.45, 0.11, -8.15, 0.74, 0.22, 0.92, PIERRES[3], biseau=0.04)
+claveaux(foyer, 1.17, 1.68, 0.62, 0.34, 0.0, 0.8, PIERRES[2], n=5)
+arc_f, _ = arc_brise(1.17, 0.62, 8)
+prisme([(-u, 1.68 + v) for u, v in arc_f] + [(u, 1.68 + v) for u, v in arc_f[-2::-1]] +
+       [(1.7, 1.68), (1.7, 2.75), (-1.7, 2.75), (-1.7, 1.68)], foyer, 0.0, 0.62, MOELLON)
+boite(-7.2, 2.86, -8.12, 4.0, 0.22, 1.05, PIERRES[2], biseau=0.07)
+boite(-7.2, 3.02, -8.18, 3.7, 0.12, 0.92, PIERRES[1], biseau=0.04)
+boite(-7.2, 0.04, -7.85, 3.4, 0.08, 1.5, PIERRES[3], biseau=0.02)
+BRAISE = mat("braise", (255, 70, 10), 1, 0, 3)
+for _ in range(34):
+    boule(-7.2 + random.uniform(-0.85, 0.85), 0.11, -8.1 + random.uniform(-0.25, 0.3),
+          random.uniform(0.04, 0.09), BRAISE if random.random() < 0.55 else NOIR, (1, 0.5, 1), sub=1)
+for dx, dz, ang, y in [(-0.35, -8.05, 0.35, 0.2), (0.3, -8.12, -0.45, 0.22), (0, -7.95, 0.08, 0.33)]:
+    b_ = cyl(-7.2 + dx, y, dz, 0.11, 1.15, BOIS_F, seg=9)
+    b_.rotation_euler = (0, math.pi / 2, ang)
+for s in (-1, 1):  # chenets
+    boite(-7.2 + s * 0.75, 0.3, -7.72, 0.07, 0.6, 0.07, FER)
+    boite(-7.2 + s * 0.75, 0.17, -8.0, 0.06, 0.06, 0.6, FER)
+    boule(-7.2 + s * 0.75, 0.66, -7.72, 0.08, FER)
+for dx, dz, h in [(-0.55, -8.1, 0.75), (-0.2, -8.0, 1.15), (0.12, -8.15, 1.3), (0.42, -8.02, 0.9),
+                  (0.68, -8.12, 0.6), (-0.05, -7.9, 0.7), (0.25, -7.92, 0.55), (-0.4, -7.95, 0.5)]:
+    flamme(-7.2 + dx, 0.18, dz, h)
+obstacle(-7.2, -8.0, 3.7, 1.4, 3)
 TORCHES.append([-7.2, 1.2, -7.4])
 # tête de cerf
 boite(-7.2, 4.0, -8.5, 0.9, 1.0, 0.12, BOIS_F, biseau=0.2)
@@ -434,7 +528,7 @@ for x in (-1.9, 1.9):
     for z in (16.4, 19.6):
         cyl(x, 0.7, z, 0.06, 1.4, FER)
         cyl(x, 1.55, z, 0.09, 0.3, CIRE)
-        cyl(x, 1.82, z, 0.08, 0.24, FLAMME, r2=0.0, seg=6)
+        flamme(x, 1.69, z, 0.22)
         obstacle(x, z, 0.3, 0.3, 1.8)
 for x in (-5.2, 5.2):
     for z in (12.5, 17.5):
@@ -464,6 +558,7 @@ for x, z in CANDELABRES:
     boite(x, 1.75, z, 0.9, 0.07, 0.07, OR)
     for dx in (-0.4, 0, 0.4):
         cyl(x + dx, 1.95, z, 0.06, 0.32, CIRE, seg=8)
+        flamme(x + dx, 2.1, z, 0.17)
     obstacle(x, z, 0.7, 0.7, 2.2)
 torche(-29.6, -4, 1, 0); torche(-29.6, 4, 1, 0)
 
@@ -482,10 +577,6 @@ boite(28.2, 1.43, 0, 1.5, 0.08, 3.6, ROUGE)
 obstacle(28.2, 0, 1.5, 3.6, 1.5)
 RELIQUE = [26.6, 0]
 boite(29.5, 3.4, 0, 0.1, 2.0, 0.22, OR); boite(29.5, 3.9, 0, 0.1, 0.22, 1.1, OR)
-for z in (-5.5, 5.5):
-    vitrail(29.55, z, horiz=False)
-for x in (16, 21, 26):
-    vitrail(x, -8.55); vitrail(x, 8.55)
 torche(29.6, -2.8, -1, 0); torche(29.6, 2.8, -1, 0); torche(12.4, -4, 1, 0)
 
 # Cave à sang (nord-ouest)
@@ -515,39 +606,50 @@ torche(-11.6, -22, 1, 0); torche(11.6, -22, -1, 0); torche(-11.6, -13, 1, 0); to
 torche(12.4, -23, 1, 0); torche(29.6, -11, -1, 0)
 
 # ---------------------------------------------------------------- GOTHIQUE
-LUEUR = mat("vitre_rouge", (230, 34, 30), 0.3, 0, 1.7)
+LUEUR = mat("verre_rouge", (230, 34, 30), 0.25, 0, 1.7)
+VITRAUX = mat("verre_vitrail", (90, 70, 170), 0.25, 0, 1.6)
 RESEAU = mat("reseau", (38, 30, 40), 0.7)
 ARDOISE = mat("ardoise", (38, 34, 58), 0.55, 0.2)
 FACADE = mat("facade", (78, 68, 86), 0.9)
+ENCADREMENT = mat("facade_taille", (104, 92, 108), 0.85)
 
 
-def ogive(x, y, z, larg, haut, axe="z", sens=1, m=None, cadre=True):
-    """Fenêtre en arc brisé, plaquée sur un plan ; axe = normale."""
-    def pt(u, v, d=0.0):
+def ogive(x, y, z, larg, haut, axe="z", sens=1, m=None, pierre=None):
+    """Fenêtre en arc brisé posée sur un mur ; axe = normale, sens = vers où elle regarde."""
+    def pos(u, v, d):
         return (x + u, y + v, z + d * sens) if axe == "z" else (x + d * sens, y + v, z + u)
-    l, naissance = larg / 2, haut * 0.62
-    fleche = haut - naissance
-    contour = [(-l, 0), (l, 0), (l, naissance)]
-    contour += [(l * (1 - t ** 1.6), naissance + fleche * t) for t in (0.3, 0.55, 0.8)]
-    contour += [(0, haut)]
-    contour += [(-l * (1 - t ** 1.6), naissance + fleche * t) for t in (0.8, 0.55, 0.3)]
-    contour += [(-l, naissance)]
-    pts = [pt(u, v) for u, v in contour]
-    poly(pts if (axe == "z") == (sens > 0) else pts[::-1], m or LUEUR)
-
-    def barre(a, b, e):
-        (u0, v0), (u1, v1) = a, b
-        n = math.hypot(u1 - u0, v1 - v0) or 1
-        du, dv = -(v1 - v0) / n * e, (u1 - u0) / n * e
-        q = [pt(u0 + du, v0 + dv, 0.04), pt(u0 - du, v0 - dv, 0.04),
-             pt(u1 - du, v1 - dv, 0.04), pt(u1 + du, v1 + dv, 0.04)]
-        poly(q if (axe == "z") != (sens > 0) else q[::-1], RESEAU)
-    if cadre:
-        for i, a in enumerate(contour):
-            barre(a, contour[(i + 1) % len(contour)], larg * 0.06)
-    barre((0, 0), (0, haut), larg * 0.035)
-    barre((-l, naissance), (l, naissance), larg * 0.03)
-    barre((-l, naissance * 0.5), (l, naissance * 0.5), larg * 0.025)
+    pierre = pierre or PIERRES[2]
+    l, naissance = larg / 2, haut * 0.6
+    montee = haut - naissance
+    arc, _ = arc_brise(l, montee, 8)
+    contour = ([(-l, 0), (l, 0)] + [(u, naissance + v) for u, v in arc] +
+               [(-u, naissance + v) for u, v in arc[-2::-1]])
+    poly([pos(u, v, 0.0) for u, v in contour], m or LUEUR)
+    bord = max(0.14, larg * 0.14)
+    for s in (-1, 1):  # piédroits harpés
+        n = max(3, round(naissance / 0.42))
+        for r in range(n):
+            e = bord * (1.45 if r % 2 else 1.0)
+            h = naissance / n
+            u0, u1 = s * l, s * (l + e)
+            prisme([(u0, r * h + 0.008), (u1, r * h + 0.008), (u1, (r + 1) * h - 0.008),
+                    (u0, (r + 1) * h - 0.008)], pos, -0.04, 0.2, pierre)
+    claveaux(pos, l, naissance, montee, bord * 1.2, -0.04, 0.2, pierre, n=5)
+    appui = [(-l - bord * 1.7, -bord), (l + bord * 1.7, -bord), (l + bord * 1.7, 0.02), (-l - bord * 1.7, 0.02)]
+    prisme(appui, pos, -0.04, 0.34, pierre)
+    # remplage : meneau, deux lancettes et un oculus
+    e = max(0.035, larg * 0.035)
+    prisme([(-e, 0), (e, 0), (e, naissance), (-e, naissance)], pos, 0.01, 0.1, pierre)
+    sous = l / 2
+    for c in (-sous, sous):
+        claveaux(lambda u, v, d, c=c: pos(c + u, v, d), sous - e, naissance - sous * 0.55,
+                 sous * 1.25, e * 1.6, 0.01, 0.09, pierre, n=4)
+    rr, yo = min(montee * 0.24, l * 0.34), naissance + montee * 0.47
+    for i in range(12):
+        a0, a1 = i / 12 * math.tau, (i + 1) / 12 * math.tau
+        prisme([(rr * math.cos(a0), yo + rr * math.sin(a0)), (rr * math.cos(a1), yo + rr * math.sin(a1)),
+                ((rr + e * 1.5) * math.cos(a1), yo + (rr + e * 1.5) * math.sin(a1)),
+                ((rr + e * 1.5) * math.cos(a0), yo + (rr + e * 1.5) * math.sin(a0))], pos, 0.01, 0.09, pierre)
 
 
 def rosace(x, y, z, r):
@@ -572,7 +674,7 @@ def fleche(x, z, base, r, h, fenetres=3):
         a = i * math.pi / 2 + math.pi / 4
         cyl(x + r * math.cos(a), base + 1.6, z + r * math.sin(a), r * 0.2, 2.6, ARDOISE, r2=0.0, seg=6)
     for k in range(fenetres):
-        ogive(x, base - 3.2 - k * 4.2, z + r * 0.93 + 0.03, r * 0.55, 2.4)
+        ogive(x, base - 3.2 - k * 4.2, z + r * 0.93 + 0.03, r * 0.55, 2.4, pierre=ENCADREMENT)
 
 
 def cathedrale():
@@ -583,12 +685,12 @@ def cathedrale():
     for s in (-1, 1):
         boite(s * 4.3, 20.6, 0.15, 12.6, 0.45, 0.4, ARDOISE).rotation_euler.y = s * math.atan2(9, 8.5)
     rosace(0, 12.2, 0.1, 2.7)
-    ogive(0, 0, 0.08, 3.4, 6.5)
-    ogive(0, 17.0, 0.08, 1.6, 4.2)
+    ogive(0, 0, 0.08, 3.4, 6.5, pierre=ENCADREMENT)
+    ogive(0, 17.0, 0.08, 1.6, 4.2, pierre=ENCADREMENT)
     for x in (-5.6, -3.2, 3.2, 5.6):
-        ogive(x, 2.0, 0.08, 1.5, 5.6)
+        ogive(x, 2.0, 0.08, 1.5, 5.6, pierre=ENCADREMENT)
     for x in (-5.4, 5.4):
-        ogive(x, 9.4, 0.08, 1.9, 5.2)
+        ogive(x, 9.4, 0.08, 1.9, 5.2, pierre=ENCADREMENT)
     for x in (-8.2, -6.6, -2.1, 2.1, 6.6, 8.2):
         boite(x, 7, 0.45, 0.55, 14, 0.9, FACADE, biseau=0.08)
         cyl(x, 15.6, 0.45, 0.42, 3.2, ARDOISE, r2=0.0, seg=6)
@@ -598,12 +700,19 @@ def cathedrale():
         boite(s * 14, 5, -4, 6, 10, 3, FACADE)
         poly([(s * 11, 10, -2.45), (s * 17, 10, -2.45), (s * 14, 14, -2.45)][::s], ARDOISE)
         for x in (12.6, 14, 15.4):
-            ogive(s * x, 2.6, -2.45, 0.85, 4.6)
+            ogive(s * x, 2.6, -2.45, 0.85, 4.6, pierre=ENCADREMENT)
     fleche(0, -7, 24, 1.8, 14, 1)
     neufs = [o for o in bpy.context.scene.collection.objects if o not in avant]
     return joindre(neufs, "cathedrale")
 
 
+# vitraux de la chapelle
+for z in (-5.7, 5.7):
+    ogive(29.57, 1.3, z, 1.4, 3.1, "x", -1, m=VITRAUX)
+for x in (16, 21, 26):
+    if x != 21:  # au nord, x = 21 est le passage
+        ogive(x, 1.3, -8.57, 1.4, 3.1, m=VITRAUX)
+    ogive(x, 1.3, 8.57, 1.4, 3.1, sens=-1, m=VITRAUX)
 # fenêtres gothiques sur les faces intérieures
 for x in (-9.6, 9.6):
     ogive(x, 1.3, -8.55, 1.2, 3.3)
@@ -863,7 +972,7 @@ exporter(cath, "cathedrale.glb", normales=False)
 with open(os.path.join(SORTIE, "niveau.json"), "w") as f:
     json.dump({"murs": MURS, "obstacles": OBSTACLES, "torches": TORCHES,
                "cercueil": CERCUEIL, "lutrin": LUTRIN, "candelabres": CANDELABRES,
-               "relique": RELIQUE, "gouffre": GOUFFRE, "objets": OBJETS}, f, separators=(",", ":"))
+               "relique": RELIQUE, "gouffre": GOUFFRE, "objets": OBJETS, "flammes": FLAMMES}, f, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------- SCÈNE .blend
@@ -919,6 +1028,15 @@ for nom in ("vampire", "chasseur", "rat"):
         o.hide_set(True)
 placer(importer(os.path.join(SORTIE, "persos", "comte.glb")), 0, 0, 3.8, 0, [1, 1, 1])
 placer(importer(os.path.join(SORTIE, "persos", "chasseur.glb")), -3, 0, -16, math.pi / 2, [1, 1, 1])
+
+for i, (x, y, z, h) in enumerate(FLAMMES):  # pour les rendus Blender seulement
+    o = boule(x, y + h * 0.36, z, h * 0.2, FLAMME, (1, 2.0, 1), nom=f"flamme{i}")
+    for v in o.data.vertices:
+        if v.co.z > 0:
+            f = v.co.z / (h * 0.4)
+            v.co.x *= 1 - 0.7 * f
+            v.co.y *= 1 - 0.7 * f
+            v.co.z *= 1 + 0.6 * f
 
 sc = bpy.context.scene
 monde = bpy.data.worlds.new("nuit")
