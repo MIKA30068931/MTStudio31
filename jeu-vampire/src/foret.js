@@ -265,6 +265,11 @@ export function creerForet(scene, modeles, gouffre, leger) {
   };
 
   const ecorce = new THREE.MeshStandardMaterial({ map: photo(ecorceT, true), normalMap: photo(ecorceN), roughness: 1 });
+  ecorce.onBeforeCompile = (sh) => { // un tronc collé à la caméra ne doit pas boucher la vue
+    sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > smoothstep(1., 2.8, length(vViewPosition))) discard;`);
+  };
+  ecorce.customProgramCacheKey = () => 'ecorce';
   const aiguilles = balancer(new THREE.MeshLambertMaterial({ map: textureBranche(), color: 0xd8f0e0, alphaTest: 0.4, side: THREE.DoubleSide }), '.07');
   const essences = [
     { h: 15, r: 0.36, pieces: [[fut(15, 0.36), ecorce], [sapin(15, 3.7, 15), aiguilles]], lot: [] },

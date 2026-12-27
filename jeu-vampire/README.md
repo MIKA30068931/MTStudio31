@@ -51,6 +51,7 @@ que le vol consomme. En chauve-souris, on survole librement les murs, la forêt 
 - `assets/chateau.blend` : la scène, à ouvrir dans Blender (le script la régénère et écrase les retouches manuelles).
 - `src/jeu.js` : règles, défis, commandes. `src/page.html` : interface.
 - `src/foret.js` : relief, arbres, sentiers, cimetière. `src/faune.js` : comportement des animaux.
+- `src/pelage.js` : poils des animaux, en couches orientées. `blender/affiner_animaux.py` : corps lissé, robe et sens du poil, à partir de `blender/animaux_source/` (`npm run animaux`, avec le `python` où `bpy` est installé).
 - `src/flammes.js` : flammes animées des torches, bougies et de la cheminée.
 - `src/modeles.js` : chargement des modèles réalistes et animations.
 - `src/ambiance.js` : ciel, lune, cathédrale, écran titre, textures et halos.

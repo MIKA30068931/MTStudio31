@@ -927,7 +927,7 @@ async function demarrer() {
   ambiance3d.portrait(habiller(creerPerso(modelesReels.comte)), $('portrait'));
   foret = creerForet(scene, modelesReels, niveau.gouffre, matchMedia('(pointer: coarse)').matches);
   faune = creerFaune(scene, modelesReels, (x, z) => bloque(x, z, 0.6) || horsLimites(x, z) ||
-    (x > -34 && x < 34 && z > -31 && z < 25));
+    (x > -34 && x < 34 && z > -31 && z < 25), matchMedia('(pointer: coarse)').matches);
   biblio.init();
   gardes.init();
   chapelle.init();
@@ -940,6 +940,8 @@ async function demarrer() {
   // accès pour les tests automatiques
   window.__jeu = { scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, faune, solY, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
   requestAnimationFrame(boucle);
+  // le pelage se prépare pendant que l'écran titre est affiché
+  setTimeout(() => rendu.compileAsync(faune.groupe, camera, scene).catch(() => {}), 400);
 }
 demarrer().catch((e) => {
   console.error(e);

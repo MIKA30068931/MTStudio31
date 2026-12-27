@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { creerPerso } from './modeles.js';
 import { solY } from './foret.js';
+import { preparerPelage, poserPoils } from './pelage.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const ESPECES = {
@@ -11,52 +12,27 @@ const ESPECES = {
   loup: { nom: 'Un loup', nb: 4, echelle: 0.33, sang: 30, fuite: 6.4, pas: 1.4, foulee: 6 },
 };
 
-/** Pelage : variations de teinte fines, collées au corps de l'animal. */
-function pelage(m) {
-  m.metalness = 0;
-  m.roughness = 1;
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'varying vec3 vPoil;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPoil = position;');
-    sh.fragmentShader = `varying vec3 vPoil;
-      float hp(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-      float bp(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-        return mix(mix(mix(hp(i), hp(i+vec3(1,0,0)), f.x), mix(hp(i+vec3(0,1,0)), hp(i+vec3(1,1,0)), f.x), f.y),
-          mix(mix(hp(i+vec3(0,0,1)), hp(i+vec3(1,0,1)), f.x), mix(hp(i+vec3(0,1,1)), hp(i+vec3(1,1,1)), f.x), f.y), f.z); }
-      ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 q = vPoil * ECHELLE;
-      float poil = bp(q * 95.) * .55 + bp(q * 48.) * .45;
-      diffuseColor.rgb *= .62 + .6 * poil + .22 * (bp(q * 7.) - .5);`);
-    sh.fragmentShader = sh.fragmentShader.replace('ECHELLE', m.userData.echelle);
-  };
-  m.customProgramCacheKey = () => `pelage${m.userData.echelle}`;
-}
-
-export function creerFaune(scene, modeles, interdit) {
+export function creerFaune(scene, modeles, interdit, leger) {
   const anneau = new THREE.RingGeometry(0.8, 0.9, 28).rotateX(-Math.PI / 2);
-  const liste = [];
+  const liste = [], groupe = new THREE.Group();
+  groupe.visible = false;
+  scene.add(groupe);
 
   for (const [type, e] of Object.entries(ESPECES)) {
     const gltf = modeles[type];
-    gltf.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-      o.geometry.computeBoundingBox();
-      const t = o.geometry.boundingBox.getSize(new THREE.Vector3());
-      if (!o.material.userData.echelle) {
-        o.material = o.material.clone();
-        o.material.userData.echelle = (1 / Math.max(t.x, t.y, t.z)).toFixed(6);
-        pelage(o.material);
-      }
-    });
+    const poils = preparerPelage(gltf);
     for (let i = 0; i < e.nb; i++) {
       const perso = creerPerso(gltf);
       const corps = perso.o.children[0];
-      corps.scale.multiplyScalar(e.echelle);
+      const densite = poserPoils(corps, poils, leger ? 10 : 18);
+      corps.scale.multiplyScalar(e.echelle * rand(0.93, 1.06));
+      corps.traverse((o) => { if (o.isMesh && o.material !== poils) o.castShadow = true; });
       const signe = new THREE.Mesh(anneau, new THREE.MeshBasicMaterial({ color: 0xff3040, transparent: true, opacity: 0, depthWrite: false }));
       signe.position.y = 0.2;
       perso.o.add(signe);
-      scene.add(perso.o);
-      const a = { ...e, type, perso, signe, x: 0, y: 0, z: 0, cap: rand(0, 6.28), fuite: 0, course: e.fuite, souffle: 5, t: 0, etat: 'Idle', mort: false, vu: true };
+      groupe.add(perso.o);
+      densite(99);
+      const a = { ...e, type, perso, densite, signe, x: 0, y: 0, z: 0, cap: rand(0, 6.28), fuite: 0, course: e.fuite, souffle: 5, t: 0, etat: 'Idle', mort: false, vu: true };
       liste.push(a);
       placer(a, 0, 0, 0);
     }
@@ -73,7 +49,7 @@ export function creerFaune(scene, modeles, interdit) {
   }
 
   return {
-    liste,
+    liste, groupe,
     mordre(J) {
       let proche = null, d0 = 2.4;
       for (const a of liste) {
@@ -87,6 +63,7 @@ export function creerFaune(scene, modeles, interdit) {
       return proche;
     },
     maj(dt, J, vitesse) {
+      groupe.visible = true;
       const haut = J.y - solY(J.x, J.z);
       const portee = J.chauve ? (haut > 4 ? 0 : 5) : vitesse > 6 ? 15 : vitesse ? 8 : 3;
       for (const a of liste) {
@@ -98,7 +75,7 @@ export function creerFaune(scene, modeles, interdit) {
           if (a.t <= 0) placer(a, J.x, J.z, 45); // un autre animal arrive plus loin
         } else {
           let v = 0;
-          if (d < portee) a.fuite = 3;
+          if (d < portee && !this.calme) a.fuite = 3;
           if (a.fuite > 0) {
             a.fuite -= dt;
             a.souffle = Math.max(0, a.souffle - dt);
@@ -131,6 +108,7 @@ export function creerFaune(scene, modeles, interdit) {
         o.position.set(a.x, a.y, a.z);
         o.rotation.y += Math.atan2(Math.sin(a.cap - o.rotation.y), Math.cos(a.cap - o.rotation.y)) * Math.min(1, dt * 9);
         o.visible = d < 95;
+        a.densite(J.dehors ? Math.hypot(d, Math.max(0, haut)) : 99);
         if (d < 70) a.perso.mixer.update(dt);
       }
     },

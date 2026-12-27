@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node construire_jeu.mjs",
-    "persos": "cd personnages && ARA3D_TELEMETRY=0 ara3d export --params comte.json --animations idle,walk,run,punch --out ../brut && ARA3D_TELEMETRY=0 ara3d export --params chasseur.json --animations idle,walk,death_backward --out ../brut && cd .. && node outils/optimiser.mjs brut/comte.glb assets/persos/comte.glb 40000 1024 comte && node outils/optimiser.mjs brut/chasseur.glb assets/persos/chasseur.glb 22000 512 chasseur"
+    "persos": "cd personnages && ARA3D_TELEMETRY=0 ara3d export --params comte.json --animations idle,walk,run,punch --out ../brut && ARA3D_TELEMETRY=0 ara3d export --params chasseur.json --animations idle,walk,death_backward --out ../brut && cd .. && node outils/optimiser.mjs brut/comte.glb assets/persos/comte.glb 40000 1024 comte && node outils/optimiser.mjs brut/chasseur.glb assets/persos/chasseur.glb 22000 512 chasseur",
+    "animaux": "mkdir -p brut && for a in cerf biche loup renard; do node outils/greffer_animaux.mjs extraire blender/animaux_source/$a.glb brut/$a.json; done && python blender/affiner_animaux.py brut && for a in cerf biche loup renard; do node outils/greffer_animaux.mjs greffer blender/animaux_source/$a.glb brut/${a}_affine.json assets/foret/$a.glb; done"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
