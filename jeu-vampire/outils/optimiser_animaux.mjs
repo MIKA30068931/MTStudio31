@@ -1,0 +1,10 @@
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { dedup, prune, resample, quantize, dequantize, weld } from '@gltf-transform/functions'; import { MeshoptDecoder } from 'meshoptimizer'; import { statSync } from 'node:fs';
+const [src, dst] = process.argv.slice(2); await MeshoptDecoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+const doc = await io.read(src);
+for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === 'EXT_meshopt_compression') e.dispose();
+for (const a of doc.getRoot().listAnimations()) if (!['Idle', 'Eating', 'Walk', 'Gallop', 'Death'].includes(a.getName())) a.dispose();
+for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) p.setAttribute('NORMAL', null);
+await doc.transform(dequantize(), prune(), weld(), dedup(), resample({ tolerance: 2e-3 }), prune(), quantize());
+await io.write(dst, doc); console.log(dst.split('/').pop(), statSync(dst).size >> 10, 'Ko');

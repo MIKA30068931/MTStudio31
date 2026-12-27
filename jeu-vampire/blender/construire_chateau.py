@@ -302,9 +302,9 @@ def mur(ax, az, bx, bz, porte=False):
 mur(-30, -27, -12, -27); mur(-12, -27, 12, -27); mur(12, -27, 30, -27)
 mur(-30, -9, -12, -9, True); mur(-12, -9, 12, -9, True); mur(12, -9, 30, -9, True)
 mur(-30, 9, -12, 9); mur(-12, 9, 12, 9, True); mur(12, 9, 30, 9)
-mur(-7, 21, 7, 21); mur(-7, 9, -7, 21); mur(7, 9, 7, 21)
+mur(-7, 21, 7, 21, True); mur(-7, 9, -7, 21); mur(7, 9, 7, 21)
 for x in (-30, 30):
-    mur(x, -27, x, -9); mur(x, -9, x, 9)
+    mur(x, -27, x, -9); mur(x, -9, x, 9, x < 0)  # grande porte à l'ouest
 for x in (-12, 12):
     mur(x, -27, x, -9, True); mur(x, -9, x, 9, True)
 
@@ -338,6 +338,10 @@ for c in CORNICHES:
     dallage(*c)
 GOUFFRE = [16, -27, 30, -13]
 boite(23, -6.2, -20, 14, 0.2, 14, mat("abime", (8, 14, 30), 0.1))
+for x in (15.9, 30.1):  # parois
+    boite(x, -3.25, -20, 0.2, 6.3, 14.4, MOELLON)
+for z in (-27.1, -12.9):
+    boite(23, -3.25, z, 14.4, 6.3, 0.2, MOELLON)
 for _ in range(26):
     x, z = random.uniform(17, 29), random.uniform(-26, -14)
     h = random.uniform(1.5, 4.5)
@@ -504,7 +508,7 @@ lustre(0, -2); lustre(0, 5)
 
 # Crypte : cercueil, tombeaux, bougies
 CERCUEIL = [0, 18]
-boite(0, 0.2, 18, 3.0, 0.4, 4.0, PIERRES[2], biseau=0.08)
+boite(0, 0.2, 18, 2.0, 0.4, 3.1, PIERRES[2], biseau=0.08)
 
 
 def hexa(y, h, ech, m):
@@ -524,8 +528,8 @@ def hexa(y, h, ech, m):
 hexa(0.4, 0.65, 1.0, BOIS_F)
 hexa(1.05, 0.06, 0.82, ROUGE)
 obstacle(0, 18, 1.6, 2.9, 1.1)
-for x in (-1.9, 1.9):
-    for z in (16.4, 19.6):
+for x in (-2.6, 2.6):
+    for z in (16.4, 19.2):
         cyl(x, 0.7, z, 0.06, 1.4, FER)
         cyl(x, 1.55, z, 0.09, 0.3, CIRE)
         flamme(x, 1.69, z, 0.22)
@@ -604,6 +608,60 @@ torche(-11.6, -22, 1, 0); torche(11.6, -22, -1, 0); torche(-11.6, -13, 1, 0); to
 
 # Cour aux corneilles (nord-est)
 torche(12.4, -23, 1, 0); torche(29.6, -11, -1, 0)
+
+# ---------------------------------------------------------------- MOBILIER
+PI = math.pi
+# grande salle
+objet3d("ornate_mirror_01", -11.52, 2.4, -6, PI / 2, 2.6)
+objet3d("vintage_grandfather_clock_01", 11.3, 0, -6, -PI / 2, 1.2, (0.7, 1.0, 2.6))
+for x, z, r in [(-11.2, 5.6, PI / 2), (11.2, 5.6, -PI / 2)]:
+    objet3d("GothicCommode_01", x, 0, z, r, 1.1, (0.8, 1.4, 1.3))
+    objet3d("marble_bust_01", x, 1.33, z, r, 1.3)
+# crypte
+for s in (-1, 1):
+    objet3d("treasure_chest", s * 5.6, 0, 20, PI, 1.2, (1.3, 0.8, 0.9))
+    armure(s * 3.7, 19.9, PI)
+# bibliothèque
+objet3d("vintage_grandfather_clock_01", -12.7, 0, -5.5, -PI / 2, 1.2, (0.7, 1.0, 2.6))
+objet3d("GothicCabinet_01", -12.95, 0, 5.5, -PI / 2, 1.2, (1.5, 2.2, 2.8))
+for z in (-6.2, 6.2):
+    objet3d("lion_head", -29.1, 0.9, z, PI / 2, 2.0)
+    boite(-29.1, 0.45, z, 0.8, 0.9, 0.8, PIERRES[2], biseau=0.06)
+    obstacle(-29.1, z, 0.9, 0.9, 1.6)
+# salle des gardes
+for x in (-1.7, 1.7):
+    objet3d("kite_shield", x, 3.4, -26.45, 0, 1.3)
+for z in (-18, -15.5):
+    if z != -18:  # z = -18 est le passage
+        objet3d("kite_shield", -11.5, 3.2, z, PI / 2, 1.3)
+        objet3d("kite_shield", 11.5, 3.2, z, -PI / 2, 1.3)
+# chapelle
+for z in (-1.2, 1.2):
+    objet3d("brass_candleholders", 28.2, 1.47, z, -PI / 2, 1.1)
+for z in (-3.6, 3.6):
+    armure(28.6, z, -PI / 2)
+# cave
+objet3d("treasure_chest", -19, 0, -26, 0, 1.3, (1.4, 0.8, 1.4))
+
+
+# ---------------------------------------------------------------- SORTIES
+def herse(x, z, horiz=True):
+    """Herse relevée dans l'arc d'une porte, pointes vers le bas."""
+    for i in range(-5, 6):
+        c = i * 0.3
+        px, pz = (x + c, z) if horiz else (x, z + c)
+        boite(px, 3.85, pz, 0.07, 1.3, 0.07, FER)
+        cyl(px, 3.14, pz, 0.0, 0.14, FER, r2=0.05, seg=4)
+    for y in (3.45, 3.85, 4.2):
+        boite(x, y, z, 3.4 if horiz else 0.08, 0.07, 0.08 if horiz else 3.4, FER)
+
+
+herse(0, 21)
+herse(-30, 0, horiz=False)
+for x in (-2.75, 2.75):
+    torche(x, 21.4, 0, 1)
+for z in (-2.75, 2.75):
+    torche(-30.4, z, -1, 0)
 
 # ---------------------------------------------------------------- GOTHIQUE
 LUEUR = mat("verre_rouge", (230, 34, 30), 0.25, 0, 1.7)
@@ -702,6 +760,16 @@ def cathedrale():
         for x in (12.6, 14, 15.4):
             ogive(s * x, 2.6, -2.45, 0.85, 4.6, pierre=ENCADREMENT)
     fleche(0, -7, 24, 1.8, 14, 1)
+    boite(0, 6.5, -16, 11, 13, 25, FACADE)
+    prisme([(-6.2, 12.8), (6.2, 12.8), (0, 20)], lambda u, v, d: (u, v, d), -29, -3.5, ARDOISE)
+    cyl(0, 6.5, -28.5, 5.5, 13, FACADE, seg=10)
+    cyl(0, 15.4, -28.5, 6.1, 5, ARDOISE, r2=0.05, seg=10)
+    for s in (-1, 1):
+        for z in (-8.5, -13.5, -18.5, -23.5):
+            ogive(s * 5.54, 2.2, z, 1.7, 7.5, "x", s, pierre=ENCADREMENT)
+        for z in (-6, -11, -16, -21, -26):
+            boite(s * 6.2, 5, z, 1.5, 10, 0.8, FACADE, biseau=0.08)
+            cyl(s * 6.5, 11.2, z, 0.45, 2.6, ARDOISE, r2=0.0, seg=6)
     neufs = [o for o in bpy.context.scene.collection.objects if o not in avant]
     return joindre(neufs, "cathedrale")
 
@@ -970,6 +1038,9 @@ exporter(decor_objs, "chateau.glb", normales=False)  # ombrage plat côté jeu
 exporter(perso_objs, "personnages.glb")
 exporter(cath, "cathedrale.glb", normales=False)
 with open(os.path.join(SORTIE, "niveau.json"), "w") as f:
+    manquants = [n for n in os.listdir(os.path.join(SORTIE, "objets"))
+                 if n[:-4] not in {o["id"] for o in OBJETS} | {"street_rat"}]
+    assert not manquants, f"modèles jamais posés : {manquants}"
     json.dump({"murs": MURS, "obstacles": OBSTACLES, "torches": TORCHES,
                "cercueil": CERCUEIL, "lutrin": LUTRIN, "candelabres": CANDELABRES,
                "relique": RELIQUE, "gouffre": GOUFFRE, "objets": OBJETS, "flammes": FLAMMES}, f, separators=(",", ":"))
