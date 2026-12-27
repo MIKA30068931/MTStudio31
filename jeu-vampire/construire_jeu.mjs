@@ -13,7 +13,7 @@ export default () => gunzipSync(Uint8Array.from(atob('${gzipSync(readFileSync(pa
 
 const r = await build({
   entryPoints: ['src/jeu.js'], bundle: true, minify: true, format: 'iife',
-  plugins: [gz], loader: { '.jpg': 'dataurl' }, write: false, legalComments: 'inline',
+  plugins: [gz], loader: { '.jpg': 'dataurl', '.mp3': 'binary' }, write: false, legalComments: 'inline',
 });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const page = readFileSync('src/page.html', 'utf8').replace('/*JEU*/', () => js);

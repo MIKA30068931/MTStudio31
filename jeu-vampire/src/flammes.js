@@ -5,9 +5,10 @@ const temps = { value: 0 };
 const geometrie = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
 const matieres = new Map();
 
-function matiere(couleur) {
-  if (!matieres.has(couleur)) {
-    matieres.set(couleur, new THREE.ShaderMaterial({
+function matiere(couleur, mobile) {
+  const cle = `${couleur}${mobile}`;
+  if (!matieres.has(cle)) {
+    matieres.set(cle, new THREE.ShaderMaterial({
       uniforms: { temps, teinte: { value: new THREE.Color(couleur ?? 0xff5a0a) }, coeur: { value: couleur ? 0.35 : 1 } },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `
@@ -18,7 +19,7 @@ function matiere(couleur) {
           vec3 droite = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0]));
           vec3 m = centre + droite * position.x * l + vec3(0., position.y * h, 0.);
           p = vec2(position.x, position.y);
-          g = fract(sin(dot(centre.xz + centre.y, vec2(12.9898, 78.233))) * 43758.5453) * 40.;
+          g = ${mobile ? '7.' : 'fract(sin(dot(centre.xz + centre.y, vec2(12.9898, 78.233))) * 43758.5453) * 40.'};
           gl_Position = projectionMatrix * viewMatrix * vec4(m, 1.);
         }`,
       fragmentShader: `
@@ -47,11 +48,12 @@ function matiere(couleur) {
         }`,
     }));
   }
-  return matieres.get(couleur);
+  return matieres.get(cle);
 }
 
-export function creerFlamme(hauteur, couleur) {
-  const groupe = new THREE.Group(), f = new THREE.Mesh(geometrie, matiere(couleur));
+/** mobile : flamme portée, dont le dessin ne dépend pas de l'endroit où elle se trouve. */
+export function creerFlamme(hauteur, couleur, mobile = false) {
+  const groupe = new THREE.Group(), f = new THREE.Mesh(geometrie, matiere(couleur, mobile));
   f.scale.set(hauteur * 0.8, hauteur * 1.3, 1);
   f.frustumCulled = false;
   groupe.add(f);

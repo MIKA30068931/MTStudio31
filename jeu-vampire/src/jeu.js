@@ -8,6 +8,9 @@ import { creerAmbiance, texturer } from './ambiance.js';
 import { creerFlamme, animerFlammes } from './flammes.js';
 import { creerForet, solY, horsLimites, tronc } from './foret.js';
 import { creerFaune } from './faune.js';
+import { creerChasseurs, VUE, DEMI } from './chasseurs.js';
+import { creerSons } from './sons.js';
+import { sauvegarde } from './sauvegarde.js';
 import { chargerModeles, poserObjets, creerPerso } from './modeles.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,47 +44,21 @@ const aura = new THREE.PointLight(0xc9b8ff, 6, 7, 1.5);
 scene.add(aura);
 
 // ------------------------------------------------------------------ son
-let audio = null, muet = false;
-function son(freq, duree = 0.15, type = 'sine', vol = 0.12, glisse = 0, delai = 0) {
-  if (!audio || muet) return;
-  const t = audio.currentTime + delai;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  if (glisse) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + glisse), t + duree);
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + duree);
-  o.connect(g).connect(audio.destination);
-  o.start(t);
-  o.stop(t + duree);
-}
+const sons = creerSons();
 const SONS = {
-  morsure: () => { son(180, 0.25, 'sawtooth', 0.2, -130); son(90, 0.3, 'square', 0.1, -40, 0.05); },
-  gain: () => [440, 554, 659].forEach((f, i) => son(f, 0.25, 'triangle', 0.15, 0, i * 0.08)),
-  sceau: () => [220, 330, 440, 660, 880].forEach((f, i) => son(f, 0.7, 'triangle', 0.14, 0, i * 0.11)),
-  mal: () => son(130, 0.35, 'sawtooth', 0.2, -80),
-  chauve: () => { son(1800, 0.08, 'square', 0.05, 900); son(2200, 0.08, 'square', 0.05, -600, 0.09); },
-  note: (i) => son([294, 370, 440, 587][i], 0.4, 'triangle', 0.2),
+  morsure: () => { sons.jouer('morsure'); sons.jouer('boire', { delai: 0.22 }); },
+  gain: () => sons.jouer('cloche', { vol: 0.5, vitesse: 1.7 }),
+  boire: () => sons.jouer('boire', { vitesse: 0.85 }),
+  sceau: () => { sons.jouer('cloche', { vitesse: 0.62 }); [0, 1, 2, 3].forEach((i) => sons.jouer('note', { i, vitesse: 1, delai: 0.15 + i * 0.16 })); },
+  mal: () => { sons.jouer('coup'); sons.jouer('souffle', { vol: 0.7, vitesse: 0.85, delai: 0.05 }); },
+  brule: () => sons.jouer('brule'),
+  chauve: () => { sons.jouer('envol'); sons.jouer('siffle', { vol: 0.5, vitesse: 0.7 }); },
+  note: (i) => sons.jouer('note', { i, vitesse: 1 }),
 };
-function musique() {
-  if (audio) return;
-  audio = new (window.AudioContext || window.webkitAudioContext)();
-  const g = audio.createGain();
-  g.gain.value = 0.05;
-  g.connect(audio.destination);
-  for (const f of [55, 55.4, 82.5]) {
-    const o = audio.createOscillator();
-    o.type = 'triangle';
-    o.frequency.value = f;
-    o.connect(g);
-    o.start();
-  }
-  setInterval(() => {
-    if (J.dehors && Math.random() < 0.4) { // loup au loin ou chouette
-      if (Math.random() < 0.5) { son(330, 0.9, 'sine', 0.035, 190); son(520, 2.2, 'sine', 0.035, -170, 0.8); }
-      else { son(390, 0.25, 'sine', 0.04, -20); son(370, 0.7, 'sine', 0.04, -40, 0.45); }
-    } else if (Math.random() < 0.35) son(rand(280, 420), 2.5, 'sine', 0.02, -90);
-  }, 4000);
+function couperSon(oui) {
+  sons.couper(oui);
+  sauvegarde.muet = oui;
+  $('b-son').classList.toggle('coupe', oui);
 }
 
 // ------------------------------------------------------------------ interface
@@ -103,7 +80,7 @@ const SALLES = {
   cour: { nom: 'La Cour aux Corneilles', r: [12, -27, 30, -9] },
 };
 const DEHORS = {
-  foret: { nom: 'La Forêt de Glencairn', texte: 'Traquez cerfs, biches, renards et loups : leur sang vous nourrit. Approchez sans courir, ou fondez sur eux depuis le ciel (F).' },
+  foret: { nom: 'La Forêt de Glencairn', texte: 'Traquez cerfs, biches et renards sans courir. Méfiez-vous des meutes de loups et des chasseurs à la torche : l’envol (F) vous sauve.' },
   ciel: { nom: 'Le Ciel de Glencairn', texte: '' },
 };
 const DEFIS = {
@@ -117,6 +94,7 @@ const ORDRE = Object.keys(DEFIS);
 const J = {
   x: 0, z: 15, angle: Math.PI, sang: 100, chauve: false, y: 0,
   sceaux: new Set(), temps: 0, alt: 0, vy: 0, dehors: false, proies: 0, actif: false, fini: false, chutes: 0,
+  sol: [0, 15], // dernier endroit sûr, pour la sauvegarde
 };
 let salle = 'crypte';
 const dans = (p, [x0, z0, x1, z1]) => p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1;
@@ -153,7 +131,7 @@ function vue(a, b) { // ligne de vue dégagée (murs et piliers)
 
 // ------------------------------------------------------------------ modèles
 let modeles = {};
-let vampire, chauve, comte, foret, faune;
+let vampire, chauve, comte, foret, faune, chasseurs;
 const lustres = [], meubles = [];
 const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 32),
   new THREE.MeshBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.28, depthWrite: false }));
@@ -194,6 +172,7 @@ function gagner(id) {
   message(`Sceau obtenu : ${DEFIS[id].nom} !  ` +
     (reste ? `Encore ${reste}.` : 'Retournez à votre cercueil dans la crypte avant l’aube.'), 5);
   majSceaux();
+  sauver();
 }
 function blesser(n, texte) {
   J.sang -= n;
@@ -390,6 +369,7 @@ const gardes = {
       if (g.alerte > 0.35) {
         g.alerte = 0;
         this.immunite = 2;
+        sons.jouer('lame');
         blesser(30, 'Repéré ! Le chasseur brandit son pieu…');
         J.x = 0; J.z = -7; J.chauve = false;
         this.reinit();
@@ -411,6 +391,7 @@ const gardes = {
     g.perso.jouer('Death', 1.3, true);
     eclat(p.x, 1.6, p.z);
     SONS.morsure();
+    sons.jouer('souffle', p);
     J.sang = Math.min(100, J.sang + 20);
     if (this.liste.every((h) => h.mort)) gagner('gardes');
     else message('Délicieux. Au suivant.');
@@ -454,7 +435,7 @@ const chapelle = {
       r.g.position.set(r.x, 0, Math.sin(J.temps * r.vit + r.phase) * r.amp);
       if (!fait && salle === 'chapelle' && dist(r.g.position, J) < 1.25) {
         J.sang -= 38 * dt;
-        if (this.brule <= 0) { this.brule = 0.6; SONS.mal(); message('La lumière vous consume !', 1.2); }
+        if (this.brule <= 0) { this.brule = 0.6; SONS.brule(); message('La lumière vous consume !', 1.2); }
         eclat(J.x, 1.5, J.z, 0xffa030, 1);
       }
     }
@@ -521,13 +502,13 @@ function agir() {
   if (J.y > solY(J.x, J.z) + 1) return; // en pleine chute
   J.morsure = 0.55;
   for (const d of defis) if (d.action()) return;
-  if (J.dehors) { mordreAnimal(); return; }
+  if (J.dehors) { if (!mordreChasseur()) mordreAnimal(); return; }
   const c = coupes.find((k) => k.o.visible && dist(k.o.position, J) < 2);
   if (c) {
     c.o.visible = false;
     c.t = 30;
     J.sang = Math.min(100, J.sang + 30);
-    SONS.gain();
+    SONS.boire();
     message('Le sang réchauffe vos veines (+30).', 2);
     return;
   }
@@ -535,6 +516,16 @@ function agir() {
     if (J.sceaux.size === ORDRE.length) victoire();
     else message(`Il vous manque ${ORDRE.length - J.sceaux.size} sceau(x) avant de vous reposer.`);
   }
+}
+function mordreChasseur() {
+  const c = chasseurs.mordre(J);
+  if (!c || c === true) return c;
+  J.proies++;
+  J.sang = Math.min(100, J.sang + 40);
+  eclat(c.x, c.y + 1.5, c.z);
+  SONS.morsure();
+  message('Le chasseur devient la proie (+40).', 2.5);
+  return true;
 }
 function mordreAnimal() {
   const a = faune.mordre(J);
@@ -573,11 +564,21 @@ function chuter() {
 function torpeur() {
   J.sang = 60; J.chauve = false; J.x = 0; J.z = 15; J.y = 0; J.vy = 0; J.chutes++;
   cave.vider(); biblio.manche = 0; cour.reinit();
+  faune.oublier(); chasseurs.oublier();
   if (!J.sceaux.has('gardes')) gardes.reinit();
   message('Vous tombez en torpeur… et vous réveillez près de votre cercueil. Vos sceaux sont intacts.', 5);
 }
+function sauver() {
+  if (!J.actif) return;
+  const sur = !J.chauve && J.y === solY(J.x, J.z) && !bloque(J.x, J.z, 0.45) && !dans(J, niveau.gouffre);
+  if (sur) J.sol = [J.x, J.z];
+  sauvegarde.ecrire(J);
+}
+addEventListener('pagehide', sauver);
+document.addEventListener('visibilitychange', () => { if (document.hidden) sauver(); });
 function victoire() {
   J.actif = false; J.fini = true;
+  sauvegarde.effacer();
   SONS.sceau();
   const m = Math.floor(J.temps / 60), s = String(Math.floor(J.temps % 60)).padStart(2, '0');
   $('titre-ecran').textContent = 'Le Comte repose en paix';
@@ -602,7 +603,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'KeyE' || (e.code === 'Space' && !J.chauve)) agir();
   if (e.code === 'KeyF') transformer();
-  if (e.code === 'KeyM') muet = !muet;
+  if (e.code === 'KeyM') couperSon(!sons.muet);
 });
 addEventListener('keyup', (e) => touches.delete(e.code));
 addEventListener('blur', () => touches.clear());
@@ -640,16 +641,36 @@ for (const [id, code] of [['b-monter', 'Space'], ['b-descendre', 'KeyC']]) {
 $('b-vol').addEventListener('pointerdown', (e) => { e.preventDefault(); transformer(); });
 $('b-carte').addEventListener('click', (e) => { $('carte').classList.toggle('masque'); e.currentTarget.blur(); });
 $('b-quetes').addEventListener('click', (e) => { $('quetes').hidden = !$('quetes').hidden; e.currentTarget.blur(); });
-$('b-son').addEventListener('click', (e) => { muet = !muet; e.currentTarget.classList.toggle('coupe', muet); e.currentTarget.blur(); });
-$('jouer').addEventListener('click', () => {
-  if (J.fini) { location.reload(); return; }
-  musique();
+$('b-son').addEventListener('click', (e) => { couperSon(!sons.muet); e.currentTarget.blur(); });
+if (sauvegarde.muet) couperSon(true);
+const partieSauvee = sauvegarde.lire(ORDRE);
+function commencer(reprise) {
+  sons.demarrer();
+  if (reprise) {
+    const { sceaux, x, z, ...reste } = reprise;
+    Object.assign(J, reste);
+    sceaux.forEach((id) => J.sceaux.add(id));
+    if (!bloque(x, z, 0.45) && !horsLimites(x, z) && !dans({ x, z }, niveau.gouffre)) Object.assign(J, { x, z, y: solY(x, z), sol: [x, z] });
+    yaw = J.angle + Math.PI;
+    cible.set(J.x, J.y + 1.6, J.z);
+    majSceaux();
+  } else sauvegarde.effacer();
   J.actif = true;
   document.body.classList.add('enjeu');
   if (innerWidth < 700) $('quetes').hidden = true;
   $('ecran').hidden = true;
-  $('jouer').blur();
-  message('Cinq sceaux vous attendent dans le château. Derrière votre cercueil, une porte mène à la forêt.', 6);
+  document.activeElement?.blur();
+  message(reprise ? `Bon retour, Comte. Sceaux retrouvés : ${J.sceaux.size}/${ORDRE.length}.`
+    : 'Cinq sceaux vous attendent dans le château. Derrière votre cercueil, une porte mène à la forêt.', 6);
+}
+$('jouer').addEventListener('click', () => {
+  if (J.fini) location.reload();
+  else commencer(partieSauvee);
+});
+$('nouvelle').addEventListener('click', (e) => { // deux clics, pour ne pas effacer par mégarde
+  const b = e.currentTarget;
+  if (b.dataset.sur) commencer(null);
+  else { b.dataset.sur = 1; b.textContent = 'Effacer ma partie et recommencer ?'; }
 });
 
 // ------------------------------------------------------------------ boucle
@@ -710,7 +731,7 @@ function animerPersonnage(vitesse, dt) {
 }
 
 const cible = new THREE.Vector3(0, 1.6, 15);
-let tFeux = 0, recul = 4.6, envol = 1;
+let tFeux = 0, dFeu = 99, recul = 4.6, envol = 1;
 function placerCamera(dt) {
   if (!J.actif && !J.fini) { // écran titre : le parvis devant la cathédrale
     ambiance3d.cadrerTitre(camera, performance.now() / 1000);
@@ -749,7 +770,10 @@ function placerCamera(dt) {
     const proches = [...niveau.torches].sort((a, b) =>
       Math.hypot(a[0] - J.x, a[2] - J.z) - Math.hypot(b[0] - J.x, b[2] - J.z));
     feux.forEach((f, i) => f.position.set(...proches[i]));
+    dFeu = Math.hypot(proches[0][0] - J.x, proches[0][1] - 1.6 - J.y, proches[0][2] - J.z);
   }
+  // en forêt, les torches des chasseurs prennent quelques-unes de ces lumières
+  if (J.dehors) chasseurs.liste.forEach((c, i) => { if (!c.mort && Math.hypot(c.x - J.x, c.z - J.z) < 60) feux[7 - i].position.copy(c.feu); });
   feux.forEach((f, i) => { f.intensity = 22 + Math.sin(J.temps * 11 + i * 2.1) * 3 + rand(-1.5, 1.5); });
 }
 
@@ -767,8 +791,15 @@ function carteForet() { // carte centrée sur le vampire
     carte.fillRect(X(x0), Y(z0), Math.max(1.5, (x1 - x0) * s), Math.max(1.5, (z1 - z0) * s));
   }
   for (const a of faune.liste) if (!a.mort) {
-    carte.fillStyle = a.fuite > 0 ? '#ffd060' : '#7fe08a';
+    carte.fillStyle = a.meute?.etat === 'chasse' ? '#ff4030' : a.meute ? '#b9a6ff' : a.fuite > 0 ? '#ffd060' : '#7fe08a';
     carte.beginPath(); carte.arc(X(a.x), Y(a.z), 2.4, 0, 7); carte.fill();
+  }
+  for (const c of chasseurs.liste) if (!c.mort) {
+    const a = Math.PI / 2 - c.cap, x = X(c.x), y = Y(c.z), chasse = c.etat === 'poursuite';
+    carte.fillStyle = chasse ? 'rgba(255,60,40,.4)' : 'rgba(255,190,60,.35)';
+    carte.beginPath(); carte.moveTo(x, y); carte.arc(x, y, VUE * s, a - DEMI, a + DEMI); carte.fill();
+    carte.fillStyle = chasse ? '#ff4030' : '#ffb040';
+    carte.fillRect(x - 2.5, y - 2.5, 5, 5);
   }
   carte.save();
   carte.translate(93, 75);
@@ -820,16 +851,15 @@ function adapter(t) {
   redim();
 }
 
-let dernier = performance.now();
-function boucle(maintenant) {
-  const dt = Math.min(0.05, (maintenant - dernier) / 1000);
-  dernier = maintenant;
+let dernier = performance.now(), tSauve = 5;
+function simuler(dt) {
   if (J.actif) {
     J.temps += dt;
     const vitesse = deplacer(dt);
     const s = J.y > 6.2 ? 'ciel' : Object.keys(SALLES).find((k) => dans(J, SALLES[k].r)) || 'foret';
     if (s !== salle) {
       salle = s;
+      if (J.dehors !== s in DEHORS && !J.chauve) sons.jouer('grille');
       J.dehors = s in DEHORS;
       majSceaux();
       $('lieu').textContent = (SALLES[s] || DEHORS[s]).nom;
@@ -850,13 +880,19 @@ function boucle(maintenant) {
     if (J.sang <= 0) torpeur();
     animerPersonnage(vitesse, dt);
     faune.maj(dt, J, vitesse);
+    chasseurs.maj(dt, J, vitesse);
+    const traque = chasseurs.poursuite, meute = faune.chasse;
+    sons.maj(dt, J, { vitesse, yaw, feu: Math.min(dFeu, ...(J.dehors ? chasseurs.liste.map((c) => (c.mort ? 99 : dist(c, J) + 1)) : [])), poursuite: traque || meute });
+    tSauve -= dt;
+    if (tSauve <= 0) { tSauve = 5; sauver(); }
     document.body.classList.toggle('envol', J.chauve);
     tMessage -= dt;
     if (tMessage <= 0) $('message').classList.remove('visible');
     $('jauge').style.width = `${Math.max(0, J.sang)}%`;
     $('pv').textContent = Math.max(0, Math.round(J.sang));
     $('compte').textContent = `${J.sceaux.size}/${ORDRE.length}`;
-    $('info').textContent = defis.map((d) => d.info()).find(Boolean) || (J.dehors ? `Proies mordues : ${J.proies}` : '');
+    $('info').textContent = defis.map((d) => d.info()).find(Boolean) || 
+      (J.dehors ? (traque ? 'Un chasseur vous traque !' : meute ? 'La meute vous encercle !' : `Proies mordues : ${J.proies}`) : '');
     dessinerCarte();
   }
   for (let i = effets.length - 1; i >= 0; i--) {
@@ -866,6 +902,11 @@ function boucle(maintenant) {
     p.position.addScaledVector(p.userData.v, dt);
     if (p.userData.vie <= 0) { scene.remove(p); effets.splice(i, 1); }
   }
+}
+function boucle(maintenant) {
+  const dt = Math.min(0.05, (maintenant - dernier) / 1000);
+  dernier = maintenant;
+  simuler(dt);
   placerCamera(dt);
   halo.visible = J.actif && !J.chauve;
   if (foret) foret.maj(dt, J.actif || J.fini, camera.position, J.dehors);
@@ -927,7 +968,17 @@ async function demarrer() {
   ambiance3d.portrait(habiller(creerPerso(modelesReels.comte)), $('portrait'));
   foret = creerForet(scene, modelesReels, niveau.gouffre, matchMedia('(pointer: coarse)').matches);
   faune = creerFaune(scene, modelesReels, (x, z) => bloque(x, z, 0.6) || horsLimites(x, z) ||
-    (x > -34 && x < 34 && z > -31 && z < 25), matchMedia('(pointer: coarse)').matches);
+    (x > -34 && x < 34 && z > -31 && z < 25), matchMedia('(pointer: coarse)').matches,
+  { sons, blesser, message, sorties: [[0, 21], [-30, 0]] });
+  chasseurs = creerChasseurs(scene, modelesReels.chasseur, modelesReels.comte.animations, {
+    interdit: (x, z) => bloque(x, z, 0.4) || horsLimites(x, z) || (x > -33 && x < 33 && z > -30 && z < 10) || (x > -10 && x < 10 && z < 25 && z > 5),
+    vue: (a, b) => { // les arbres cachent aussi le Comte
+      const d = dist(a, b), n = Math.ceil(d / 0.5);
+      for (let i = 2; i < n - 1; i++) if (bloque(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n, 0.02)) return false;
+      return true;
+    },
+    bloque, sons, blesser, message,
+  });
   biblio.init();
   gardes.init();
   chapelle.init();
@@ -936,12 +987,15 @@ async function demarrer() {
   majSceaux();
   animerPersonnage(0, 1);
   $('jouer').disabled = false;
-  $('jouer').textContent = 'Entrer dans le château';
+  if (partieSauvee) {
+    $('jouer').textContent = `Continuer (${partieSauvee.sceaux.length}/${ORDRE.length} sceaux, ${Math.floor(partieSauvee.temps / 60)} min)`;
+    $('nouvelle').hidden = false;
+  } else $('jouer').textContent = 'Entrer dans le château';
   // accès pour les tests automatiques
-  window.__jeu = { scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, faune, solY, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
+  window.__jeu = { scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, faune, chasseurs, sons, sauver, blesser, solY, avancer: (t) => { for (let i = 0; i < t * 30; i++) simuler(1 / 30); }, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
   requestAnimationFrame(boucle);
   // le pelage se prépare pendant que l'écran titre est affiché
-  setTimeout(() => rendu.compileAsync(faune.groupe, camera, scene).catch(() => {}), 400);
+  setTimeout(() => { for (const g of [faune.groupe, chasseurs.groupe]) rendu.compileAsync(g, camera, scene).catch(() => {}); }, 400);
 }
 demarrer().catch((e) => {
   console.error(e);
