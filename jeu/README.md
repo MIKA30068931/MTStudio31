@@ -36,7 +36,11 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
 
 ## Fichiers
 
-- `blender/construire.py` : modélise voitures et personnages (`python construire.py [voitures|pilotes]`).
+- `blender/construire.py` : modélise les voitures (`python construire.py`).
+- `blender/personnages.py` et `blender/fusionner.py` : fiches des huit personnages, puis fusion en un seul maillage léger. Le mode d'emploi est en tête de chaque fichier.
+- `personnages.js` : personnes animées (marche, course, volant, foule), matériau peau / cheveux / tissu.
+- `cinematique.js` : scène d'avant-course (foule, burn-out, pilotes, départ donné par Le Phare).
+- `sons.js` : bruitages entièrement synthétisés (foule, moteurs, pneus, corne).
 - `blender/ville.py` : bâtiments, végétation, mobilier et plan (`python ville.py [batiments|nature]`).
   `python ville.py scans <dossier>` allège les objets scannés, à télécharger d'abord sur Poly Haven.
   Les deux scripts demandent le module Blender : `pip install bpy`.
@@ -47,10 +51,16 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
 - `decor.js` : ciel, éclairage, matériaux, vitres, océan, effets.
 - `tests/trafic.mjs` : simulation de circulation (`node tests/trafic.mjs`).
 - `tests/defis.js` : un pilote automatique joue les six défis (`node tests/defis.js`).
+- `tests/cinematique.js` : la scène de départ se joue, se passe et se nettoie (`node tests/cinematique.js`).
 - `tests/jouer.js` : test de bout en bout (`node tests/jouer.js`, Playwright requis).
 - `assets/ciel_dore.hdr`, `assets/textures/`, `assets/scan_*.glb` : ciel, textures et objets de Poly Haven (licence CC0).
 - `vendor/` : three.js (licence MIT).
 
 ## Limites
 
-Jeu solo : les autres pilotes sont des piétons automatiques. Pas de police. On n'entre pas dans les immeubles : les pièces derrière les vitres sont un trompe-l'œil.
+Jeu solo : les autres pilotes sont automatiques. Pas de police. On n'entre pas dans les immeubles : les pièces derrière les vitres sont un trompe-l'œil.
+
+## Crédits des personnages
+
+Noms, visages et tenues composés pour ce jeu avec l'outil libre ara3d (MIT). Corps, vêtements, cheveux et textures : MakeHuman et sa communauté (CC0).
+Animations : *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.*

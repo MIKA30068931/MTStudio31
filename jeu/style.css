@@ -28,7 +28,17 @@ h1 span{color:#ff8a1e}
 #cartes button:hover,#cartes button:focus-visible{border-color:#ff8a1e;outline:0}
 #cartes b{display:block;font-size:19px}
 #cartes span{display:block;margin-top:6px;opacity:.85}
-#decompte{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:clamp(60px,14vw,150px);font-weight:900;font-style:italic;color:#ff8a1e;text-shadow:0 6px 24px #000}
+#decompte{position:fixed;left:0;right:0;top:22%;text-align:center;font-size:clamp(48px,10vw,120px);font-weight:900;font-style:italic;color:#ff8a1e;text-shadow:0 6px 24px #000}
+#cinema{position:fixed;inset:0;z-index:1;cursor:pointer}
+#cinema::before,#cinema::after{content:"";position:absolute;left:0;right:0;height:11vh;background:#000;animation:bande .5s ease-out}
+#cinema::before{top:0}#cinema::after{bottom:0}
+@keyframes bande{from{height:0}}
+#cinema p{position:absolute;left:6vw;bottom:16vh;margin:0;text-shadow:0 3px 14px #000;opacity:0;transform:translateX(-24px);transition:.45s}
+#cinema.titre p{opacity:1;transform:none}
+#cinema b{display:block;font-size:clamp(28px,6vw,64px);font-style:italic;line-height:1.05}
+#cinema span{font-size:clamp(14px,2vw,22px);color:#ffb066}
+#cinema i{position:absolute;right:20px;bottom:3.6vh;z-index:1;font-size:13px;opacity:.7}
+.cinema #carte,.cinema #info,.cinema #compteur,.cinema #invite,.cinema #tactile{visibility:hidden}
 #tactile{display:none}
 @media (pointer:coarse){
  #tactile{display:flex;position:fixed;inset:auto 10px 10px;justify-content:space-between;align-items:flex-end}

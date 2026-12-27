@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { creerDecor } from './decor.js';
 import { creerEffets } from './effets.js';
+import { creerSons } from './sons.js';
+import { creerCinematique } from './cinematique.js';
+import { auVolant, charger as chargerPersonne, Personne } from './personnages.js';
 import { creerTrafic, etatFeu } from './trafic.js';
 import { DEFIS, MEDAILLES, creerRival, grille, medaille, seuilsChrono, situer, tracer } from './defis.js';
 
@@ -41,7 +44,7 @@ let vitesseVue = 0;
 let grands = [], trafic, temps = 0;
 let voitureReflet = null;
 let ville, joueur, course = null, pause = false, message = '', finMessage = 0;
-const pietons = [], voitures = [], modeles = {};
+const pietons = [], voitures = [], modeles = {}, personnes = {};
 const balise = new THREE.Mesh(
   new THREE.CylinderGeometry(4, 4, 14, 24, 1, true),
   new THREE.MeshBasicMaterial({ color: 0x22e5ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
@@ -55,9 +58,10 @@ async function charger() {
   const donnees = await fetch('assets/ville.json').then((r) => r.json());
   const noms = ['ville', 'feu_tricolore', 'palmier_royal_loin', 'palmier_penche_loin', ...Object.keys(donnees.objets),
     ...new Set(donnees.batiments.map(([n]) => `bat_${n}`)),
-    ...Object.keys(VOITURES).map((n) => `voiture_${n}`), ...PASSANTS.map((n) => `pilote_${n}`)];
+    ...Object.keys(VOITURES).map((n) => `voiture_${n}`)];
+  const gens = PASSANTS.map(async (n) => { personnes[n] = await chargerPersonne(n); });
   let faits = 0;
-  await Promise.all([decor.cielCharge, ...noms.map(async (n) => {
+  await Promise.all([decor.cielCharge, ...gens, ...noms.map(async (n) => {
     modeles[n] = (await gltf.loadAsync(`assets/${n}.glb`)).scene;
     $('#etat').textContent = `Chargement… ${Math.round((++faits / noms.length) * 100)} %`;
   })]);
@@ -109,19 +113,18 @@ function ajouterVoiture(type, x, z, cap, couleur) {
   return v;
 }
 
-function creerPersonnage(id, x, z) {
-  const modele = modeles[`pilote_${id}`].clone(true);
+function creerPersonnage(id, x, z, tenue = 0) {
+  const corps = new Personne(personnes[id], tenue), modele = corps.modele;
   modele.position.set(x, hauteurSol(x, z), z);
-  decor.ombres(modele);
   scene.add(modele);
-  const membres = ['bras_g', 'bras_d', 'jambe_g', 'jambe_d', 'avant_bras_g', 'avant_bras_d', 'tibia_g', 'tibia_d'].map((n) => modele.getObjectByName(n));
-  return { id, modele, membres, cap: 0, pas: 0, voiture: null };
+  return { id, modele, corps, cap: 0, pas: 0, voiture: null };
 }
 
 function commencer(id) {
   $('#menu').hidden = true;
   $('#hud').hidden = false;
   joueur = creerPersonnage(id, 0, 9);
+  if (decor.niveau()) chargerPersonne(`${id}_pres`).then((s) => joueur.corps.habiller(s)); // version détaillée, dès qu'elle est prête
   joueur.cap = Math.PI;
   // les autres pilotes se promènent sur les trottoirs autour de leur pâté
   const autres = PASSANTS.filter((n) => n !== id);
@@ -133,7 +136,7 @@ function commencer(id) {
     const coins = [[cx + d, cz - d], [cx + d, cz + d], [cx - d, cz + d], [cx - d, cz - d]];
     if (sens) coins.reverse();
     const e = Math.floor(Math.random() * 4), a = coins[e], b = coins[(e + 1) % 4], u = Math.random();
-    const p = creerPersonnage(autres[k % autres.length], a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u);
+    const p = creerPersonnage(autres[k % autres.length], a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.floor(k / autres.length));
     p.trajet = coins;
     p.etape = (e + 1) % 4;
     p.allure = 1.15 + Math.random() * 0.5;
@@ -169,22 +172,12 @@ const avance = () => axe(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']);
 const tourne = () => axe(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
 const nitroDemandee = () => touches.has('ShiftLeft') || touches.has('ShiftRight');
 
-function animer(p, vitesse, dt) {
-  p.pas += vitesse * dt * (vitesse > 5 ? 1.7 : 2.6);
-  const ampli = vitesse ? Math.min(0.85, 0.22 + vitesse * 0.095) : 0, course = vitesse > 5;
-  const [bg, bd, jg, jd, ag, ad, tg, td] = p.membres;
-  const s = Math.sin(p.pas), c = Math.cos(p.pas);
-  jg.rotation.x = -s * ampli;
-  jd.rotation.x = s * ampli;
-  tg.rotation.x = Math.max(0, c) * ampli * 1.7 + 0.04;  // le genou plie quand la jambe revient
-  td.rotation.x = Math.max(0, -c) * ampli * 1.7 + 0.04;
-  bg.rotation.x = s * ampli * 0.8;
-  bd.rotation.x = -s * ampli * 0.8;
-  ag.rotation.x = ad.rotation.x = course ? -1.4 : -0.18 - ampli * 0.35;
+function animer(p, vitesse, dt, pas = 0, repos = undefined) {
+  p.corps.avancer(dt, vitesse, pas, repos);
   const sol = hauteurSol(p.modele.position.x, p.modele.position.z);
   p.sol = (p.sol ?? sol) + (sol - (p.sol ?? sol)) * Math.min(1, dt * 14);
-  p.modele.position.y = p.sol + Math.abs(c) * ampli * 0.05 - ampli * 0.035;
-  p.modele.rotation.set(course ? 0.12 : 0, p.cap, 0, 'YXZ');
+  p.modele.position.y = p.sol;
+  p.modele.rotation.y = p.cap;
 }
 
 function marcher(dt) {
@@ -199,7 +192,7 @@ function marcher(dt) {
     const dx = pos.x - c.modele.position.x, dz = pos.z - c.modele.position.z, d = Math.hypot(dx, dz);
     if (d < 1.6 && d > 0) { pos.x += (dx / d) * (1.6 - d); pos.z += (dz / d) * (1.6 - d); }
   }
-  animer(joueur, Math.abs(v), dt);
+  animer(joueur, v, dt);
 }
 
 function conduire(c, dt) {
@@ -378,7 +371,7 @@ function lancerDefi(id) {
     const [type, teinte] = RIVAUX[pilote];
     const r = creerRival(trace, defi.force * (1 - k * 0.035), k);
     const v = ajouterVoiture(type, r.x, r.z, r.cap, teinte);
-    v.rival = true;
+    v.rival = pilote;
     return { pilote, r, v };
   });
   const place = grille(rivaux.length), p = situer(trace, place.s, rivaux.length ? place.decalage : 0);
@@ -389,6 +382,10 @@ function lancerDefi(id) {
   course = { defi, trace, rivaux, points: trace.noeuds, i: 1, t: 0, decompte: 3.6, score: 0, serie: 0, calme: 0, nuitAvant: decor.estNuit() };
   if (defi.nuit) decor.mettreNuit(true);
   placee = false;
+  demarrerSon();
+  course.cine = creerCinematique({ scene, trace, joueur, rivaux, personnes, ville, hauteurSol, collision, niveau: decor.niveau(), sons, effets, eclairer: decor.eclairer });
+  $('#cinema b').textContent = defi.nom;
+  $('#cinema span').textContent = [joueur.id, ...rivaux.map((r) => r.pilote)].map((n) => PILOTES[n].nom).join('  ·  ');
   dire(defi.nom, 4);
 }
 const placeLibre = () => {
@@ -399,6 +396,7 @@ const placeLibre = () => {
 };
 
 function nettoyerCourse() {
+  course.cine.retirer();
   for (const { v } of course.rivaux) {
     scene.remove(v.modele);
     voitures.splice(voitures.indexOf(v), 1);
@@ -449,6 +447,9 @@ scene.add(fleche);
 
 function etapeDefi(dt, vitesse) {
   const { defi } = course, c = joueur.voiture, pos = joueur.modele.position;
+  const intro = course.cine.active;
+  course.cine.avancer(dt, course.decompte);
+  if (intro) { c.choc = false; return; }
   if (course.decompte > 0) {
     const avantBip = Math.ceil(course.decompte);
     course.decompte -= dt;
@@ -531,7 +532,7 @@ function dessinerCadran(regime) {
 }
 
 // ------------------------------------------------------------ son (synthétisé)
-let audio, moteur, second, volume, muet = false;
+let audio, sons, moteur, second, volume, muet = false;
 function bip(f) {
   if (!audio || muet) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
@@ -544,14 +545,16 @@ function bip(f) {
 }
 function son(regime, coupe = false) {
   if (!audio) return;
+  sons.regler(muet || pause);
+  if (course?.cine.active) coupe = true;
   second.frequency.setTargetAtTime((45 + regime * 160) * 0.5, audio.currentTime, 0.05);
-  if (!audio) return;
   moteur.frequency.setTargetAtTime(45 + regime * 160, audio.currentTime, 0.05);
   volume.gain.setTargetAtTime(coupe || muet || !joueur.voiture ? 0 : 0.03 + Math.min(regime, 1) * 0.04, audio.currentTime, 0.1);
 }
 function demarrerSon() {
   if (audio) return;
   audio = new AudioContext();
+  sons = creerSons(audio);
   moteur = audio.createOscillator();
   moteur.type = 'sawtooth';
   const filtre = audio.createBiquadFilter();
@@ -580,10 +583,12 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (course?.cine.active) { if (/^(Enter|Space|Escape)$/.test(e.code)) course.cine.passer(); if (e.code !== 'KeyM') return; }
   demarrerSon();
   appuyer(e.code);
 });
 addEventListener('keyup', (e) => touches.delete(e.code));
+$('#cinema').onclick = () => course?.cine.passer();
 addEventListener('blur', () => touches.clear());
 document.querySelectorAll('#tactile button').forEach((b) => {
   b.onpointerdown = () => { demarrerSon(); appuyer(b.dataset.k); };
@@ -659,12 +664,20 @@ function etape(dt) {
   for (const v of voitures) {
     if (v.ia) trafic.avancer(v, dt, temps, gens);
     v.modele.visible = v.modele.position.distanceToSquared(camera.position) < 170 ** 2;
-    if (v.conducteur) v.conducteur.visible = !!(v.ia || v.rival || v === c);
+    const pilote = v === c ? joueur.id : v.rival;
+    if (v.conducteur) v.conducteur.visible = !!v.ia && !pilote;
+    if (v.conducteur && v.auVolant?.id !== pilote) { // un vrai personnage tient le volant
+      v.auVolant?.corps.modele.removeFromParent();
+      v.auVolant = pilote ? { id: pilote, corps: auVolant(personnes[pilote], v.conducteur) } : null;
+      if (pilote) v.conducteur.parent.add(v.auVolant.corps.modele);
+    }
+    if (v.auVolant && v.modele.visible) v.auVolant.corps.mixeur.update(dt);
   }
   decor.reglerFeux((axeFeu) => etatFeu(axeFeu, temps));
 
   for (const p of pietons) {
-    p.modele.visible = p.modele.position.distanceToSquared(camera.position) < 110 ** 2;
+    const loin = p.modele.position.distanceTo(camera.position);
+    p.modele.visible = loin < 110;
     const [x, z] = p.trajet[p.etape];
     const pos = p.modele.position, dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz);
     const menace = c && pos.distanceTo(c.modele.position) < 4;
@@ -678,13 +691,14 @@ function etape(dt) {
     p.cap = Math.atan2(dx, dz);
     pos.x += (dx / d) * p.allure * dt;
     pos.z += (dz / d) * p.allure * dt;
-    animer(p, p.allure, dt);
+    // au loin, les poses sont calculées moins souvent
+    if (p.modele.visible) animer(p, p.allure, dt, loin < 25 ? 0 : loin < 55 ? 0.05 : 0.12);
   }
 
   if (course) etapeDefi(dt, vitesse);
   if (pause) return; // le défi vient de se terminer
   const compte = $('#decompte'), d0 = course?.decompte ?? -9;
-  compte.hidden = d0 < -0.9;
+  compte.hidden = d0 < -0.9 || !!course?.cine.active;
   compte.textContent = d0 > 0 ? Math.min(3, Math.ceil(d0)) : 'PARTEZ !';
   for (const d of DEFIS) traces[d.id].anneau.visible = !course;
 
@@ -692,10 +706,11 @@ function etape(dt) {
   if (c !== voitureReflet) decor.refleter((voitureReflet = c)?.modele ?? null);
   if (c) {
     const allure = Math.hypot(c.vx, c.vz), depart = avance() > 0 && allure < 7 && !(course?.decompte > 0);
-    effets.voiture(c, dt, {
-      patine: allure > 1 && (Math.abs(c.glisse ?? 0) > 3.2 || (touches.has('Space') && allure > 6) || depart),
-      nitro: nitroDemandee() && avance() > 0 && c.nitro > 0.01,
-    });
+    const patine = allure > 1 && (Math.abs(c.glisse ?? 0) > 3.2 || (touches.has('Space') && allure > 6) || depart);
+    if (!course?.cine.active) {
+      effets.voiture(c, dt, { patine, nitro: nitroDemandee() && avance() > 0 && c.nitro > 0.01 });
+      sons?.pneus(patine ? 0.32 : 0);
+    }
   }
   effets.avancer(dt, decor.estNuit(), innerHeight);
   vitesseVue = vitesse;
@@ -720,6 +735,7 @@ function etape(dt) {
   decor.suivre(pos, c);
   camera.fov = 65 + (c ? Math.min(20, Math.abs(vitesse) * 0.28) : 0);
   camera.updateProjectionMatrix();
+  if (course?.cine.active) { decor.suivre(course.cine.cadrer(camera), c); course.cine.cadrer(camera); placee = false; }
 
   finMessage -= dt;
   $('#info').textContent = [PILOTES[joueur.id].nom,

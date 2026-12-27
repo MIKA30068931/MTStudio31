@@ -793,6 +793,8 @@ export function creerDecor() {
     mettreNuit: reglerHeure,
     basculerHeure() { reglerHeure(!nuit); return nuit; },
     basculerQualite() { niveau = (niveau + 1) % 4; impose = true; appliquerQualite(); return NIVEAUX[niveau]; },
-    refleter, horsReflets: (o) => sousSol.push(o),
+    // éclairage d'appoint des gros plans : emprunte un lampadaire le temps du plan
+    eclairer: (q, force) => { lampesProches[3].position.copy(q); lampesProches[3].intensity = force * (nuit ? 1 : 2); },
+    niveau: () => niveau, refleter, horsReflets: (o) => sousSol.push(o),
   };
 }

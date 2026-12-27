@@ -356,43 +356,6 @@ def appliquer_modificateurs():
                 bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-# ---------------------------------------------------------------- pilotes et passants
-PILOTES = {
-    # nom : (peau, haut, pantalon, cheveux, coiffure, carrure, tenue)
-    "rafa": ("b97c52", "d8d8d8", "2b3a55", "1c120c", "court", 1.08, "pantalon"),
-    "ines": ("c98e66", "a81f4d", "1d1d22", "2a140a", "queue", .9, "pantalon"),
-    "tao": ("e0b088", "e0a80a", "3d3f45", "08080a", "casquette", .95, "pantalon"),
-    "jo": ("6b4129", "1f8a70", "6e6251", "0d0806", "afro", 1.02, "pantalon"),
-    "passant1": ("d9a37c", "f0ede4", "7a94ad", "4a3020", "court", 1.0, "short"),
-    "passant2": ("8a5a3b", "e58a6b", "efe6d2", "120b07", "long", .88, "short"),
-    "passant3": ("e3b592", "5c7fa3", "c2ab84", "8a8580", "court", 1.1, "short"),
-    "passant4": ("5a3724", "f3d36b", "2f3b52", "0d0806", "afro", .92, "pantalon"),
-}
-
-
-def galbe(nom, sections, materiau, seg=18):
-    """Peau tendue sur des ellipses (cx, cy, z, rayon x, rayon y)."""
-    st = lisser(sections, 4)
-    bm = bmesh.new()
-    an = [[bm.verts.new((cx + rx * math.cos(k * math.tau / seg), cy + ry * math.sin(k * math.tau / seg), z))
-           for k in range(seg)] for cx, cy, z, rx, ry in st]
-    for a, b in zip(an, an[1:]):
-        for k in range(seg):
-            bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
-    bm.faces.new(an[0])
-    bm.faces.new(an[-1])
-    o = objet(nom, bm, materiau)
-    lisse(o, 70)
-    return o
-
-
-def pivot(o, p):
-    p = Vector(p)
-    for v in o.data.vertices:
-        v.co -= p
-    o.location = p
-
-
 def boule(nom, centre, rayons, materiau):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=1)
@@ -403,77 +366,8 @@ def boule(nom, centre, rayons, materiau):
     return o
 
 
-def pilote(nom, spec):
-    peau_c, haut_c, bas_c, chev_c, coiffure, k, tenue = spec
-    vider()
-    peau, haut = mat("peau", peau_c, .55), mat("haut", haut_c, .85)
-    bas, chev = mat("bas", bas_c, .9), mat("cheveux", chev_c, .75)
-    chaussure, blanc = mat("chaussure", "e4e1da", .6), mat("blanc_oeil", "f4f1ec", .3)
-    fonce = mat("fonce", "1a1310", .4)
-    corps = [
-        galbe("torse", [(0, 0, .93, .165 * k, .115), (0, 0, 1.05, .15 * k, .108), (0, -.01, 1.2, .172 * k, .12),
-                        (0, -.005, 1.34, .195 * k, .122), (0, 0, 1.43, .175 * k, .1), (0, .01, 1.485, .075, .07)], haut, 22),
-        galbe("bassin", [(0, .005, .8, .15 * k, .11), (0, .01, .88, .172 * k, .125), (0, 0, .97, .158 * k, .115)], bas, 22),
-        galbe("cou", [(0, .012, 1.44, .06, .062), (0, .008, 1.52, .053, .056), (0, 0, 1.58, .056, .06)], peau),
-        galbe("tete", [(0, -.028, 1.545, .028, .034), (0, -.022, 1.565, .05, .062), (0, -.012, 1.61, .066, .083),
-                       (0, -.004, 1.665, .074, .094), (0, .002, 1.72, .077, .098), (0, .008, 1.77, .067, .086),
-                       (0, .012, 1.8, .03, .04)], peau, 24),
-        boule("nez", (0, -.1, 1.655), (.012, .02, .022), peau),
-        boite("bouche", (0, -.089, 1.603), (.042, .008, .009), mat("levres", "8c4a40", .5), .003),
-    ]
-    for s in (-1, 1):
-        corps += [boule("oeil", (s * .031, -.084, 1.682), (.013, .008, .008), blanc),
-                  boule("iris", (s * .031, -.0905, 1.682), (.006, .004, .006), fonce),
-                  boite("sourcil", (s * .032, -.092, 1.702), (.032, .008, .006), chev, .002),
-                  boule("oreille", (s * .078, .008, 1.665), (.01, .02, .028), peau)]
-    if coiffure == "afro":
-        corps.append(boule("coupe", (0, .035, 1.745), (.125, .125, .115), chev))
-    else:
-        corps.append(boule("coupe", (0, .024, 1.722), (.086, .1, .096), chev))
-    if coiffure == "queue":
-        corps.append(galbe("queue", [(0, .12, 1.76, .02, .02), (0, .16, 1.7, .035, .03), (0, .15, 1.58, .03, .025), (0, .13, 1.46, .008, .008)], chev))
-    if coiffure == "long":
-        corps.append(galbe("meches", [(0, .05, 1.74, .085, .07), (0, .06, 1.62, .092, .06), (0, .065, 1.48, .1, .045), (0, .07, 1.36, .07, .02)], chev))
-    if coiffure == "casquette":
-        rouge = mat("casquette", "a92a22", .8)
-        corps += [boule("calotte", (0, .012, 1.745), (.092, .108, .08), rouge),
-                  boite("visiere", (0, -.125, 1.745), (.14, .11, .012), rouge, .005)]
-    appliquer_modificateurs()
-    joindre(corps).name = "corps"
-    for s in (-1, 1):
-        c, x, h = "g" if s > 0 else "d", s * .215 * k, s * .088 * k
-        bras = galbe(f"bras_{c}", [(x - s * .03, 0, 1.44, .035, .045), (x, 0, 1.4, .056, .06), (x + s * .012, 0, 1.3, .052, .056), (x + s * .02, 0, 1.2, .053, .055)], haut)
-        coude = galbe("c", [(x + s * .02, 0, 1.23, .04, .042), (x + s * .025, 0, 1.13, .036, .038)], peau)
-        joindre([bras, coude])
-        pivot(bras, (x, 0, 1.41))
-        av = galbe(f"avant_bras_{c}", [(x + s * .025, 0, 1.16, .034, .036), (x + s * .027, -.005, 1.06, .037, .04), (x + s * .03, -.012, .92, .025, .029)], peau)
-        main = galbe("m", [(x + s * .03, -.012, .93, .022, .027), (x + s * .03, -.016, .87, .021, .042), (x + s * .027, -.022, .8, .017, .036), (x + s * .024, -.028, .745, .01, .02)], peau)
-        joindre([av, main])
-        pivot(av, (x + s * .025, 0, 1.14))
-        court = tenue == "short"
-        jambe = galbe(f"jambe_{c}", [(h, 0, .9, .083 * k, .1), (h, 0, .78, .084 * k, .093), (h, 0, .62, .07, .076), (h, 0, .5, .072 if court else .06, .076 if court else .064)], bas)
-        genou = galbe("c", [(h, 0, .56, .05, .054), (h, 0, .46, .048, .05)], peau if court else bas)
-        joindre([jambe, genou])
-        pivot(jambe, (h, 0, .88))
-        mol = peau if court else bas
-        tibia = galbe(f"tibia_{c}", [(h, 0, .5, .049, .052), (h, .012, .38, .05, .058), (h, .008, .22, .04 if court else .052, .044 if court else .058), (h, .008, .09, .032 if court else .055, .038 if court else .06)], mol)
-        pied = galbe("p", [(h, .01, .1, .038, .05), (h, -.005, .075, .043, .08), (h, -.03, .045, .048, .118), (h, -.035, .0, .05, .128)], chaussure)
-        joindre([tibia, pied])
-        pivot(tibia, (h, 0, .48))
-        for enfant, parent in ((av, bras), (tibia, jambe)):
-            enfant.location -= parent.location
-            enfant.parent = parent
-    exporter(f"pilote_{nom}")
-
-
-if __name__ == "__main__":                    # python construire.py [voitures|pilotes]
-    quoi = sys.argv[1] if len(sys.argv) > 1 else "tout"
+if __name__ == "__main__":
     SORTIE.mkdir(exist_ok=True)
-    if quoi in ("voitures", "tout"):
-        for nom, spec in VOITURES.items():
-            voiture(nom, spec)
-            print("voiture", nom)
-    if quoi in ("pilotes", "tout"):
-        for nom, spec in PILOTES.items():
-            pilote(nom, spec)
-            print("pilote", nom)
+    for nom, spec in VOITURES.items():
+        voiture(nom, spec)
+        print("voiture", nom)
