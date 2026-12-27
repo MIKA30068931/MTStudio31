@@ -224,7 +224,7 @@ export function creerDecor() {
     rendreAnnexe(sousSol, () => { rendu.setRenderTarget(miroir); rendu.clear(); rendu.render(scene, camMiroir); });
   }
   // 2. carrosserie : une face de cube par image autour de la voiture pilotée
-  const cube = new THREE.WebGLCubeRenderTarget(192, { type: THREE.HalfFloatType });
+  const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
   const camCube = new THREE.CubeCamera(0.4, 160, cube);
   scene.add(camCube);
   let voitureRefl = null, face = -1;
@@ -249,7 +249,7 @@ export function creerDecor() {
   }
   const cloner = (m) => Object.assign(m.clone(), { onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey });
   function refleter(modele) { // null quand le joueur descend
-    const brillant = /^(peinture|vitre|chrome|jante|optique)$/;
+    const brillant = /^(peinture|vitre|lentille|chrome|jante|optique)$/;
     if (voitureRefl) voitureRefl.traverse((o) => { if (o.isMesh && o.material.envMap === cube.texture) { o.material.envMap = null; o.material.needsUpdate = true; } });
     voitureRefl = niveau >= 1 ? modele : null;
     face = -1;
@@ -320,6 +320,8 @@ export function creerDecor() {
     soleil.shadow.map = null;
     ao.enabled = niveau >= 2;
     uReflet.value = niveau >= 2 ? 1 : 0;
+    cube.setSize([128, 256, 384, 512][niveau], [128, 256, 384, 512][niveau]);
+    face = -1;
     composeur.setPixelRatio(rendu.getPixelRatio());
     redimensionner();
   }
@@ -664,10 +666,21 @@ export function creerDecor() {
           if (h > ${bas.toFixed(3)} && h < ${ceinture.toFixed(3)}) trait = cote * max(joint(lg - ${porteAv.toFixed(3)} + (h - ${bas.toFixed(3)}) * .08), joint(lg - ${porteAr.toFixed(3)} - (h - ${bas.toFixed(3)}) * .12));
           if (lg < ${porteAv.toFixed(3)} && lg > ${porteAr.toFixed(3)}) trait = max(trait, cote * joint(h - ${bas.toFixed(3)}));
           trait = max(trait, step(.6, vNCaisse.y) * max(joint(lg - ${capot.toFixed(3)}), joint(lg - ${coffre.toFixed(3)})) * step(h, ${(ceinture + 0.3).toFixed(3)}));
-          diffuseColor.rgb *= 1. - .9 * trait; roughnessFactor = mix(roughnessFactor, 1., trait);
-          // paillettes dans le vernis
-          vec3 gr = floor(vCaisse * 900.); float pa = fract(sin(dot(gr, vec3(12.9898,78.233,37.719))) * 43758.5453);
-          diffuseColor.rgb *= 1. + (pa - .5) * .16 * smoothstep(9., 2., length(vViewPosition));`);
+          diffuseColor.rgb *= 1. - .9 * trait; roughnessFactor = mix(roughnessFactor, 1., trait);`)
+        // couche 1 : base métallisée, plus claire de face et plus dense en biais ; couche 2 : paillettes orientées au hasard
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          float face_ = saturate(dot(normal, normalize(vViewPosition)));
+          diffuseColor.rgb = mix(pow(diffuseColor.rgb, vec3(1.35)) * .62, diffuseColor.rgb * 1.22, smoothstep(.1, .95, face_));
+          vec3 cel = vCaisse * 620.; float pres = smoothstep(1.1, .25, length(fwidth(cel)));
+          if (pres > 0.) {
+            vec3 ic = floor(cel);
+            vec3 al = fract(sin(vec3(dot(ic, vec3(127.1,311.7,74.7)), dot(ic, vec3(269.5,183.3,246.1)), dot(ic, vec3(113.5,271.9,124.6)))) * 43758.5453) - .5;
+            normal = normalize(normal + al * .34 * pres);
+          }`)
+        // couche 3 : le vernis, tendu mais pas parfait (très légère peau d'orange)
+        .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+          vec3 po = vCaisse * 95.;
+          clearcoatNormal = normalize(clearcoatNormal + vec3(sin(po.x + 2. * sin(po.z)), sin(po.y + 1.7 * sin(po.x)), sin(po.z + 2.3 * sin(po.y))) * .0028);`);
     };
     m.customProgramCacheKey = () => `caisse${[capot, porteAv, porteAr, coffre, bas, ceinture]}`;
     return m;
@@ -692,8 +705,9 @@ export function creerDecor() {
       const m = o.material;
       if (!vus.has(m)) {
         const base = { name: m.name, color: m.color };
-        vus.set(m, m.name === 'peinture' ? carrosser(new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.45, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.02 }), joints)
+        vus.set(m, m.name === 'peinture' ? carrosser(new THREE.MeshPhysicalMaterial({ ...base, metalness: 0.62, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.012 }), joints)
           : m.name === 'vitre' ? vitrer(new THREE.MeshPhysicalMaterial({ ...base, metalness: 0, roughness: 0.02, ior: 1.8, envMapIntensity: 1.6, transparent: true, opacity: 0.6, depthWrite: false }))
+            : m.name === 'lentille' ? vitrer(new THREE.MeshPhysicalMaterial({ ...base, metalness: 0, roughness: 0.02, ior: 1.6, transparent: true, opacity: 0.08, depthWrite: false }))
             : m.name === 'phare' ? emettre(m, 0.5, 4) : m.name === 'feu' ? emettre(m, 0.7, 3) : m);
       }
       o.material = vus.get(m);
@@ -793,6 +807,15 @@ export function creerDecor() {
     mettreNuit: reglerHeure,
     basculerHeure() { reglerHeure(!nuit); return nuit; },
     basculerQualite() { niveau = (niveau + 1) % 4; impose = true; appliquerQualite(); return NIVEAUX[niveau]; },
+    // feux stop : la voiture reçoit sa propre matière de feux
+    freiner(modele, oui) {
+      const u = modele.userData;
+      if (!u.stop) {
+        u.stop = [];
+        modele.traverse((o) => { if (o.isMesh && o.material.name === 'feu') { const m = o.material.clone(); u.stop.push([o, o.material, m]); o.material = m; } });
+      }
+      for (const [, partage, m] of u.stop) m.emissiveIntensity = partage.emissiveIntensity * (oui ? 3.4 : 1);
+    },
     // éclairage d'appoint des gros plans : emprunte un lampadaire le temps du plan
     eclairer: (q, force) => { lampesProches[3].position.copy(q); lampesProches[3].intensity = force * (nuit ? 1 : 2); },
     niveau: () => niveau, refleter, horsReflets: (o) => sousSol.push(o),

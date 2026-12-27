@@ -113,6 +113,22 @@ VOITURES = {
                 (.9, 1.02, .46, 1.28), (1.55, 1.07, .48, 1.3), (2.25, 1.03, .5, 1.27), (2.45, .96, .62, 1.2)],
         habitacle=[(-1.0, .94, .9, 1.24, 1.3), (-.55, .95, .8, 1.25, 1.95), (.1, .95, .8, 1.26, 2.0),
                    (.75, .95, .8, 1.26, 1.96), (.9, .94, .88, 1.24, 1.32)]),
+    # voitures à gagner au garage
+    "ponant": dict(couleur="1d5a50", r=0.41, essieux=(-1.62, 1.38),
+        caisse=[(-2.5, .6, .4, .72), (-2.25, .82, .28, .86), (-1.62, .96, .24, 1.03), (-.6, .87, .23, .95),
+                (.5, .88, .23, .95), (1.38, .99, .24, 1.03), (1.95, .86, .3, .9), (2.25, .62, .42, .74)],
+        habitacle=[(-.35, .76, .7, .9, .96), (.2, .78, .58, .91, 1.3), (.6, .78, .57, .92, 1.36),
+                   (1.05, .76, .54, .94, 1.27), (1.85, .62, .5, .86, .93)]),
+    "orage": dict(couleur="4a2a78", r=0.43, essieux=(-1.42, 1.42),
+        caisse=[(-2.35, .82, .22, .4), (-2.05, .99, .16, .68), (-1.42, 1.09, .16, 1.07), (-.7, .95, .16, .8),
+                (.3, .98, .16, .84), (1.42, 1.12, .18, 1.08), (2.0, 1.06, .26, .97), (2.3, .94, .4, .88)],
+        habitacle=[(-1.15, .72, .66, .72, .78), (-.25, .78, .52, .78, 1.13), (.2, .78, .5, .82, 1.17),
+                   (.65, .76, .48, .87, 1.13), (1.7, .56, .46, .96, 1.02)]),
+    "zenith": dict(couleur="b9c4c6", r=0.45, essieux=(-1.5, 1.5),
+        caisse=[(-2.42, .88, .24, .62), (-2.15, 1.01, .18, .82), (-1.5, 1.08, .17, 1.12), (-.6, 1.0, .17, .95),
+                (.6, 1.0, .17, .98), (1.5, 1.08, .18, 1.13), (2.1, 1.0, .24, 1.03), (2.4, .9, .36, .98)],
+        habitacle=[(-1.45, .8, .74, .86, .92), (-.45, .85, .6, .9, 1.25), (.15, .85, .58, .93, 1.33),
+                   (.9, .83, .56, .97, 1.28), (2.05, .72, .6, 1.02, 1.08)]),
     # voitures de la circulation : peinture recolorée dans le jeu
     "berline": dict(couleur="c9ccd0", r=0.35, essieux=(-1.42, 1.4),
         caisse=[(-2.38, .7, .34, .66), (-2.1, .87, .24, .82), (-1.42, .92, .22, .93), (-.6, .91, .22, .97),
@@ -132,7 +148,7 @@ VOITURES = {
 }
 
 
-def lisser(stations, n=5):
+def lisser(stations, n=8):
     """Catmull-Rom entre les stations."""
     out = []
     for i in range(len(stations) - 1):
@@ -187,23 +203,32 @@ def tour(nom, x, y, z, profil_xr, materiau, seg=32):
 
 
 def roue(nom, s, y, r, demi_voie):
+    """Pneu à flancs arrondis et rainures, jante à cinq doubles branches, disque ventilé, écrous."""
     x = s * demi_voie
-    gomme = mat("gomme", "121214", .85)
-    alu = mat("jante", "b9bec6", .25, 1.0)
-    sombre = mat("noir", "0b0b0d", .6)
-    pieces = [tour(nom, x, y, r, [(-.17 * s, r * .68), (-.18 * s, r * .9), (-.12 * s, r), (.12 * s, r),
-                                  (.18 * s, r * .9), (.17 * s, r * .68)], gomme),
-              tour("fond", x, y, r, [(.02 * s, .02), (.03 * s, r * .66)], sombre),
-              tour("disque", x, y, r, [(.07 * s, .05), (.08 * s, r * .5)], mat("disque", "6d6f73", .35, 1.0)),
-              tour("levre", x, y, r, [(.14 * s, r * .6), (.185 * s, r * .66), (.17 * s, r * .69)], alu),
-              tour("moyeu", x, y, r, [(.1 * s, r * .2), (.19 * s, r * .15), (.2 * s, .01)], alu, 16)]
-    for k in range(7):
-        a = k * math.tau / 7
-        b = boite("rayon", (x + .15 * s, y + math.sin(a) * r * .38, r + math.cos(a) * r * .38),
-                  (.035, .055, r * .5), alu, .012, origine=(x + .15 * s, y + math.sin(a) * r * .38, r + math.cos(a) * r * .38))
-        b.rotation_euler.x = -a
-        pieces.append(b)
+    gomme, alu = mat("gomme", "131315", .88), mat("jante", "b9bec6", .22, 1.0)
+    sombre, acier = mat("noir", "0b0b0d", .6), mat("disque", "6d6f73", .3, 1.0)
+    profil_pneu = [(-.165, .7), (-.18, .76), (-.186, .84), (-.178, .92), (-.155, .97), (-.125, .992)]
+    for c in (-.075, 0, .075):              # trois rainures
+        profil_pneu += [(c - .012, 1), (c - .008, .975), (c + .008, .975), (c + .012, 1)]
+    profil_pneu += [(.125, .992), (.155, .97), (.178, .92), (.186, .84), (.18, .76), (.165, .7)]
+    pieces = [tour(nom, x, y, r, [(a * s, r * b) for a, b in profil_pneu], gomme, 48),
+              tour("fond", x, y, r, [(-.02 * s, .02), (-.01 * s, r * .69)], sombre, 40),
+              tour("tambour", x, y, r, [(-.01 * s, r * .68), (.13 * s, r * .655)], sombre, 40),
+              tour("disque", x, y, r, [(.045 * s, r * .2), (.045 * s, r * .56), (.07 * s, r * .56), (.07 * s, r * .2)], acier, 40),
+              tour("levre", x, y, r, [(.12 * s, r * .64), (.165 * s, r * .665), (.186 * s, r * .69), (.18 * s, r * .72), (.165 * s, r * .72)], alu, 48),
+              tour("moyeu", x, y, r, [(.09 * s, r * .22), (.135 * s, r * .21), (.15 * s, r * .13), (.165 * s, r * .11), (.17 * s, .005)], alu, 28)]
+    for k in range(5):
+        a = k * math.tau / 5
+        for e in (-.17, .17):               # branches jumelées qui s'écartent vers la jante
+            c = a + e
+            b = boite("rayon", (x + .135 * s, y + math.sin(c) * r * .42, r + math.cos(c) * r * .42), (.04, .032, r * .5), alu, .01,
+                      origine=(x + .135 * s, y + math.sin(c) * r * .42, r + math.cos(c) * r * .42))
+            b.rotation_euler.x = -(a + e * 1.35)
+            pieces.append(b)
+        pieces.append(cylindre("ecrou", (x + .152 * s, y + math.sin(a) * r * .165, r + math.cos(a) * r * .165), .011, .02, acier, "X", 6))
     appliquer_modificateurs()
+    for o in pieces[:6]:
+        lisse(o, 50)
     joindre(pieces)
 
 
@@ -252,9 +277,11 @@ def voiture(nom, spec):
     sections = []
     for y, w, bas, haut in st:
         h = haut - bas
-        sections.append([(0, y, bas), (w * .82, y, bas), (w * .96, y, bas + h * .12), (w, y, bas + h * .45),
-                         (w * .985, y, bas + h * .72), (w * .93, y, bas + h * .9), (w * .72, y, haut),
-                         (w * .3, y, haut + .025), (0, y, haut + .03)])
+        profil_ = [(w * .96, y, bas + h * .12), (w, y, bas + h * .45), (w * .985, y, bas + h * .72), (w * .93, y, bas + h * .9),
+                   (w * .72, y, haut), (w * .3, y, haut + .025), (0, y, haut + .03)]
+        # flancs lissés, avec un pli discret à mi-hauteur qui accroche la lumière
+        profil_ = [(x + (.012 if abs(z - bas - h * .6) < h * .05 else 0), q, z) for x, q, z in lisser(profil_, 4)]
+        sections.append([(0, y, bas), (w * .82, y, bas)] + profil_)
     caisse = loft("caisse", sections, [peinture, carbone], lambda i, j: 1 if j < 2 else 0)
     largeur = max(w for _, w, _, _ in st)
     for s in (-1, 1):                       # passages de roue
@@ -303,16 +330,23 @@ def voiture(nom, spec):
         ym = hab[len(hab) // 2][0] + .12
         w = next(q for q in st if q[0] >= ym)
         boite("poignee", (s * (w[1] * .965 + .008), ym, w[2] + (w[3] - w[2]) * .8), (.03, .17, .028), chrome, .01)
-        boite(f"feu{s}", (s * cul[1] * .6, arriere + .005, z_ar), (cul[1] * .55, .06, .07), mat("feu", "ff0a18", lueur=3), .018)
+        boite("bloc_feu", (s * cul[1] * .6, arriere, z_ar), (cul[1] * .6, .05, .115), mat("optique", "0c0e12", .12, .3), .02)
+        for q in (-.026, .026):
+            boite(f"feu{s}", (s * cul[1] * .6, arriere + .022, z_ar + q), (cul[1] * .55, .025, .02), mat("feu", "ff0a18", lueur=3), .008)
+        for k in range(4):
+            boite("feu", (s * cul[1] * (.42 + .12 * k), arriere + .02, z_ar), (.018, .025, .035), mat("feu", "ff0a18", lueur=3), .004)
+        boite("lentille", (px, avant - .062, z_av), (pl * 1.02, .02, .135), mat("lentille", "dfe8f0", .02), .009)
         yr, hr = spec["habitacle"][0][0] + .42, spec["habitacle"][0][3] + .14
         boite("pied_retro", (s * (spec["habitacle"][0][1] + .08), yr, hr - .04), (.22, .05, .04), noir, .01)
-        boite(f"retro{s}", (s * (spec["habitacle"][0][1] + .22), yr, hr), (.14, .17, .12), peinture, .045)
+        boule(f"retro{s}", (s * (spec["habitacle"][0][1] + .22), yr, hr), (.095, .1, .066), peinture)
+        boite("glace", (s * (spec["habitacle"][0][1] + .22), yr + .078, hr), (.13, .012, .08), mat("chrome", "c8ccd2", .15, 1.0), .005)
         boite("bas_caisse", (s * (largeur - .08), (yav + yar) / 2, spec["caisse"][2][2] + .03),
               (.1, yar - yav - 2 * r - .2, .12), carbone, .03)
         cylindre(f"sortie{s}", (s * .55, arriere - .02, cul[2] + .08), .085, .18, chrome, "Y", 20)
         cylindre("trou", (s * .55, arriere + .075, cul[2] + .08), .062, .01, noir, "Y", 20)
         for cote, y in (("av", yav), ("ar", yar)):
-            roue(f"roue_{cote}_{'g' if s > 0 else 'd'}", s, y, r, largeur - .17)
+            boite("etrier", (s * (largeur - .215 + .06), y + r * .42, r + r * .1), (.075, r * .24, r * .42), mat("etrier", "c21d1d", .35), .02)
+            roue(f"roue_{cote}_{'g' if s > 0 else 'd'}", s, y, r, largeur - .215)
     boite("plaque", (0, arriere + .02, z_ar - .2), (.5, .02, .13), mat("plaque", "e8e8e8", .5))
     if nom == "buffle":
         boite("compresseur", (0, -1.3, 1.1), (.55, .66, .2), chrome, .07)
@@ -325,6 +359,22 @@ def voiture(nom, spec):
             boite(f"montant{s}", (s * .55, 1.98, 1.15), (.05, .14, .34), noir, .012)
     if nom == "mistral":
         boite("becquet", (0, 2.18, 1.02), (1.6, .2, .06), carbone, .025)
+    if nom == "orage":
+        boite("aileron", (0, 2.12, 1.3), (2.0, .4, .04), carbone, .016)
+        for s in (-1, 1):
+            boite("derive", (s * 1.0, 2.12, 1.26), (.03, .5, .24), carbone, .012)
+            boite("mat", (s * .45, 2.05, 1.12), (.04, .2, .36), noir, .012)
+            boite("ouie", (s * 1.0, .72, .62), (.12, .5, .22), noir, .03)
+        boite("nageoire", (0, 1.35, 1.12), (.03, .95, .22), carbone, .012)
+    if nom == "zenith":
+        boite("bandeau_av", (0, avant - .05, z_av + .1), (nez[1] * 1.7, .03, .022), mat("phare", "eaf4ff", lueur=2.2), .008)
+        boite("bandeau_ar", (0, arriere + .03, z_ar + .09), (cul[1] * 1.75, .03, .03), mat("feu", "ff0a18", lueur=3), .01)
+        boite("becquet", (0, 2.3, 1.07), (1.7, .16, .035), carbone, .014)
+    if nom == "ponant":
+        boite("jonc", (0, avant + .75, .965), (.03, 1.1, .02), chrome, .006)
+        for s in (-1, 1):
+            for k in range(3):
+                boite("ouie", (s * .93, -.98 + k * .13, .72), (.04, .05, .17), noir, .012)
     if nom == "bison":
         for s in (-1, 1):
             boite(f"arceau{s}", (s * .82, 1.15, 1.65), (.09, .09, .75), noir, .03)
@@ -366,8 +416,10 @@ def boule(nom, centre, rayons, materiau):
     return o
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":                    # python construire.py [noms des voitures]
     SORTIE.mkdir(exist_ok=True)
     for nom, spec in VOITURES.items():
+        if sys.argv[1:] and nom not in sys.argv[1:]:
+            continue
         voiture(nom, spec)
         print("voiture", nom)

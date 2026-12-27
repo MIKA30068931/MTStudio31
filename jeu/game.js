@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { creerDecor } from './decor.js';
 import { creerEffets } from './effets.js';
 import { creerSons } from './sons.js';
+import { PRIX, gain, montant, ouvrirBanque } from './banque.js';
 import { creerCinematique } from './cinematique.js';
 import { auVolant, charger as chargerPersonne, Personne } from './personnages.js';
 import { creerTrafic, etatFeu } from './trafic.js';
@@ -17,6 +18,7 @@ const PILOTES = {
 // joints de carrosserie : capot, porte avant, porte arrière, coffre, bas de caisse, ceinture (mètres)
 const JOINTS = {
   buffle: [0.85, 0.62, -0.72, -1.95, 0.42, 1.0], comete: [1.02, 0.72, -0.55, -1.86, 0.36, 0.86], mistral: [1.1, 0.72, -0.5, -1.82, 0.34, 0.8],
+  ponant: [0.55, 0.36, -0.9, -1.78, 0.34, 0.86], orage: [1.25, 0.72, -0.55, -1.75, 0.3, 0.74], zenith: [1.5, 0.85, -0.65, -2.08, 0.32, 0.88],
   bison: [1.08, 0.72, -0.62, -2.2, 0.62, 1.22], berline: [1.08, 0.7, -0.42, -1.9, 0.36, 0.95], citadine: [1.12, 0.66, -0.55, -1.8, 0.36, 0.98],
   familiale: [1.18, 0.72, -0.45, -2.15, 0.46, 1.1],
 };
@@ -28,6 +30,9 @@ const VOITURES = {
   comete: { nom: 'Comète', rayon: 0.39, vmax: 54, accel: 22, virage: 2.4, adherence: 4 },
   mistral: { nom: 'Mistral GT', rayon: 0.41, vmax: 64, accel: 17, virage: 2.2, adherence: 7 },
   bison: { nom: 'Bison 4x4', rayon: 0.52, vmax: 45, accel: 15, virage: 1.9, adherence: 8 },
+  ponant: { nom: 'Ponant', rayon: 0.41, vmax: 61, accel: 21, virage: 2.3, adherence: 7 },
+  orage: { nom: 'Orage', rayon: 0.43, vmax: 67, accel: 24, virage: 2.4, adherence: 8 },
+  zenith: { nom: 'Zénith', rayon: 0.45, vmax: 73, accel: 28, virage: 2.5, adherence: 9 },
   berline: { nom: 'Berline', rayon: 0.35, vmax: 42, accel: 10, virage: 1.9, adherence: 8 },
   citadine: { nom: 'Citadine', rayon: 0.32, vmax: 36, accel: 9, virage: 2.2, adherence: 8 },
   familiale: { nom: 'Familiale', rayon: 0.39, vmax: 39, accel: 9, virage: 1.8, adherence: 8 },
@@ -284,6 +289,7 @@ const CLE = 'nitro-quartier-defis';
 let palmares = {};
 try { palmares = JSON.parse(localStorage.getItem(CLE)) || {}; } catch { /* stockage indisponible */ }
 const RIVAUX = { rafa: ['buffle', 0x20242b], ines: ['mistral', 0xd8dde2], tao: ['comete', 0xf2c230], jo: ['bison', 0x9c3a1f] };
+const banque = ouvrirBanque(localStorage);
 const traces = {};
 let circulation = [];
 
@@ -328,13 +334,54 @@ function ouvrirPanneau(titre, sousTitre, boutons) {
   }));
   $('#panneau').hidden = false;
 }
+// ------------------------------------------------------------ garage : achats et livraisons
+const jauge = (v, max) => { const n = Math.round((v / max) * 8); return '▮'.repeat(n) + '▯'.repeat(8 - n); };
+function menuGarage(mot = '') {
+  ouvrirPanneau('Garage', `${mot ? `${mot} · ` : ''}Tu as ${montant(banque.solde)} · monnaie fictive du jeu, à gagner dans les défis · Échap pour fermer`, Object.keys(PRIX).map((id) => {
+    const v = VOITURES[id], a = banque.possede(id), manque = PRIX[id] - banque.solde;
+    return {
+      titre: v.nom,
+      lignes: [`Vitesse ${jauge(v.vmax, 73)} ${Math.round(v.vmax * 3.6)} km/h`, `Accélération ${jauge(v.accel, 28)}`, `Tenue de route ${jauge(v.adherence, 9)}`,
+        a ? '✔ À toi : la faire livrer' : manque > 0 ? `🔒 ${montant(PRIX[id])} · il te manque ${montant(manque)}` : `Acheter pour ${montant(PRIX[id])}`],
+      action: () => {
+        if (!a && !banque.acheter(id)) return menuGarage(`Pas assez pour la ${v.nom}`);
+        fermerPanneau();
+        livrer(id);
+        dire(a ? `${v.nom} livrée !` : `La ${v.nom} est à toi !`, 5);
+      },
+    };
+  }));
+}
+// la voiture arrive sous le joueur, ou sur la rue la plus proche s'il est à pied
+function livrer(id) {
+  const avant = joueur.voiture, p = joueur.modele.position;
+  let x = p.x, z = p.z, cap = avant?.cap ?? 0;
+  if (!avant) {
+    const ecart = (v) => ville.rues.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)), rx = ecart(x), rz = ecart(z);
+    if (Math.abs(rx - x) < Math.abs(rz - z)) x = rx - 3.5; else { z = rz + 3.5; cap = Math.PI / 2; }
+  }
+  const vieille = voitures.find((v) => v.achetee === id);
+  if (vieille) { scene.remove(vieille.modele); voitures.splice(voitures.indexOf(vieille), 1); }
+  if (avant && avant !== vieille) {
+    const [gx, gy, gz] = placeLibre();
+    avant.modele.position.set(gx, gy, gz);
+    avant.vx = avant.vz = 0;
+  }
+  for (const v of voitures) if (Math.hypot(v.modele.position.x - x, v.modele.position.z - z) < 4.5) v.modele.position.set(...placeLibre());
+  const c = ajouterVoiture(id, x, z, cap);
+  c.achetee = id;
+  joueur.voiture = c;
+  joueur.modele.visible = false;
+  joueur.modele.position.copy(c.modele.position);
+  placee = false;
+}
 function menuDefis() {
   const ors = DEFIS.filter((d) => palmares[d.id]?.medaille === 3).length, proche = defiProche();
   ouvrirPanneau('Défis', `${ors}/${DEFIS.length} médailles d’or · touches 1 à ${DEFIS.length} pour choisir, Échap pour fermer`, DEFIS.map((d) => {
     const p = palmares[d.id];
     return {
       titre: `${d.nom} ${MEDAILLES[p?.medaille ?? 0]}`,
-      lignes: [d.texte, objectifs(d), p ? `Record : ${format(d, p.record)}` : 'Jamais terminé'],
+      lignes: [d.texte, objectifs(d), `Médaille d’or : ${montant(gain(d.id, 3))}`, p ? `Record : ${format(d, p.record)}` : 'Jamais terminé'],
       action: () => lancerDefi(d.id),
     };
   }));
@@ -355,7 +402,7 @@ function lancerDefi(id) {
   if (course) nettoyerCourse();
   fermerPanneau();
   const defi = DEFIS.find((d) => d.id === id), trace = traces[id], c = voitureDuJoueur();
-  if (defi.type === 'course' || defi.type === 'radar') { // rues fermées à la circulation
+  if (defi.type !== 'chrono') { // rues fermées à la circulation
     circulation = voitures.filter((v) => v.ia);
     for (const v of circulation) { v.modele.visible = false; voitures.splice(voitures.indexOf(v), 1); }
   }
@@ -420,17 +467,20 @@ function terminerDefi(valeur) {
   const record = !ancien || mieux(mesure, ancien.record);
   palmares[defi.id] = { medaille: Math.max(m, ancien?.medaille ?? 0), record: record ? mesure : ancien.record };
   try { localStorage.setItem(CLE, JSON.stringify(palmares)); } catch { /* partie non sauvegardée */ }
+  const prime = gain(defi.id, m, record);
+  banque.crediter(prime);
   const titre = estCourse ? (valeur === 1 ? 'Victoire !' : `${valeur}e sur ${rivaux.length + 1}`) : format(defi, valeur);
   const premier = rivaux.filter((x) => x.r.temps !== null).sort((a, b) => a.r.temps - b.r.temps)[0];
   nettoyerCourse();
   joueur.voiture.vx *= 0.3;
   joueur.voiture.vz *= 0.3;
-  const details = [m ? `${MEDAILLES[m]} Médaille ${['', 'de bronze', 'd’argent', 'd’or'][m]}` : 'Pas de médaille cette fois', estCourse ? `Temps ${chrono(t)}` : '',
+  const details = [m ? `${MEDAILLES[m]} Médaille ${['', 'de bronze', 'd’argent', 'd’or'][m]}` : 'Pas de médaille cette fois', prime ? `+${montant(prime)}` : '', estCourse ? `Temps ${chrono(t)}` : '',
     record ? 'Nouveau record !' : `Record ${format(defi, ancien.record)}`,
     premier && valeur > 1 ? `Vainqueur : ${PILOTES[premier.pilote].nom} en ${chrono(premier.r.temps)}` : ''].filter(Boolean).join(' · ');
   ouvrirPanneau(`${defi.nom} : ${titre}`, details, [
     { titre: 'Rejouer', action: () => lancerDefi(defi.id) },
     { titre: 'Autres défis', action: menuDefis },
+    { titre: 'Garage', lignes: [`Tu as ${montant(banque.solde)}`], action: () => menuGarage() },
     { titre: 'Continuer en ville', action: fermerPanneau },
   ]);
 }
@@ -637,6 +687,10 @@ function etape(dt) {
     if (course) finCourse('Défi abandonné.');
     else return menuDefis();
   }
+  if (neuves.has('KeyG')) {
+    if (course) dire('Termine le défi avant de passer au garage', 2);
+    else { menuGarage(); return neuves.clear(); }
+  }
   if (neuves.has('KeyM')) muet = !muet;
   if (neuves.has('KeyP')) dire(`Qualité ${decor.basculerQualite()}`, 2);
   if (neuves.has('KeyN')) dire(decor.basculerHeure() ? 'Nuit' : 'Fin de journée', 2);
@@ -705,6 +759,7 @@ function etape(dt) {
   // reflets, fumée, traces de pneus et flammes
   if (c !== voitureReflet) decor.refleter((voitureReflet = c)?.modele ?? null);
   if (c) {
+    decor.freiner(c.modele, touches.has('Space') || (avance() < 0 && vitesse > 1) || course?.decompte > 0);
     const allure = Math.hypot(c.vx, c.vz), depart = avance() > 0 && allure < 7 && !(course?.decompte > 0);
     const patine = allure > 1 && (Math.abs(c.glisse ?? 0) > 3.2 || (touches.has('Space') && allure > 6) || depart);
     if (!course?.cine.active) {
@@ -738,8 +793,8 @@ function etape(dt) {
   if (course?.cine.active) { decor.suivre(course.cine.cadrer(camera), c); course.cine.cadrer(camera); placee = false; }
 
   finMessage -= dt;
-  $('#info').textContent = [PILOTES[joueur.id].nom,
-    course ? texteDefi() : 'C : défis', finMessage > 0 ? message : ''].filter(Boolean).join('\n');
+  $('#info').textContent = [`${PILOTES[joueur.id].nom} · ${montant(banque.solde)}`,
+    course ? texteDefi() : 'C : défis · G : garage', finMessage > 0 ? message : ''].filter(Boolean).join('\n');
   const proche = !c && voitureProche();
   $('#invite').hidden = !proche;
   if (proche) $('#invite').textContent = `E : monter dans la ${proche.nom}`;
@@ -785,7 +840,7 @@ rendu.setAnimationLoop((maintenant) => {
 });
 
 // accès pour les tests automatiques
-window.__jeu = { get joueur() { return joueur; }, get course() { return course; }, voitures, pietons, rendu, decor, touches, traces, menu: () => menuDefis(), get pause() { return pause; },
+window.__jeu = { get joueur() { return joueur; }, get course() { return course; }, voitures, pietons, rendu, decor, touches, traces, banque, garage: () => menuGarage(), menu: () => menuDefis(), get pause() { return pause; },
   // avance la partie de n pas sans rien dessiner ; pilote(jeu) peut agir avant chaque pas
   simuler(n, dt = 1 / 60, pilote) {
     for (let k = 0; k < n && !pause; k++) { pilote?.(this); temps += dt; etape(dt); }

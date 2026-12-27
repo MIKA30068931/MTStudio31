@@ -7,7 +7,7 @@ const choix = process.argv.slice(2);
   const avant = await page.evaluate(() => __jeu.voitures.length);
   const ids = ['duel', 'boucle', 'express', 'derive', 'radar', 'nuit'];
   for (const id of choix.length ? choix : ids) {
-    await page.evaluate(() => { if (!__jeu.pause) { __jeu.touches.clear(); __jeu.menu(); } else if (document.querySelectorAll('#cartes button').length === 3) document.querySelectorAll('#cartes button')[1].click(); });
+    await page.evaluate(() => { if (!__jeu.pause) { __jeu.touches.clear(); __jeu.menu(); } else if (document.querySelectorAll('#cartes button').length === 4) document.querySelectorAll('#cartes button')[1].click(); });
     await page.keyboard.press(`Digit${ids.indexOf(id) + 1}`);
     const r = await page.evaluate((nom) => {
       const j = __jeu, defi = j.course.defi, depart = { ...j.joueur.modele.position }, places = new Set();
