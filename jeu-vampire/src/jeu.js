@@ -3,10 +3,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import niveau from '../assets/niveau.json';
 import chateauGlb from '../assets/chateau.glb';
 import persosGlb from '../assets/personnages.glb';
+import portrait from '../assets/persos/portrait.jpg';
 import cathedraleGlb from '../assets/cathedrale.glb';
 import { creerAmbiance, texturer } from './ambiance.js';
 import { creerFlamme, animerFlammes } from './flammes.js';
-import { creerForet, solY, horsLimites, tronc } from './foret.js';
+import { matiereFaisceau } from './volumetrie.js';
+import { creerForet, solY, horsLimites, tronc, eau, surface } from './foret.js';
+import { basculerRelief, relieferParNom, relieferPerso } from './relief.js';
 import { creerFaune } from './faune.js';
 import { creerChasseurs, VUE, DEMI } from './chasseurs.js';
 import { creerSons } from './sons.js';
@@ -24,7 +27,7 @@ rendu.toneMapping = THREE.ACESFilmicToneMapping;
 rendu.toneMappingExposure = 1.25;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
-const ambiance3d = creerAmbiance(rendu, scene, camera);
+const ambiance3d = creerAmbiance(rendu, scene, camera, matchMedia('(pointer: coarse)').matches);
 function redim() {
   rendu.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -46,7 +49,7 @@ scene.add(aura);
 // ------------------------------------------------------------------ son
 const sons = creerSons();
 const SONS = {
-  morsure: () => { sons.jouer('morsure'); sons.jouer('boire', { delai: 0.22 }); },
+  morsure: () => { J.eclair = 1; sons.jouer('morsure'); sons.jouer('boire', { delai: 0.22 }); },
   gain: () => sons.jouer('cloche', { vol: 0.5, vitesse: 1.7 }),
   boire: () => sons.jouer('boire', { vitesse: 0.85 }),
   sceau: () => { sons.jouer('cloche', { vitesse: 0.62 }); [0, 1, 2, 3].forEach((i) => sons.jouer('note', { i, vitesse: 1, delai: 0.15 + i * 0.16 })); },
@@ -114,6 +117,7 @@ const touche = (x, z, r, rayon) => {
 };
 function bloque(x, z, rayon, vol) {
   const alt = typeof vol === 'number' ? vol : 0;
+  if (!vol && rayon > 0.1 && eau(x, z)) return true; // l'eau arrête le pas, pas le regard
   for (const { r, h } of rects) {
     if (vol && (h < 5 || alt > h + 0.5)) continue; // la chauve-souris survole le mobilier
     if (touche(x, z, r, rayon)) return true;
@@ -408,14 +412,14 @@ const chapelle = {
   rayons: [], relique: null, brule: 0,
   init() {
     const defs = [[15, 4.5, 1.1], [18, 6.5, 1.5], [21, 6.5, 1.9], [24, 6, 2.3], [26.2, 3.2, 1.6]];
+    this.air = matiereFaisceau(0xffd890, 1.12);
     defs.forEach(([x, amp, vit], i) => {
       const g = new THREE.Group();
-      const colonne = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.15, 7, 20, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xffedb0, transparent: true, opacity: 0.09,
-          side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const colonne = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 7, 24, 1, true),
+        this.air);
       colonne.position.y = 3.5;
       const tache = new THREE.Mesh(new THREE.CircleGeometry(1.15, 24),
-        new THREE.MeshBasicMaterial({ color: 0xffe49a, transparent: true, opacity: 0.3, depthWrite: false }));
+        new THREE.MeshBasicMaterial({ color: 0xffe49a, transparent: true, opacity: 0.22, depthWrite: false }));
       tache.rotation.x = -Math.PI / 2;
       tache.position.y = 0.08;
       g.add(colonne, tache);
@@ -430,6 +434,7 @@ const chapelle = {
     this.relique.visible = !fait;
     this.relique.rotation.set(0.5, J.temps * 1.5, 0);
     this.brule -= dt;
+    this.air.uniforms.temps.value = J.temps;
     for (const r of this.rayons) {
       r.g.visible = !fait;
       r.g.position.set(r.x, 0, Math.sin(J.temps * r.vit + r.phase) * r.amp);
@@ -604,6 +609,16 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || (e.code === 'Space' && !J.chauve)) agir();
   if (e.code === 'KeyF') transformer();
   if (e.code === 'KeyM') couperSon(!sons.muet);
+  if (e.code === 'KeyN') message(basculerRelief(scene) ? 'Relief des matières' : 'Sans relief', 1.5);
+  if (e.code === 'KeyB') {
+    const m = ambiance3d.miroir;
+    message((m.actif = !m.actif) ? 'Reflets' : 'Sans reflets', 1.5);
+  }
+  if (e.code === 'KeyG') {
+    const e3 = ambiance3d.etalonnage;
+    e3.actif = !e3.actif;
+    message(e3.actif ? 'Étalonnage cinéma' : 'Image brute, sans étalonnage', 1.5);
+  }
 });
 addEventListener('keyup', (e) => touches.delete(e.code));
 addEventListener('blur', () => touches.clear());
@@ -681,7 +696,7 @@ function deplacer(dt) {
   let v = (k('KeyS', 'ArrowDown') ? 1 : 0) - (k('KeyW', 'ArrowUp') ? 1 : 0) + manette.y;
   if (J.chauve) { // altitude
     const monte = (k('Space') ? 1 : 0) - (k('KeyC') ? 1 : 0);
-    const bas = solY(J.x, J.z) + 1.6;
+    const bas = surface(J.x, J.z) + 1.6;
     const alt = Math.min(45, Math.max(bas, J.alt + monte * 8 * dt));
     if (alt >= J.alt || !bloque(J.x, J.z, 0.45, alt)) J.alt = alt;
   }
@@ -695,6 +710,7 @@ function deplacer(dt) {
   if (!bloque(J.x + dx, J.z, 0.45, vol) && !horsLimites(J.x + dx, J.z)) J.x += dx;
   if (!bloque(J.x, J.z + dz, 0.45, vol) && !horsLimites(J.x, J.z + dz)) J.z += dz;
   if (horsLimites(J.x + dx * 3, J.z + dz * 3) && tMessage <= 0) message('Au-delà, l’aube vous surprendrait. Votre domaine s’arrête ici.', 2);
+  if (!J.chauve && eau(J.x + dx * 4, J.z + dz * 4) && tMessage <= 0) message('Un vampire ne traverse pas l’eau à pied. Survolez le loch (F).', 3);
   J.angle = Math.atan2(dx, dz);
   return vite;
 }
@@ -774,7 +790,22 @@ function placerCamera(dt) {
   }
   // en forêt, les torches des chasseurs prennent quelques-unes de ces lumières
   if (J.dehors) chasseurs.liste.forEach((c, i) => { if (!c.mort && Math.hypot(c.x - J.x, c.z - J.z) < 60) feux[7 - i].position.copy(c.feu); });
-  feux.forEach((f, i) => { f.intensity = 22 + Math.sin(J.temps * 11 + i * 2.1) * 3 + rand(-1.5, 1.5); });
+  const air = ambiance3d.volumes.u;
+  feux.forEach((f, i) => {
+    f.intensity = 22 + Math.sin(J.temps * 11 + i * 2.1) * 3 + rand(-1.5, 1.5);
+    // halo dans l'air : seulement pour les torches en vue, car il traverserait les murs
+    const p = air.feux.value[i], porteur = J.dehors && f.position.equals(chasseurs?.liste[7 - i]?.feu || p) && chasseurs.liste[7 - i];
+    const flamme = porteur ? porteur.flamme.position : f.position, saut = p.distanceTo(flamme) > 1.5;
+    if (saut) { air.forces.value[i] = 0; f.userData.vu = undefined; }
+    p.copy(flamme);
+    if (porteur) p.y += 0.25;
+    if (f.userData.vu === undefined || (f.userData.t -= dt) <= 0) {
+      f.userData.t = 0.3;
+      f.userData.vu = vue(cible, { x: p.x + (cible.x - p.x) * 0.08, z: p.z + (cible.z - p.z) * 0.08 });
+    }
+    const voulu = (f.userData.vu ? 0.05 : 0) * f.intensity / 22 * ambiance3d.etalonnage.u.force.value;
+    air.forces.value[i] += (voulu - air.forces.value[i]) * Math.min(1, dt * 5);
+  });
 }
 
 const carte = $('carte').getContext('2d');
@@ -845,9 +876,9 @@ function adapter(t) {
   const ms = (t - depuis) / (images - 1);
   images = 0;
   if (ms < 34 || ms > 1500 || palier === 3) return;
-  palier++;
+  if (++palier === 1) ambiance3d.sansLissage();
   if (palier < 3) rendu.setPixelRatio(Math.min(rendu.getPixelRatio(), [0, 1, 0.7][palier]));
-  else ambiance3d.sansOmbres();
+  else { ambiance3d.sansOmbres(); ambiance3d.sansReflets(); }
   redim();
 }
 
@@ -882,6 +913,7 @@ function simuler(dt) {
     faune.maj(dt, J, vitesse);
     chasseurs.maj(dt, J, vitesse);
     const traque = chasseurs.poursuite, meute = faune.chasse;
+    J.peril = traque || meute;
     sons.maj(dt, J, { vitesse, yaw, feu: Math.min(dFeu, ...(J.dehors ? chasseurs.liste.map((c) => (c.mort ? 99 : dist(c, J) + 1)) : [])), poursuite: traque || meute });
     tSauve -= dt;
     if (tSauve <= 0) { tSauve = 5; sauver(); }
@@ -913,7 +945,7 @@ function boucle(maintenant) {
   adapter(maintenant);
   comte?.animer(dt);
   animerFlammes(dt);
-  ambiance3d.rendre(dt, J);
+  ambiance3d.rendre(dt, J, salle);
   requestAnimationFrame(boucle);
 }
 
@@ -936,6 +968,9 @@ async function demarrer() {
   chateau.scene.updateMatrixWorld(true);
   for (const o of persos.scene.children) modeles[o.name] = o;
   persos.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  relieferParNom(persos.scene);
+  relieferPerso(modelesReels.comte.scene);
+  relieferPerso(modelesReels.chasseur.scene);
   const poses = poserObjets(scene, modelesReels, niveau.objets);
   lustres.push(...poses.lustres);
   meubles.push(...poses.tous);
@@ -965,8 +1000,10 @@ async function demarrer() {
   const heros = habiller(nouveau(modelesReels.comte));
   heros.jouer('Idle');
   ambiance3d.installer(cath, chateau.scene, heros.o);
-  ambiance3d.portrait(habiller(creerPerso(modelesReels.comte)), $('portrait'));
-  foret = creerForet(scene, modelesReels, niveau.gouffre, matchMedia('(pointer: coarse)').matches);
+  const image = new Image();
+  image.onload = () => $('portrait').getContext('2d').drawImage(image, 0, 0, 256, 256);
+  image.src = portrait;
+  foret = creerForet(scene, modelesReels, niveau.gouffre, matchMedia('(pointer: coarse)').matches, ambiance3d);
   faune = creerFaune(scene, modelesReels, (x, z) => bloque(x, z, 0.6) || horsLimites(x, z) ||
     (x > -34 && x < 34 && z > -31 && z < 25), matchMedia('(pointer: coarse)').matches,
   { sons, blesser, message, sorties: [[0, 21], [-30, 0]] });
@@ -979,6 +1016,7 @@ async function demarrer() {
     },
     bloque, sons, blesser, message,
   });
+  ambiance3d.caches.sol.push(foret.groupe, faune.groupe, chasseurs.groupe);
   biblio.init();
   gardes.init();
   chapelle.init();

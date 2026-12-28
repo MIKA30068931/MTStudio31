@@ -1,6 +1,7 @@
 // Pelage des animaux : la peau, puis des couches de poils couchés dans le sens naturel.
 // L'attribut _poil (blender/affiner_animaux.py) donne en chaque point le sens et la longueur du poil.
 import * as THREE from 'three';
+import { reliefProjete } from './relief.js';
 
 const BRUIT = `
   float hp(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -63,7 +64,7 @@ function couleurs(geo) {
 export function preparerPelage(gltf) {
   let unite = 1; // unités du maillage par mètre
   gltf.scene.traverse((o) => { if (o.userData.unite) unite = 1 / o.userData.unite; });
-  const peau = matiere(unite, false), poils = matiere(unite, true);
+  const peau = reliefProjete(matiere(unite, false), 'poil', 5 / unite, 0.9), poils = matiere(unite, true);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     couleurs(o.geometry);
@@ -80,6 +81,7 @@ export function preparerPelage(gltf) {
       };
     } else {
       o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });
+      reliefProjete(o.material, 'poil', 4 / unite, 0.9); // bois du cerf
     }
   });
   return poils;
@@ -104,6 +106,7 @@ export function poserPoils(corps, poils, nb) {
     m.receiveShadow = true;
     m.frustumCulled = false;
     m.castShadow = false;
+    m.layers.set(1); // le reflet se contente de la peau
     p.parent.add(m);
     manteaux.push(m);
   }

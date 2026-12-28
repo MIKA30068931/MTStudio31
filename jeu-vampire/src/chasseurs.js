@@ -51,7 +51,7 @@ export function creerChasseurs(scene, gltf, mouvements, { interdit, bloque, vue,
       index.push(a, a + 1, b, b, a + 1, b + 1);
     }
     geo.setIndex(index);
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.065, depthWrite: false, side: THREE.DoubleSide }));
     m.frustumCulled = false;
     m.suivre = (x, z, cap) => {
       const p = geo.attributes.position;

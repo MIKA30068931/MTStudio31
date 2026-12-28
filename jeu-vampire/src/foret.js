@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo } from './ambiance.js';
+import { reliefImage } from './relief.js';
 import solT from '../assets/textures/foret.jpg';
 import solN from '../assets/textures/foret_normal.jpg';
 import ecorceT from '../assets/textures/ecorce.jpg';
 import ecorceN from '../assets/textures/ecorce_normal.jpg';
 import pierreT from '../assets/textures/taille.jpg';
+import pierreN from '../assets/textures/taille_normal.jpg';
 
 // hasard reproductible : la forêt est la même à chaque partie
 let graine = 4242;
@@ -39,13 +41,27 @@ function ecartSentier(x, z) {
 }
 
 const lisse = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// ---------- le loch, au nord du sentier de l'ouest : la lune s'y reflète
+const LOCH = { x: -74, z: -42, rx: 17, rz: 14, y: 0.4 };
+function rive(x, z) { // 1 sur la rive, moins dans l'eau
+  const a = (x - LOCH.x) / LOCH.rx, b = (z - LOCH.z) / LOCH.rz, t = Math.atan2(b, a);
+  return Math.hypot(a, b) * (1 + 0.12 * Math.sin(3 * t + 1) + 0.07 * Math.sin(5 * t));
+}
+/** L'eau est trop profonde pour y marcher. */
+export const eau = (x, z) => rive(x, z) < 1.2 && solY(x, z) < LOCH.y - 0.3;
+/** Ce qu'on survole : le sol, ou la surface du loch. */
+export const surface = (x, z) => (rive(x, z) < 1.2 ? Math.max(LOCH.y, solY(x, z)) : solY(x, z));
+
 function relief(x, z) {
   const d = ecartBati(x, z);
   if (d <= 0) return -0.05;
   const h = Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052) * 2.6 + Math.sin(x * 0.11 + z * 0.07) * 0.9 +
     Math.cos(z * 0.13 - x * 0.05) * 0.6 + 1.4;
   const bord = Math.max(Math.abs(x) - 92, Math.abs(z + 7) - 92, 0); // les collines ferment l'horizon
-  return -0.05 + h * lisse(5, 34, d) + bord * bord * 0.012;
+  const base = -0.05 + h * lisse(5, 34, d) + bord * bord * 0.012, r = rive(x, z);
+  if (r > 1.7) return base;
+  const cuvette = LOCH.y + (r < 1 ? -1.9 * (1 - r * r) : (r - 1) * 1.6);
+  return cuvette + (base - cuvette) * lisse(1.05, 1.7, r);
 }
 const hauteurs = new Float32Array((NX + 1) * (NZ + 1));
 for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) hauteurs[j * (NX + 1) + i] = relief(X0 + i * PAS, Z0 + j * PAS);
@@ -187,7 +203,7 @@ function textureHerbe() {
   return t;
 }
 
-export function creerForet(scene, modeles, gouffre, leger) {
+export function creerForet(scene, modeles, gouffre, leger, ambiance) {
   const groupe = new THREE.Group();
   scene.add(groupe);
   const vent = { value: 0 };
@@ -228,7 +244,7 @@ export function creerForet(scene, modeles, gouffre, leger) {
       if (!libre(x, z, bati, chemin) || pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < ecart)) continue;
       pts.push([x, z]);
     }
-    return pts;
+    return pts.filter(([x, z]) => rive(x, z) > 1.06); // rien ne pousse dans l'eau
   };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
   const lots = []; // [maillage, centre, portée d'affichage]
@@ -270,7 +286,8 @@ export function creerForet(scene, modeles, gouffre, leger) {
       if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > smoothstep(1., 2.8, length(vViewPosition))) discard;`);
   };
   ecorce.customProgramCacheKey = () => 'ecorce';
-  const aiguilles = balancer(new THREE.MeshLambertMaterial({ map: textureBranche(), color: 0xd8f0e0, alphaTest: 0.4, side: THREE.DoubleSide }), '.07');
+  const branche = textureBranche(), brins = textureHerbe();
+  const aiguilles = balancer(new THREE.MeshLambertMaterial({ map: branche, normalMap: reliefImage(branche, 2.5), color: 0xd8f0e0, alphaTest: 0.4, side: THREE.DoubleSide }), '.07');
   const essences = [
     { h: 15, r: 0.36, pieces: [[fut(15, 0.36), ecorce], [sapin(15, 3.7, 15), aiguilles]], lot: [] },
     { h: 11.5, r: 0.28, pieces: [[fut(11.5, 0.28), ecorce], [sapin(11.5, 3.1, 12), aiguilles]], lot: [] },
@@ -278,6 +295,7 @@ export function creerForet(scene, modeles, gouffre, leger) {
   ];
   for (const [x, z] of semer(leger ? 420 : 760, 7, 2.6, 3.4)) {
     const t = alea(), es = essences[t < 0.5 ? 0 : t < 0.88 ? 1 : 2], s = alea(0.75, 1.3);
+    if (Math.abs(x - LOCH.x - (z + 28) * 0.12) < 12 && z > LOCH.z && z < -3 || rive(x, z) < 1.25) continue; // clairière ouverte sur le loch
     es.lot.push({ x, z, s, r: alea(0, 6.28) });
     planter(x, z, es.r * s, es.h * s * 0.9);
   }
@@ -315,7 +333,7 @@ export function creerForet(scene, modeles, gouffre, leger) {
   const touffe = mergeGeometries([0, 1, 2].map((i) => brin.clone().rotateY(i * Math.PI / 3)));
   const nh = touffe.attributes.normal;
   for (let i = 0; i < nh.count; i++) nh.setXYZ(i, 0, 1, 0);
-  instancier([[touffe, balancer(new THREE.MeshLambertMaterial({ map: textureHerbe(), alphaTest: 0.35, side: THREE.DoubleSide }), '.1')]],
+  instancier([[touffe, balancer(new THREE.MeshLambertMaterial({ map: brins, normalMap: reliefImage(brins, 2), alphaTest: 0.35, side: THREE.DoubleSide }), '.1')]],
     semer(leger ? 700 : 2200, 1.2, 1.3, 0).map(([x, z]) => ({ x, z, r: alea(0, 6.28), s: alea(0.6, 1.5) })), false, 45);
 
   // ---------- vieux cimetière entre le château et la cathédrale
@@ -325,7 +343,7 @@ export function creerForet(scene, modeles, gouffre, leger) {
   const stele = new THREE.ExtrudeGeometry(arrondi, { depth: 0.16, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 });
   const croix = mergeGeometries([new THREE.BoxGeometry(0.2, 1.7, 0.16).translate(0, 0.55, 0), new THREE.BoxGeometry(0.9, 0.2, 0.16).translate(0, 0.95, 0),
     new THREE.TorusGeometry(0.3, 0.05, 5, 16).translate(0, 0.95, 0), new THREE.BoxGeometry(0.7, 0.3, 0.5).translate(0, 0, 0)]);
-  const pierre = new THREE.MeshStandardMaterial({ map: photo(pierreT, true), color: 0xa8a8b4, roughness: 1 });
+  const pierre = new THREE.MeshStandardMaterial({ map: photo(pierreT, true), normalMap: photo(pierreN), normalScale: new THREE.Vector2(1.6, 1.6), color: 0xa8a8b4, roughness: 1 });
   const tombes = [[], []];
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
     const x = s * (4 + i * 2.6) + alea(-0.3, 0.3), z = -34.5 - j * 3.1 + (Math.abs(i) > 3 ? 0 : 0) + alea(-0.3, 0.3);
@@ -335,6 +353,16 @@ export function creerForet(scene, modeles, gouffre, leger) {
   }
   instancier([[stele, pierre]], tombes[0]);
   instancier([[croix, pierre]], tombes[1]);
+
+  // ---------- surface du loch
+  const nappe = new THREE.PlaneGeometry(LOCH.rx * 2.6, LOCH.rz * 2.6, 44, 36).rotateX(-Math.PI / 2).translate(LOCH.x, LOCH.y, LOCH.z);
+  const pn = nappe.attributes.position;
+  nappe.setAttribute('prof', new THREE.Float32BufferAttribute(Array.from({ length: pn.count }, (_, i) =>
+    (rive(pn.getX(i), pn.getZ(i)) > 1.25 ? 0 : Math.max(0, LOCH.y - solY(pn.getX(i), pn.getZ(i))))), 1));
+  const onde = new THREE.Mesh(nappe, ambiance.miroir.matiereEau());
+  onde.layers.set(1);
+  groupe.add(onde);
+  ambiance.eau = { hauteur: LOCH.y, sphere: new THREE.Sphere(new THREE.Vector3(LOCH.x, LOCH.y, LOCH.z), 21) };
 
   return { groupe, maj(dt, enJeu, cam, dehors) {
     groupe.visible = enJeu;

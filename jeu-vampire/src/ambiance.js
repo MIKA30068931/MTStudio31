@@ -4,7 +4,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Etalonnage } from './etalonnage.js';
+import { Volumetrie } from './volumetrie.js';
+import { Miroir } from './miroir.js';
+import { motif, reliefImage } from './relief.js';
 import mur from '../assets/textures/mur.jpg';
 import murN from '../assets/textures/mur_normal.jpg';
 import sol from '../assets/textures/sol.jpg';
@@ -78,6 +81,9 @@ const MATIERES = {
   ardoise: ['mur', 2, 0x45406a], taille0: ['taille', 2.4, 0xbab2b4], taille1: ['taille', 2.4, 0xcfc4bc],
   taille2: ['taille', 2.4, 0xa9a7b4], dalle0: ['sol', 3], dalle1: ['sol', 3], dalle2: ['sol', 3],
   bois: ['bois', 3], bois_fonce: ['bois', 3], verre_rouge: ['verre', 1.1], verre_vitrail: ['verre', 1.1],
+  // relief seul, la couleur reste celle du modèle
+  tartan_bleu: ['toile', 0.22], tartan_vert: ['toile', 0.22], tartan_or: ['toile', 0.22], velours: ['velours', 0.7],
+  fourrure: ['poil', 0.4], fer: ['metal', 0.35], or: ['metal', 0.3], reseau: ['metal', 0.6],
 };
 
 export function texturer(o) {
@@ -115,7 +121,10 @@ export function texturer(o) {
     m.emissive.set(0xffffff);
     m.emissiveIntensity = m.name === 'verre_vitrail' ? 1 : 1.35;
     m.roughness = 0.2;
+    m.normalMap = (m.map.userData.relief ||= reliefImage(m.map, 4)); // le plomb ressort entre les losanges
     m.side = THREE.DoubleSide;
+  } else if (['toile', 'velours', 'poil', 'metal'].includes(type)) {
+    m.normalMap = motif(type);
   } else {
     [m.map, m.normalMap] = textures()[type];
     m.normalScale.set(1.5, 1.5);
@@ -129,10 +138,10 @@ export function texturer(o) {
 function ciel() {
   return new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { temps: { value: 0 }, lune: { value: LUNE } },
+    uniforms: { temps: { value: 0 }, lune: { value: LUNE }, brume: { value: new THREE.Color() }, voile: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `
-      uniform float temps; uniform vec3 lune; varying vec3 d;
+      uniform float temps, voile; uniform vec3 lune, brume; varying vec3 d;
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
       float b(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
         return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -148,12 +157,13 @@ function ciel() {
         c = mix(c, vec3(.11,.06,.17) + vec3(.4,.3,.55) * pow(max(m,0.), 12.), n * .8);
         float disque = smoothstep(.99925, .99945, m);
         c = mix(c, vec3(1.5,1.4,1.55) * (.8 + .3 * b(v.xy * 90.)), disque * (1. - n * .55));
+        c = mix(c, brume * 1.5 + vec3(.3,.34,.5) * .1 * pow(max(m,0.), 6.), exp(-y * 9.) * voile); // le ciel se fond dans la brume
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
 }
 
-export function creerAmbiance(rendu, scene, camera) {
+export function creerAmbiance(rendu, scene, camera, leger) {
   rendu.shadowMap.enabled = true;
   rendu.shadowMap.autoUpdate = false;
   rendu.shadowMap.needsUpdate = true;
@@ -181,10 +191,22 @@ export function creerAmbiance(rendu, scene, camera) {
   scene.add(dome);
 
   const compo = new EffectComposer(rendu);
+  if (!leger) compo.renderTarget2.samples = 4; // contours lissés
+  compo.renderTarget2.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
   compo.addPass(new RenderPass(scene, camera));
+  const volumes = new Volumetrie(camera, lune, leger ? 7 : 14);
+  if (leger) volumes.finesse = 0.33;
+  compo.addPass(volumes);
   const lueur = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.55, 0.5, 0.82);
   compo.addPass(lueur);
-  compo.addPass(new OutputPass());
+  const etalonnage = new Etalonnage(rendu);
+  compo.addPass(etalonnage);
+  const miroir = new Miroir(rendu, scene, camera, leger);
+  miroir.u.versLune.value.copy(LUNE);
+  etalonnage.u.tVolume.value = volumes.cible.texture;
+  etalonnage.u.projInv.value = camera.projectionMatrixInverse;
+  const soleil = new THREE.Vector3(), JOUR = new THREE.Vector3(12, 26, 14), NUIT = new THREE.Vector3(-9, 29, -21);
+  const LUNES = [0xa9a4ff, 0xb4ccff].map((c) => new THREE.Color(c)), VOUTES = [0x7d78d0, 0x6f8fc8].map((c) => new THREE.Color(c));
 
   let heros, parvis, clair = 0;
   const rond = document.createElement('canvas');
@@ -200,8 +222,13 @@ export function creerAmbiance(rendu, scene, camera) {
   scene.add(braises);
 
   return {
+    etalonnage, volumes, miroir,
+    eau: null, // surface du loch : { hauteur, sphere }, posée par la forêt
+    caches: { sol: [], eau: [] }, // ce qui n'a pas besoin d'apparaître dans chaque reflet
     sansOmbres() { lune.castShadow = false; },
-    redim(l, h) { compo.setPixelRatio(rendu.getPixelRatio()); compo.setSize(l, h); },
+    sansLissage() { compo.renderTarget2.samples = 0; compo.renderTarget2.dispose(); volumes.alleger(); miroir.alleger(); },
+    sansReflets() { miroir.actif = false; },
+    redim(l, h) { compo.setPixelRatio(rendu.getPixelRatio()); compo.setSize(l, h); miroir.redim(l * rendu.getPixelRatio(), h * rendu.getPixelRatio()); etalonnage.u.tailleVolume.value.set(volumes.cible.width, volumes.cible.height); },
     installer(cathedrale, chateau, vampireTitre) {
       cathedrale.traverse((o) => { if (o.isMesh) texturer(o); });
       const fond = cathedrale.clone(true); // silhouette derrière le château
@@ -229,6 +256,9 @@ export function creerAmbiance(rendu, scene, camera) {
         new THREE.MeshStandardMaterial({ color: 0x5c4a56, map: textures().sol[0], normalMap: textures().sol[1], roughness: 0.4, metalness: 0.2 }));
       allee.position.set(0, 0, PARVIS - 16);
       parvis.add(sol, allee);
+      miroir.mouiller(sol, 0.12);
+      miroir.mouiller(allee, 0.1);
+      chateau.traverse((o) => { if (o.isMesh && /^dalle/.test(o.material.name)) miroir.mouiller(o, 0); });
       const fer = new THREE.MeshStandardMaterial({ color: 0x141018, metalness: 0.8, roughness: 0.4 });
       const feu = new THREE.MeshBasicMaterial({ color: 0xffa050 });
       for (const s of [-1, 1]) {
@@ -258,42 +288,28 @@ export function creerAmbiance(rendu, scene, camera) {
       cam.position.set((large ? 0.5 : -0.2) + Math.sin(t * 0.15) * 0.3, 1.5, PARVIS + (large ? 1.8 : 2.8));
       cam.lookAt(large ? -0.1 : -0.8, large ? 2.0 : 1.1, PARVIS - 12);
     },
-    portrait(perso, toile2d) { // le portrait du menu est un vrai rendu du personnage
-      const s = new THREE.Scene(), v = perso.o;
-      const l = new THREE.DirectionalLight(0xffe4e0, 2.4); l.position.set(1, 1, 3);
-      const c = new THREE.DirectionalLight(0x9060ff, 3); c.position.set(-3, 2, -1);
-      s.add(v, l, c, new THREE.AmbientLight(0x665060, 1.6));
-      perso.jouer('Idle');
-      perso.mixer.update(0.1);
-      s.updateMatrixWorld(true);
-      const tete = v.getObjectByName('Head').getWorldPosition(new THREE.Vector3());
-      const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 10);
-      cam.position.set(tete.x + 0.2, tete.y + 0.1, tete.z + 0.95);
-      cam.lookAt(tete.x, tete.y + 0.04, tete.z);
-      const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      r.setSize(160, 160);
-      r.toneMapping = THREE.ACESFilmicToneMapping;
-      r.compile(s, cam);
-      const dessiner = () => { r.render(s, cam); toile2d.getContext('2d').clearRect(0, 0, 160, 160); toile2d.getContext('2d').drawImage(r.domElement, 0, 0, 160, 160); };
-      dessiner();
-      setTimeout(() => { dessiner(); r.dispose(); r.forceContextLoss(); }, 800); // textures décodées
-    },
-    rendre(dt, J) {
+    rendre(dt, J, lieu) {
       dome.position.copy(camera.position);
       dome.material.uniforms.temps.value += dt;
       const titre = camera.position.z > 100;
       const x = titre ? 0 : J.x, z = titre ? PARVIS - 6 : J.z;
       const y = titre ? 0 : J.y, large = titre || !J.dehors ? 18 : 30;
       lune.target.position.set(x, y, z);
-      lune.position.set(x + 12, y + 26, z + 14);
       if (lune.shadow.camera.right !== large) {
         Object.assign(lune.shadow.camera, { left: -large, right: large, top: large, bottom: -large });
         lune.shadow.camera.updateProjectionMatrix();
       }
       // dehors, le clair de lune domine ; transition douce au passage des portes
       clair += ((!titre && J.dehors ? 1 : 0) - clair) * Math.min(1, dt * 2);
+      // en forêt la lumière vient de la lune que l'on voit, au nord : contre-jour et rayons entre les arbres
+      soleil.lerpVectors(JOUR, NUIT, clair);
+      lune.position.set(x + soleil.x, y + soleil.y, z + soleil.z);
       voute.intensity = 0.95 + clair * 1.5;
       lune.intensity = 1.3 + clair * 1.9;
+      // la vraie couleur de la nuit : lune argentée dehors, pour que les flammes ressortent
+      const froid = clair * etalonnage.u.force.value;
+      lune.color.lerpColors(LUNES[0], LUNES[1], froid);
+      voute.color.lerpColors(VOUTES[0], VOUTES[1], froid);
       if (parvis) parvis.visible = titre;
       braises.material.color.set(J.dehors ? 0xb8ffa0 : 0xff5a3c); // lucioles dans la forêt
       if (heros) {
@@ -314,6 +330,21 @@ export function creerAmbiance(rendu, scene, camera) {
       }
       p.needsUpdate = true;
       braises.position.set(x, titre ? 0 : J.y, z);
+      J.eclair = Math.max(0, (J.eclair || 0) - dt * 2.2);
+      etalonnage.maj(dt, titre ? { lieu: 'titre', danger: 0, faiblesse: 0, eclair: 0 }
+        : { lieu, danger: J.peril ? 1 : 0, faiblesse: Math.min(1, Math.max(0, (32 - J.sang) / 26)), eclair: J.eclair }, scene.fog);
+      const f = etalonnage.u.force.value;
+      if (titre) soleil.set(0, 9.5, PARVIS - 30); else soleil.copy(LUNE).multiplyScalar(300).add(camera.position);
+      volumes.maj(dt, { lune: f * (titre ? 0.2 : 0.2 + clair * 0.15), brume: 0.02, sol: titre || J.chauve ? 0 : J.y, // vue du ciel, la brume reste au sol
+       
+        rayons: f * (titre ? 1.8 : 0.3 + clair * 0.4), source: soleil });
+      dome.material.uniforms.brume.value.copy(scene.fog.color);
+      dome.material.uniforms.voile.value = etalonnage.u.force.value * 0.75;
+      miroir.u.eclatLune.value = clair;
+      const loch = this.eau;
+      if (titre) miroir.maj(dt, 0, 'sol', this.caches.sol);
+      else if (!J.dehors) miroir.maj(dt, 0, 'sol', this.caches.sol);
+      else miroir.maj(dt, loch?.hauteur ?? 0, loch && camera.position.distanceTo(loch.sphere.center) < 95 && miroir.voit(loch.sphere) ? 'eau' : null, this.caches.eau);
       compo.render();
     },
   };
