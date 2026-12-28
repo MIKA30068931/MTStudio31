@@ -45,7 +45,6 @@ const neuves = new Set(); // appuis pas encore traités
 const decor = creerDecor();
 const { rendu, scene, camera } = decor;
 const effets = creerEffets(scene, decor.horsReflets);
-let vitesseVue = 0;
 let grands = [], trafic, temps = 0;
 let voitureReflet = null;
 let ville, joueur, course = null, pause = false, message = '', finMessage = 0;
@@ -114,6 +113,7 @@ function ajouterVoiture(type, x, z, cap, couleur) {
   decor.ombres(modele);
   scene.add(modele);
   const v = { type, ...VOITURES[type], modele, conducteur: modele.getObjectByName('conducteur'), roues, cap, vx: 0, vz: 0, braquage: 0, nitro: 1, ia: null };
+  decor.suivreVoiture(modele, roues, v.rayon);
   voitures.push(v);
   return v;
 }
@@ -784,7 +784,6 @@ function etape(dt) {
     }
   }
   effets.avancer(dt, decor.estNuit(), innerHeight);
-  vitesseVue = vitesse;
 
   // caméra de poursuite
   const cap = c ? c.cap : joueur.cap, recul = c ? 6.8 : 5, hauteur = c ? 2.5 : 2.8;
@@ -852,7 +851,7 @@ rendu.setAnimationLoop((maintenant) => {
   const baisse = joueur && decor.surveiller((maintenant - precedent) / 1000);
   precedent = maintenant;
   if (baisse) dire(`Qualité ${baisse} pour rester fluide`, 3);
-  decor.dessiner(temps, pause ? 0 : vitesseVue);
+  decor.dessiner(temps);
 });
 
 // accès pour les tests automatiques

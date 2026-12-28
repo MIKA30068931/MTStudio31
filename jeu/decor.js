@@ -14,6 +14,7 @@ const TOILES = [0xc8452f, 0x1f6f78, 0xe9e2d2, 0xe0a030, 0x2f4a6d, 0x7a9a5a, 0xe7
 const NEONS = [0xff4fa8, 0x35d6ff, 0xffa53a, 0x7dffb2, 0xff6a4d, 0xb58cff, 0xfff0c9, 0x4fa8ff];
 const BRIQUES = [0xffffff, 0xf0dcc8, 0xd8c4b8, 0xffe8d8, 0xe0d0c0, 0xc8b0a0, 0xffffff, 0xd0c8c0];
 import { creerSalon } from './salon.js';
+import { creerFlou } from './flou.js';
 
 export const NIVEAUX = ['légère', 'haute', 'ultra', 'cinéma'];
 const NOMS_URL = ['legere', 'haute', 'ultra', 'cinema'];
@@ -269,24 +270,25 @@ export function creerDecor() {
   }
 
   // ---------------------------------------------------------- chaîne d'effets
-  const composeur = new EffectComposer(rendu, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+  const composeur = new EffectComposer(rendu, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }));
   const passe = new RenderPass(scene, camera);
   composeur.addPass(passe);
+  const mouvement = creerFlou(camera, scene);
+  composeur.addPass(mouvement.capture);
   const ao = new GTAOPass(scene, camera, 4, 4);
   ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 1, scale: 1.15, samples: 12 });
   ao.blendIntensity = 0.9;
   composeur.addPass(ao);
-  // rayons du soleil et flou de vitesse, calculés avant la compression des lumières
+  composeur.addPass(mouvement.flou);
+  // rayons du soleil, calculés avant la compression des lumières
   const optique = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uSoleil: { value: new THREE.Vector3() }, uVitesse: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, uSoleil: { value: new THREE.Vector3() } },
     vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uSoleil; uniform float uVitesse; varying vec2 v;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 uSoleil; varying vec2 v;
       float alea(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
       void main(){
-        vec2 q = v - vec2(.5, .46); float j = alea(gl_FragCoord.xy);
+        float j = alea(gl_FragCoord.xy);
         vec3 c = texture2D(tDiffuse, v).rgb;
-        float force = uVitesse * smoothstep(.12, .7, length(q));
-        if (force > .001) { c = vec3(0.); for (int i = 0; i < 10; i++) c += min(texture2D(tDiffuse, v - q * force * (float(i) + j) / 10.).rgb, 12.); c /= 10.; }
         if (uSoleil.z > .001) {
           vec2 pas = (uSoleil.xy - v) / 28.; vec2 p = v + pas * j; vec3 r = vec3(0.); float w = 1.;
           for (int i = 0; i < 28; i++) { vec3 e = min(texture2D(tDiffuse, clamp(p, .001, .999)).rgb, 6.); r += e * smoothstep(1.4, 3.2, dot(e, vec3(.333))) * w; w *= .95; p += pas; }
@@ -322,6 +324,7 @@ export function creerDecor() {
     soleil.shadow.map?.dispose();
     soleil.shadow.map = null;
     ao.enabled = niveau >= 2;
+    mouvement.finesse([8, 8, 12, 18][niveau]);
     uReflet.value = niveau >= 2 ? 1 : 0;
     cube.setSize([128, 256, 384, 512][niveau], [128, 256, 384, 512][niveau]);
     face = -1;
@@ -815,23 +818,25 @@ export function creerDecor() {
     salon.animer(temps, innerWidth / innerHeight);
     Object.assign(passe, { scene: salon.scene, camera: salon.camera });
     ao.enabled = false;
+    mouvement.activer(false);
     rendu.toneMappingExposure = 0.95;
     Object.assign(halo, { strength: 0.16, threshold: 1 });
     uNuit.value = 0;
     optique.uniforms.uSoleil.value.z = 0;
-    optique.uniforms.uVitesse.value = 0;
     if (niveau) composeur.render();
     else rendu.render(salon.scene, salon.camera);
     Object.assign(passe, { scene, camera });
     ao.enabled = occ;
+    mouvement.activer(true);
     rendu.toneMappingExposure = expo;
     Object.assign(halo, { strength: force, threshold: seuil });
     uNuit.value = n;
   }
 
-  function dessiner(temps, vitesse = 0) {
+  function dessiner(temps) {
     uTemps.value = temps;
     if (salon?.actif) return dessinerSalon(temps);
+    mouvement.preparer(temps);
     ciel.position.copy(camera.position);
     trier(temps);
     if (niveau >= 1) rendreCube();
@@ -841,7 +846,6 @@ export function creerDecor() {
     const vue = Math.max(0, avantCam.dot(astre));
     ecran.copy(camera.position).addScaledVector(astre, 500).project(camera);
     optique.uniforms.uSoleil.value.set(ecran.x / 2 + 0.5, ecran.y / 2 + 0.5, niveau >= 2 && !nuit ? Math.pow(vue, 3) * 0.5 : 0);
-    optique.uniforms.uVitesse.value = Math.max(0, Math.min(0.09, (Math.abs(vitesse) - 14) * 0.0021));
     if (niveau) composeur.render();
     else rendu.render(scene, camera);
   }
@@ -851,6 +855,7 @@ export function creerDecor() {
     mettreNuit: reglerHeure,
     basculerHeure() { reglerHeure(!nuit); return nuit; },
     basculerQualite() { niveau = (niveau + 1) % 4; impose = true; appliquerQualite(); return NIVEAUX[niveau]; },
+    suivreVoiture: mouvement.suivreVoiture,
     // expose une voiture au salon ; null pour revenir en ville
     exposer(modele) { if (modele) salon ??= creerSalon(pmrem); salon?.montrer(modele); },
     // feux stop : la voiture reçoit sa propre matière de feux
