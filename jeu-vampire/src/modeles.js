@@ -90,25 +90,6 @@ export function creerPerso(gltf) {
       o.updateMatrixWorld(true);
       corps.getObjectByName(os).attach(objet);
     },
-    porterCape(modele) {
-      const pivot = new THREE.Group(), epaules = new THREE.Group();
-      const tissu = modele.clone(true);
-      tissu.traverse((c) => {
-        if (!c.isMesh) return;
-        c.material = c.material.clone();
-        c.material.flatShading = false;
-        c.material.color.multiplyScalar(0.55);
-      });
-      tissu.position.set(0, 0, 0);
-      tissu.rotation.set(0, 0, 0);
-      pivot.add(tissu);
-      epaules.add(pivot);
-      epaules.position.set(0, 1.47, -0.12);
-      epaules.rotation.y = Math.PI;
-      epaules.scale.set(0.68, 0.88, 0.62);
-      perso.accrocher(epaules, 'Spine2');
-      return pivot;
-    },
     lanterne() {
       const l = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.14), new THREE.MeshBasicMaterial({ color: 0xffb050 }));
       o.updateMatrixWorld(true);

@@ -174,10 +174,8 @@ export function creerSons() {
       if (J.chauve) {
         tAiles -= dt;
         if (tAiles <= 0) { tAiles = 1.35; api.jouer('ailes'); }
-      } else if (etat.vitesse) { // un pas tous les 80 cm en marchant, 1,40 m en courant
-        marche += etat.vitesse * dt;
-        if (marche > (etat.vitesse > 6 ? 1.4 : 0.95)) {
-          marche = 0;
+      } else if (etat.vitesse) { // le bruit tombe quand un pied se pose
+        if (etat.pas) {
           cote = (cote + 1 + Math.floor(Math.random() * 3)) % 4;
           api.jouer(dehors ? 'herbe' : 'pierre', { i: cote, vol: etat.vitesse > 6 ? 1.5 : 1 });
           if (dehors && etat.vitesse > 6 && Math.random() < 0.08) api.jouer('branche');

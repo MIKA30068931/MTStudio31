@@ -14,6 +14,8 @@ import { creerFaune } from './faune.js';
 import { creerChasseurs, VUE, DEMI } from './chasseurs.js';
 import { creerSons } from './sons.js';
 import { sauvegarde } from './sauvegarde.js';
+import { creerDemarche } from './demarche.js';
+import { creerCape, creerMeches } from './habits.js';
 import { chargerModeles, poserObjets, creerPerso } from './modeles.js';
 
 const $ = (id) => document.getElementById(id);
@@ -609,6 +611,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' || (e.code === 'Space' && !J.chauve)) agir();
   if (e.code === 'KeyF') transformer();
   if (e.code === 'KeyM') couperSon(!sons.muet);
+  if (e.code === 'KeyX') { J.auPas = !J.auPas; message(J.auPas ? 'Au pas' : 'Allure libre', 1.5); }
   if (e.code === 'KeyN') message(basculerRelief(scene) ? 'Relief des matières' : 'Sans relief', 1.5);
   if (e.code === 'KeyB') {
     const m = ambiance3d.miroir;
@@ -701,9 +704,15 @@ function deplacer(dt) {
     if (alt >= J.alt || !bloque(J.x, J.z, 0.45, alt)) J.alt = alt;
   }
   const n = Math.hypot(h, v);
-  if (n < 0.15) return 0;
+  J.reelle = 0;
+  if (n < 0.15) { J.lance = J.vite = 0; return 0; }
   if (n > 1) { h /= n; v /= n; }
-  const vite = J.chauve ? (J.dehors ? 13 : 8.5) : k('ShiftLeft', 'ShiftRight') || n > 0.95 && manette.id !== null ? 7.5 : 5;
+  // à pied : il part au pas, presse l'allure au bout d'une seconde, file avec Maj ; X garde la marche
+  const court = k('ShiftLeft', 'ShiftRight') || n > 0.95 && manette.id !== null;
+  J.lance = (J.lance || 0) + dt;
+  const voulue = J.auPas || (manette.id !== null && n < 0.7) ? 1.8 : court ? 7.5 : J.lance < 0.9 ? 2.4 : 5;
+  J.vite = Math.min(voulue, Math.max(J.vite || 1.4, 1.4) + dt * (court ? 12 : 5));
+  const vite = J.chauve ? (J.dehors ? 13 : 8.5) : J.vite, x0 = J.x, z0 = J.z;
   const dx = (h * Math.cos(yaw) + v * Math.sin(yaw)) * vite * dt;
   const dz = (-h * Math.sin(yaw) + v * Math.cos(yaw)) * vite * dt;
   const vol = J.chauve ? J.alt : undefined;
@@ -712,6 +721,7 @@ function deplacer(dt) {
   if (horsLimites(J.x + dx * 3, J.z + dz * 3) && tMessage <= 0) message('Au-delà, l’aube vous surprendrait. Votre domaine s’arrête ici.', 2);
   if (!J.chauve && eau(J.x + dx * 4, J.z + dz * 4) && tMessage <= 0) message('Un vampire ne traverse pas l’eau à pied. Survolez le loch (F).', 3);
   J.angle = Math.atan2(dx, dz);
+  J.reelle = Math.hypot(J.x - x0, J.z - z0) / dt; // contre un mur, il ne marche pas sur place
   return vite;
 }
 
@@ -731,7 +741,7 @@ function animerPersonnage(vitesse, dt) {
   const o = J.chauve ? chauve : vampire;
   o.position.set(J.x, J.y, J.z);
   const cap = J.chauve ? J.angle + Math.PI : J.angle;
-  o.rotation.y += Math.atan2(Math.sin(cap - o.rotation.y), Math.cos(cap - o.rotation.y)) * Math.min(1, dt * 14);
+  o.rotation.y += Math.atan2(Math.sin(cap - o.rotation.y), Math.cos(cap - o.rotation.y)) * Math.min(1, dt * (J.chauve ? 14 : 10));
   if (J.chauve) {
     const b = Math.sin(J.temps * 18) * 0.75;
     partie(chauve, 'aile_g').rotation.z = -b;
@@ -739,11 +749,7 @@ function animerPersonnage(vitesse, dt) {
     return;
   }
   J.morsure = Math.max(0, (J.morsure || 0) - dt);
-  if (J.morsure) comte.perso.jouer('Punch', 1.5, true);
-  else if (vitesse > 3) comte.perso.jouer('Run', vitesse / 5.5);
-  else if (vitesse) comte.perso.jouer('Walk', vitesse / 1.8);
-  else comte.perso.jouer('Idle');
-  comte.cape.rotation.x = vitesse * 0.07 + Math.sin(J.temps * 3) * 0.03;
+  J.chute = J.y - sol;
 }
 
 const cible = new THREE.Vector3(0, 1.6, 15);
@@ -914,7 +920,7 @@ function simuler(dt) {
     chasseurs.maj(dt, J, vitesse);
     const traque = chasseurs.poursuite, meute = faune.chasse;
     J.peril = traque || meute;
-    sons.maj(dt, J, { vitesse, yaw, feu: Math.min(dFeu, ...(J.dehors ? chasseurs.liste.map((c) => (c.mort ? 99 : dist(c, J) + 1)) : [])), poursuite: traque || meute });
+    sons.maj(dt, J, { vitesse, pas: comte.demarche.pas, yaw, feu: Math.min(dFeu, ...(J.dehors ? chasseurs.liste.map((c) => (c.mort ? 99 : dist(c, J) + 1)) : [])), poursuite: traque || meute });
     tSauve -= dt;
     if (tSauve <= 0) { tSauve = 5; sauver(); }
     document.body.classList.toggle('envol', J.chauve);
@@ -976,10 +982,16 @@ async function demarrer() {
   meubles.push(...poses.tous);
   const persosCrees = [];
   const nouveau = (gltf) => { const p = creerPerso(gltf); persosCrees.push(p); scene.add(p.o); return p; };
-  const capeModele = modeles.vampire.children.find((c) => c.name.startsWith('cape'));
-  const habiller = (p) => { p.cape = p.porterCape(capeModele); return p; };
+  // le Comte : démarche calculée, cape simulée, mèches et agrafes construites par le code
+  const habiller = (p) => { p.demarche = creerDemarche(p); p.cape = creerCape(scene, p); p.meches = creerMeches(p); return p; };
+  const vivre = (p, dt, etat, sol, dehors) => { p.demarche.maj(dt, etat); p.meches.maj(dt, dehors); p.cape.maj(dt, sol, dehors); };
   comte = {
-    animer: (dt) => persosCrees.forEach((p) => p.mixer.update(dt)),
+    animer(dt) {
+      for (const p of persosCrees) if (!p.demarche) p.mixer.update(dt);
+      if (!J.actif && !J.fini) { comte.perso.cape.tissu.visible = false; return vivre(heros, dt, { vitesse: 0 }, 0, 0.6); }
+      heros.cape.tissu.visible = false;
+      vivre(comte.perso, dt, { vitesse: J.actif ? J.reelle || 0 : 0, capVoulu: J.angle, morsure: J.morsure > 0.12 ? 1 : 0, chute: J.chute || 0 }, J.y - Math.max(0, J.chute || 0), J.dehors ? 1 : 0);
+    },
     chasseur: () => nouveau(modelesReels.chasseur).lanterne(),
     rat: () => {
       const r = new THREE.Group(), corps = modelesReels.street_rat.scene.clone(true);
@@ -993,12 +1005,11 @@ async function demarrer() {
     },
   };
   comte.perso = habiller(nouveau(modelesReels.comte));
-  comte.cape = comte.perso.cape;
+  comte.demarche = comte.perso.demarche;
   vampire = comte.perso.o;
   chauve = cloner('chauve_souris');
   chauve.scale.setScalar(1.3);
   const heros = habiller(nouveau(modelesReels.comte));
-  heros.jouer('Idle');
   ambiance3d.installer(cath, chateau.scene, heros.o);
   const image = new Image();
   image.onload = () => $('portrait').getContext('2d').drawImage(image, 0, 0, 256, 256);
@@ -1030,7 +1041,7 @@ async function demarrer() {
     $('nouvelle').hidden = false;
   } else $('jouer').textContent = 'Entrer dans le château';
   // accès pour les tests automatiques
-  window.__jeu = { scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, faune, chasseurs, sons, sauver, blesser, solY, avancer: (t) => { for (let i = 0; i < t * 30; i++) simuler(1 / 30); }, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
+  window.__jeu = { animer: comte.animer, scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, faune, chasseurs, sons, sauver, blesser, solY, avancer: (t) => { for (let i = 0; i < t * 30; i++) simuler(1 / 30); }, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
   requestAnimationFrame(boucle);
   // le pelage se prépare pendant que l'écran titre est affiché
   setTimeout(() => { for (const g of [faune.groupe, chasseurs.groupe]) rendu.compileAsync(g, camera, scene).catch(() => {}); }, 400);
