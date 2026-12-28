@@ -192,6 +192,17 @@ export function creerFigurants(scene, modele) {
     a.updateMatrixWorld(true);
   }
   function maj(dt, camera) {
+    // les poursuivants gardent leurs distances au lieu de se superposer
+    const meute = liste.filter((f) => f.colere > 0 && !f.mort);
+    meute.forEach((f, i) => {
+      for (const q of meute.slice(i + 1)) {
+        let dx = q.x - f.x, dz = q.z - f.z; const d = Math.hypot(dx, dz);
+        if (d >= 0.95) continue;
+        if (d < 0.02) { dx = Math.cos(f.num); dz = Math.sin(f.num); } else { dx /= d; dz /= d; }
+        const e = (0.95 - d) * 0.5 * Math.min(1, dt * 7);
+        for (const [k, sens] of [[f, -1], [q, 1]]) { const x = k.x + dx * e * sens, z = k.z + dz * e * sens; if (!bloque(x, z, 0.35, undefined, k.y)) { k.x = x; k.z = z; } }
+      }
+    });
     for (const f of liste) {
       if (!f.mort && f.y !== undefined && !f.fixe) f.y = appui(f.x, f.z, f.y);
       const o = f.o, pres = Math.hypot(camera.position.x - f.x, camera.position.z - f.z) < 75;

@@ -837,12 +837,15 @@ function placerCamera(dt) {
     feux.forEach((f, i) => f.position.set(...proches[i]));
     dFeu = Math.hypot(proches[0][0] - L.x, proches[0][1] - 1.6 - L.y, proches[0][2] - L.z);
   }
+  for (const f of feux) f.userData.porte = 1;
   // en forêt, les torches des chasseurs prennent quelques-unes de ces lumières
-  if (defi?.E) figurants.liste.filter((c) => c.flambeau && !c.mort && !c.eteint && Math.hypot(c.x - J.x, c.z - J.z) < 22).sort((a, c) => dist(a, J) - dist(c, J)).slice(0, 4).forEach((c, i) => { feux[7 - i].position.copy(c.feu); });
+  if (defi?.E) figurants.liste.filter((c) => c.flambeau && !c.mort && !c.eteint && Math.hypot(c.x - J.x, c.z - J.z) < 22).sort((a, c) => dist(a, J) - dist(c, J)).slice(0, 4).forEach((c, i) => { // lumière adoucie et un peu en avant : la torche ne brûle pas le visage de son porteur
+    const f = feux[7 - i]; f.position.set(c.feu.x + Math.sin(c.o.rotation.y) * 0.55, c.feu.y + 0.9, c.feu.z + Math.cos(c.o.rotation.y) * 0.55); f.userData.porte = 0.35;
+  });
   else if (J.dehors) chasseurs.liste.forEach((c, i) => { if (!c.mort && Math.hypot(c.x - J.x, c.z - J.z) < 60) feux[7 - i].position.copy(c.feu); });
   const air = ambiance3d.volumes.u;
   feux.forEach((f, i) => {
-    f.intensity = 22 + Math.sin(J.temps * 11 + i * 2.1) * 3 + rand(-1.5, 1.5);
+    f.intensity = (22 + Math.sin(J.temps * 11 + i * 2.1) * 3 + rand(-1.5, 1.5)) * f.userData.porte;
     // halo dans l'air : seulement pour les torches en vue, car il traverserait les murs
     const p = air.feux.value[i], porteur = J.dehors && !defi?.E && f.position.equals(chasseurs?.liste[7 - i]?.feu || p) && chasseurs.liste[7 - i];
     const flamme = porteur ? porteur.flamme.position : f.position, saut = p.distanceTo(flamme) > 1.5;
@@ -853,7 +856,7 @@ function placerCamera(dt) {
       f.userData.t = 0.3;
       f.userData.vu = vue(cible, { x: p.x + (cible.x - p.x) * 0.08, z: p.z + (cible.z - p.z) * 0.08 }, J.y);
     }
-    const voulu = (f.userData.vu ? 0.05 : 0) * f.intensity / 22 * ambiance3d.etalonnage.u.force.value;
+    const voulu = (f.userData.vu ? 0.05 : 0) * f.intensity / 22 / f.userData.porte * ambiance3d.etalonnage.u.force.value;
     air.forces.value[i] += (voulu - air.forces.value[i]) * Math.min(1, dt * 5);
   });
 }

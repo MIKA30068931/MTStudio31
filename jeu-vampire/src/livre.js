@@ -23,7 +23,7 @@ const CSS = `
 .enjeu #message{bottom:72px}
 #bandes{position:fixed;inset:0;pointer-events:none;z-index:6;transition:box-shadow .5s}
 #bandes.cine{box-shadow:inset 0 11vh 0 #000,inset 0 -11vh 0 #000}
-.endefi #barre{width:min(200px,24vw)}
+.endefi #barre{width:max(30px,min(200px,calc(50vw - min(200px,21vw) - 112px)))}.endialogue #message{visibility:hidden}
 .endefi #quetes,.endefi #sceau-compte,.endefi #lieu,.endefi #info{display:none}
 .cinema #vie,.cinema #outils,.cinema #carte,.cinema #sceau-compte,.cinema #quetes,.cinema #pouvoirs,.cinema #epreuve,.cinema .rond,.cinema #message{visibility:hidden}
 #carton{position:fixed;left:0;right:0;bottom:14vh;text-align:center;padding:0 20px;z-index:7;text-shadow:0 2px 12px #000,0 0 3px #000;pointer-events:none;opacity:0;transition:opacity .6s}
@@ -33,6 +33,7 @@ const CSS = `
 #bilan h2{font-variant:small-caps;font-weight:normal;font-size:30px}#bilan .rangee{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 #soif{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 22vmax 9vmax #7c000e}
 @media (max-width:700px),(max-height:520px){#epreuve{width:46vw}#epreuve p{font-size:11px}#pouvoirs{left:10px;transform:none;bottom:max(10px,env(safe-area-inset-bottom))}#pouvoirs button{width:48px;height:46px}#carton p{font-size:13px}}
+@media (max-aspect-ratio:3/4){#epreuve{top:calc(82px + env(safe-area-inset-top));width:calc(100vw - 20px);padding:3px 12px 7px}#epreuve .chrono{font-size:20px;line-height:1.1}.endefi #barre{width:28vw}.endefi #carte{top:calc(216px + env(safe-area-inset-top))}.endefi #message{bottom:212px}#choix{bottom:190px}}
 @media (pointer:coarse){#pouvoirs{left:10px;transform:none}#pouvoirs [data-p=vol]{display:none}}
 `;
 const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
@@ -75,7 +76,8 @@ export function creerLivre({ categories, epreuves, marques, lancer, fermer, pouv
       $('carton').classList.toggle('vu', !!titre);
     },
     choix(nom, texte, liste, suite) {
-      choix = suite ? (i) => { if (i >= liste.length) return; choix = null; $('choix').hidden = true; suite(i); } : null;
+      choix = suite ? (i) => { if (i >= liste.length) return; choix = null; $('choix').hidden = true; document.body.classList.remove('endialogue'); suite(i); } : null;
+      document.body.classList.toggle('endialogue', !!suite);
       $('choix').hidden = !suite;
       if (suite) $('choix').innerHTML = `<b>${nom}</b><p>${texte}</p>${liste.map((t, i) => `<button class="lien" data-c="${i}">${i + 1}. ${t}</button>`).join('')}`;
     },
