@@ -14,13 +14,13 @@ export const sauvegarde = {
         sceaux: p.sceaux.filter((s) => defis.includes(s)),
         sang: nombre(p.sang, 100, 40, 100), temps: nombre(p.temps, 0, 0, 1e7),
         proies: nombre(p.proies, 0, 0, 1e6), chutes: nombre(p.chutes, 0, 0, 1e6), foretVue: !!p.foretVue,
-        x: nombre(p.x, 0, -112, 112), z: nombre(p.z, 15, -119, 105), angle: nombre(p.angle, Math.PI, -10, 10),
+        x: nombre(p.x, 0, -112, 112), z: nombre(p.z, 15, -119, 105), y: nombre(p.y, 0, -20, 20), angle: nombre(p.angle, Math.PI, -10, 10),
       };
     } catch { return null; }
   },
   ecrire(J) {
-    const { sang, temps, proies, chutes, foretVue, angle, sol: [x, z] } = J;
-    return ecrire(CLE, JSON.stringify({ v: 1, sceaux: [...J.sceaux], sang, temps, proies, chutes, foretVue, angle, x, z }));
+    const { sang, temps, proies, chutes, foretVue, angle, sol: [x, z, y = 0] } = J;
+    return ecrire(CLE, JSON.stringify({ v: 1, sceaux: [...J.sceaux], sang, temps, proies, chutes, foretVue, angle, x, z, y }));
   },
   effacer() { try { localStorage.removeItem(CLE); } catch { /* rien à effacer */ } },
   get muet() { return lire(SON) === '1'; },

@@ -19,7 +19,8 @@ const NX = (X1 - X0) / PAS, NZ = (Z1 - Z0) / PAS;
 export const horsLimites = (x, z) => x < -112 || x > 112 || z < -119 || z > 105;
 
 const rectDist = (x, z, [a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - z, 0, z - d));
-const PLATS = [[-30, -27, 30, 9], [-7, 9, 7, 21], [-20, -86, 20, -46]];
+const PLATS = [[-30, -27, 30, 9], [-19, 9, 19, 21], [-20, -86, 20, -46],
+  [46, 34, 94, 74], [-88, 50, -60, 76]]; // le village, le camp des chasseurs
 const ecartBati = (x, z) => Math.min(...PLATS.map((r) => rectDist(x, z, r)));
 
 const SENTIERS = [
@@ -27,6 +28,7 @@ const SENTIERS = [
   [[-30, 0], [-46, 0], [-70, -8], [-98, 4]],
   [[0, 36], [22, 48], [30, 78], [14, 98]],
   [[0, -40], [34, -42], [52, -20], [50, 14], [22, 48]],
+  [[22, 48], [36, 53], [46, 54]], [[30, 78], [70, 82], [70, 74]], [[-44, 30], [-52, 52], [-60, 62]],
 ];
 function ecartSentier(x, z) {
   let min = 1e9;

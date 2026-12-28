@@ -18,9 +18,14 @@ os.makedirs(SORTIE, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 H = 5.0      # hauteur des murs
+PI_ = math.pi
 E = 0.8      # épaisseur des murs
+ETAGE = 5.4  # hauteur du plancher de l'étage
+DY = 0.0     # décalage vertical de ce qu'on construit : 0 au rez-de-chaussée, ETAGE à l'étage
+MERLONS = False  # créneaux : seulement en haut des murs extérieurs
 MATS = {}
 MURS, OBSTACLES, TORCHES, FLAMMES = [], [], [], []
+SALLES_, DALLES_, TABLEAUX = [], [], []  # planchers et toits (x0, z0, x1, z1, bas, haut), tableaux peints par le jeu
 OBJETS = []  # modèles réalistes (assets/objets) posés par le jeu
 
 
@@ -52,7 +57,12 @@ FER = mat("fer", (58, 58, 66), 0.4, 0.8)
 ACIER = mat("acier", (150, 155, 165), 0.3, 0.9)
 OR = mat("or", (200, 160, 64), 0.3, 1.0)
 ROUGE = mat("velours", (128, 12, 22), 0.9)
-SANG = mat("sang", (190, 0, 20), 0.15, 0.0, 1.2)
+SANG = mat("sang", (150, 0, 14), 0.1, 0.0, 0.25)
+SANG_F = mat("sang_sombre", (92, 0, 7), 0.07)  # flaques, bain, filets : sombre et brillant
+TAPIS = mat("tapis", (78, 7, 13), 0.95)
+TENTURE = mat("tenture", (96, 8, 15), 0.9)
+GALON = mat("galon", (150, 112, 46), 0.65, 0.25)
+BRONZE = mat("bronze", (74, 54, 28), 0.5, 0.85)
 VERT = mat("tartan_vert", (26, 70, 46))
 BLEU = mat("tartan_bleu", (24, 34, 72))
 JAUNE = mat("tartan_or", (190, 150, 60))
@@ -83,7 +93,7 @@ def objet(nom, bm, materiau, lisse=False):
 
 def P(x, y, z):
     """Point du repère jeu (y = hauteur) vers Blender."""
-    return Vector((x, -z, y))
+    return Vector((x, -z, y + DY))
 
 
 def boite(x, y, z, lx, ly, lz, m, rz=0.0, biseau=0.0, nom="b"):
@@ -129,7 +139,7 @@ def joindre(objs, nom, origine=(0, 0, 0)):
     """Fusionne des objets en un seul, origine placée au point donné."""
     bpy.context.view_layer.update()
     bm = bmesh.new()
-    mats = []
+    mats, copies = [], []
     o0 = P(*origine)
     for o in objs:
         me = o.data.copy()
@@ -142,14 +152,14 @@ def joindre(objs, nom, origine=(0, 0, 0)):
         for p in me.polygons:
             p.material_index = idx[p.material_index]
         bm.from_mesh(me)
-        bpy.data.meshes.remove(me)
+        copies.append(me)
+    bpy.data.batch_remove(copies)
     me = bpy.data.meshes.new(nom)
     bm.to_mesh(me)
     bm.free()
     for m in mats:
         me.materials.append(m)
-    for o in objs:
-        bpy.data.objects.remove(o)
+    bpy.data.batch_remove(objs)  # un par un, Blender parcourt toute la scène à chaque fois
     res = bpy.data.objects.new(nom, me)
     res.location = o0
     bpy.context.scene.collection.objects.link(res)
@@ -158,13 +168,13 @@ def joindre(objs, nom, origine=(0, 0, 0)):
 
 def obstacle(x, z, lx, lz, h):
     OBSTACLES.append([round(x - lx / 2, 2), round(z - lz / 2, 2),
-                      round(x + lx / 2, 2), round(z + lz / 2, 2), h])
+                      round(x + lx / 2, 2), round(z + lz / 2, 2), round(h + DY, 2), DY])
 
 
 def objet3d(nom, x, y, z, ry=0.0, s=1.0, bloc=None):
     """Place un modèle réaliste ; s = échelle ou (est, haut, sud) ; bloc = emprise au sol."""
     s = list(s) if isinstance(s, (tuple, list)) else [s, s, s]
-    OBJETS.append({"id": nom, "p": [x, y, z], "r": round(ry, 3), "s": s})
+    OBJETS.append({"id": nom, "p": [round(x, 3), round(y + DY, 3), round(z, 3)], "r": round(ry, 3), "s": s})
     if bloc:
         obstacle(x, z, bloc[0], bloc[1], bloc[2])
 
@@ -227,14 +237,14 @@ def outils_mur(ax, az, bx, bz):
     return horiz, a, b, fixe, pos, bloc
 
 
-def couronnement(a, b, bloc, merlons=True):
+def couronnement(a, b, bloc):
     """Corniche en pierre taillée et créneaux."""
     c = a
     while c < b - 0.01:
         long = min(random.uniform(0.9, 1.5), b - c)
         bloc(c + long / 2, H - 0.09, long - 0.015, 0.18, E + 0.2, PIERRES[1])
         c += long
-    if not merlons:
+    if not MERLONS:
         return []
     res, c = [], a + 0.3
     while c < b - 0.7:
@@ -247,7 +257,7 @@ def couronnement(a, b, bloc, merlons=True):
 def enregistrer(avant, centre, rect, collision):
     nom = f"mur_{len(MURS):02d}"
     joindre([o for o in bpy.context.scene.collection.objects if o not in avant], nom, centre)
-    MURS.append({"nom": nom, "rect": [round(v, 2) for v in rect], "bloque": collision})
+    MURS.append({"nom": nom, "rect": [round(v, 2) for v in rect], "bloque": collision, "y": DY, "m": MERLONS})
 
 
 def troncon(ax, az, bx, bz):
@@ -299,21 +309,30 @@ def mur(ax, az, bx, bz, porte=False):
     enregistrer(avant, centre, rect, False)
 
 
-mur(-30, -27, -12, -27); mur(-12, -27, 12, -27); mur(12, -27, 30, -27)
+mur(-30, -27, -12, -27); mur(-12, -27, 12, -27)
 mur(-30, -9, -12, -9, True); mur(-12, -9, 12, -9, True); mur(12, -9, 30, -9, True)
-mur(-30, 9, -12, 9); mur(-12, 9, 12, 9, True); mur(12, 9, 30, 9)
-mur(-7, 21, 7, 21, True); mur(-7, 9, -7, 21); mur(7, 9, 7, 21)
-for x in (-30, 30):
-    mur(x, -27, x, -9); mur(x, -9, x, 9, x < 0)  # grande porte à l'ouest
+mur(-30, 9, -19, 9); mur(-19, 9, -12, 9, True)  # la bibliothèque donne sur la cuisine
+mur(-12, 9, 12, 9, True); mur(12, 9, 30, 9)
+mur(-7, 21, 7, 21, True); mur(-7, 9, -7, 21, True); mur(7, 9, 7, 21, True)
+mur(-19, 21, -7, 21); mur(7, 21, 19, 21); mur(-19, 9, -19, 21); mur(19, 9, 19, 21)
+mur(-30, -27, -30, -9); mur(-30, -9, -30, 9, True)  # grande porte à l'ouest
+mur(30, -9, 30, 9)
 for x in (-12, 12):
     mur(x, -27, x, -9, True); mur(x, -9, x, 9, True)
+MERLONS = True  # la cour reste à ciel ouvert
+mur(12, -27, 30, -27); mur(30, -27, 30, -9)
+MERLONS = False
 
 # tours d'angle à poivrière
-for x, z in [(-30, -27), (30, -27), (-30, 9), (30, 9)]:
-    cyl(x, 3.4, z, 1.7, 6.8, PIERRES[0], seg=14)
-    cyl(x, 7.0, z, 2.0, 0.5, PIERRES[2], seg=14)
-    cyl(x, 8.6, z, 2.0, 2.8, BLEU, r2=0.02, seg=14)
-    obstacle(x, z, 2.8, 2.8, 9)
+for x, z in [(-30, -27), (30, -27), (-30, 9), (30, 9), (-19, 21), (19, 21)]:
+    h = 11.5 if abs(z) != 21 else 8.4
+    cyl(x, h / 2, z, 1.7, h, PIERRES[0], seg=14)
+    cyl(x, h + 0.2, z, 2.0, 0.5, PIERRES[2], seg=14)
+    cyl(x, h + 2.4, z, 2.05, 4.0, BLEU, r2=0.02, seg=14)
+    for k in range(4):  # meurtrières éclairées
+        a = k * math.pi / 2 + 0.5
+        boite(x + math.sin(a) * 1.68, h - 1.6, z + math.cos(a) * 1.68, 0.16, 0.9, 0.16, FLAMME, rz=a)
+    obstacle(x, z, 2.8, 2.8, h + 2)
 
 # ---------------------------------------------------------------- SOLS
 def dallage(x0, z0, x1, z1, taille=1.5, fosse=False):
@@ -330,7 +349,7 @@ def dallage(x0, z0, x1, z1, taille=1.5, fosse=False):
 
 
 for r in [(-30, -27, -12, -9), (-12, -27, 12, -9), (-30, -9, -12, 9),
-          (-12, -9, 12, 9), (12, -9, 30, 9), (-7, 9, 7, 21)]:
+          (-12, -9, 12, 9), (12, -9, 30, 9), (-19, 9, -7, 21), (-7, 9, 7, 21), (7, 9, 19, 21)]:
     dallage(*r)
 # cour nord-est : deux corniches et un gouffre
 CORNICHES = [[12, -27, 16, -9], [16, -13, 30, -9]]
@@ -349,9 +368,22 @@ for _ in range(26):
 
 
 # ---------------------------------------------------------------- DÉCOR
+def clore(nom):
+    """Fusionne tout ce qui vient d'être posé en un seul décor de pièce, pour que le jeu n'affiche que ce qui est en vue."""
+    neufs = [o for o in bpy.context.scene.collection.objects if not o.name.startswith(("mur_", "z_"))]
+    if neufs:
+        garde = globals()["DY"]
+        globals()["DY"] = 0.0
+        joindre(neufs, "z_" + nom)
+        globals()["DY"] = garde
+
+
+clore("sols")
+
+
 def flamme(x, y, z, h):
     """Flamme animée par le jeu ; (x, y, z) = sa base."""
-    FLAMMES.append([round(x, 3), round(y, 3), round(z, 3), round(h, 3)])
+    FLAMMES.append([round(x, 3), round(y + DY, 3), round(z, 3), round(h, 3)])
 
 
 def torche(x, z, nx, nz, y=2.7):
@@ -367,7 +399,7 @@ def torche(x, z, nx, nz, y=2.7):
     cyl(px, y + 0.33, pz, 0.075, 0.18, NOIR, r2=0.11, seg=10)
     cyl(px, y + 0.41, pz, 0.116, 0.035, FER, seg=10)
     flamme(px, y + 0.38, pz, 0.55)
-    TORCHES.append([px, y + 0.55, pz])
+    TORCHES.append([round(px, 2), round(y + 0.55 + DY, 2), round(pz, 2)])
 
 
 def banniere(x, z, horiz=True, y=3.0, larg=1.6, haut=2.6):
@@ -386,7 +418,7 @@ def banniere(x, z, horiz=True, y=3.0, larg=1.6, haut=2.6):
     bande(0, haut / 2 + 0.08, larg + 0.35, 0.1, OR, 0.14)
 
 
-def pilier(x, z):
+def pilier(x, z, H=5.0):
     boite(x, 0.2, z, 1.4, 0.4, 1.4, PIERRES[2], biseau=0.08)
     cyl(x, 0.55, z, 0.62, 0.3, PIERRES[1], r2=0.5, seg=16)
     cyl(x, H / 2, z, 0.44, H - 0.4, PIERRES[1], seg=16, lisse=False)
@@ -445,66 +477,73 @@ def tonneau(x, z, y=0.0):
         obstacle(x, z, 1.15, 1.15, 1.4)
 
 
-def lustre(x, z, y=4.3):
-    objet3d("Chandelier_03", x, y + 1.9, z, 0, 2.1)
+def lustre(x, z, y=4.95):
+    """Suspendu à la poutre : y = point d'accroche."""
+    objet3d("Chandelier_03", x, y, z, 0, 1.75)
 
 
 # Grande salle : cheminée, trône, piliers, tables, armures, tartans
 for x in (-7, 7):
-    for z in (-4.5, 4.5):
-        pilier(x, z)
-def foyer(u, v, d):
-    return (-7.2 + u, v, -8.6 + d)
-
-
-boite(-7.2, 1.05, -8.55, 2.3, 2.1, 0.1, mat("suie", (10, 8, 8), 1))
-for s in (-1, 1):
-    for r in range(4):
-        boite(-7.2 + s * 1.45, r * 0.42 + 0.21, -8.2, 0.56 + 0.06 * (r % 2), 0.41, 0.8,
-              PIERRES[1 + r % 2], biseau=0.04)
-    boite(-7.2 + s * 1.45, 0.11, -8.15, 0.74, 0.22, 0.92, PIERRES[3], biseau=0.04)
-claveaux(foyer, 1.17, 1.68, 0.62, 0.34, 0.0, 0.8, PIERRES[2], n=5)
-arc_f, _ = arc_brise(1.17, 0.62, 8)
-prisme([(-u, 1.68 + v) for u, v in arc_f] + [(u, 1.68 + v) for u, v in arc_f[-2::-1]] +
-       [(1.7, 1.68), (1.7, 2.75), (-1.7, 2.75), (-1.7, 1.68)], foyer, 0.0, 0.62, MOELLON)
-boite(-7.2, 2.86, -8.12, 4.0, 0.22, 1.05, PIERRES[2], biseau=0.07)
-boite(-7.2, 3.02, -8.18, 3.7, 0.12, 0.92, PIERRES[1], biseau=0.04)
-boite(-7.2, 0.04, -7.85, 3.4, 0.08, 1.5, PIERRES[3], biseau=0.02)
+    pilier(x, -4.9)          # porte le balcon
+    pilier(x, 4.5, H=10.2)   # monte jusqu'à la charpente
 BRAISE = mat("braise", (255, 70, 10), 1, 0, 3)
-for _ in range(34):
-    boule(-7.2 + random.uniform(-0.85, 0.85), 0.11, -8.1 + random.uniform(-0.25, 0.3),
-          random.uniform(0.04, 0.09), BRAISE if random.random() < 0.55 else NOIR, (1, 0.5, 1), sub=1)
-for dx, dz, ang, y in [(-0.35, -8.05, 0.35, 0.2), (0.3, -8.12, -0.45, 0.22), (0, -7.95, 0.08, 0.33)]:
-    b_ = cyl(-7.2 + dx, y, dz, 0.11, 1.15, BOIS_F, seg=9)
-    b_.rotation_euler = (0, math.pi / 2, ang)
-for s in (-1, 1):  # chenets
-    boite(-7.2 + s * 0.75, 0.3, -7.72, 0.07, 0.6, 0.07, FER)
-    boite(-7.2 + s * 0.75, 0.17, -8.0, 0.06, 0.06, 0.6, FER)
-    boule(-7.2 + s * 0.75, 0.66, -7.72, 0.08, FER)
-for dx, dz, h in [(-0.55, -8.1, 0.75), (-0.2, -8.0, 1.15), (0.12, -8.15, 1.3), (0.42, -8.02, 0.9),
-                  (0.68, -8.12, 0.6), (-0.05, -7.9, 0.7), (0.25, -7.92, 0.55), (-0.4, -7.95, 0.5)]:
-    flamme(-7.2 + dx, 0.18, dz, h)
-obstacle(-7.2, -8.0, 3.7, 1.4, 3)
-TORCHES.append([-7.2, 1.2, -7.4])
+
+
+def cheminee(X, Z):
+    """Grande cheminée adossée à un mur nord ; Z = face du mur."""
+    def foyer(u, v, d):
+        return (X + u, v, Z + d)
+
+
+    boite(X, 1.05, Z + 0.05, 2.3, 2.1, 0.1, mat("suie", (10, 8, 8), 1))
+    for s in (-1, 1):
+        for r in range(4):
+            boite(X + s * 1.45, r * 0.42 + 0.21, Z + 0.4, 0.56 + 0.06 * (r % 2), 0.41, 0.8,
+                  PIERRES[1 + r % 2], biseau=0.04)
+        boite(X + s * 1.45, 0.11, Z + 0.45, 0.74, 0.22, 0.92, PIERRES[3], biseau=0.04)
+    claveaux(foyer, 1.17, 1.68, 0.62, 0.34, 0.0, 0.8, PIERRES[2], n=5)
+    arc_f, _ = arc_brise(1.17, 0.62, 8)
+    prisme([(-u, 1.68 + v) for u, v in arc_f] + [(u, 1.68 + v) for u, v in arc_f[-2::-1]] +
+           [(1.7, 1.68), (1.7, 2.75), (-1.7, 2.75), (-1.7, 1.68)], foyer, 0.0, 0.62, MOELLON)
+    boite(X, 2.86, Z + 0.48, 4.0, 0.22, 1.05, PIERRES[2], biseau=0.07)
+    boite(X, 3.02, Z + 0.42, 3.7, 0.12, 0.92, PIERRES[1], biseau=0.04)
+    boite(X, 0.04, Z + 0.75, 3.4, 0.08, 1.5, PIERRES[3], biseau=0.02)
+    for _ in range(34):
+        boule(X + random.uniform(-0.85, 0.85), 0.11, Z + 0.5 + random.uniform(-0.25, 0.3),
+              random.uniform(0.04, 0.09), BRAISE if random.random() < 0.55 else NOIR, (1, 0.5, 1), sub=1)
+    for dx, dz, ang, y in [(-0.35, Z + 0.55, 0.35, 0.2), (0.3, Z + 0.48, -0.45, 0.22), (0, Z + 0.65, 0.08, 0.33)]:
+        b_ = cyl(X + dx, y, dz, 0.11, 1.15, BOIS_F, seg=9)
+        b_.rotation_euler = (0, math.pi / 2, ang)
+    for s in (-1, 1):  # chenets
+        boite(X + s * 0.75, 0.3, Z + 0.88, 0.07, 0.6, 0.07, FER)
+        boite(X + s * 0.75, 0.17, Z + 0.6, 0.06, 0.06, 0.6, FER)
+        boule(X + s * 0.75, 0.66, Z + 0.88, 0.08, FER)
+    for dx, dz, h in [(-0.55, Z + 0.5, 0.75), (-0.2, Z + 0.6, 1.15), (0.12, Z + 0.45, 1.3), (0.42, Z + 0.58, 0.9),
+                      (0.68, Z + 0.48, 0.6), (-0.05, Z + 0.7, 0.7), (0.25, Z + 0.68, 0.55), (-0.4, Z + 0.65, 0.5)]:
+        flamme(X + dx, 0.18, dz, h)
+    obstacle(X, Z + 0.6, 3.7, 1.4, 3)
+    TORCHES.append([X, round(1.2 + DY, 2), Z + 1.2])
+
+
+cheminee(-7.2, -8.6)
 # tête de cerf
 boite(-7.2, 4.0, -8.5, 0.9, 1.0, 0.12, BOIS_F, biseau=0.2)
 boule(-7.2, 4.0, -8.25, 0.25, FOURRURE, (1, 1.2, 1.2))
 for s in (-1, 1):
     for dx, dy, ang in [(0.3, 0.35, 0.8), (0.6, 0.6, 0.5), (0.55, 0.9, -0.1), (0.85, 0.75, 0.9)]:
         cyl(-7.2 + s * dx, 4.0 + dy, -8.25, 0.04, 0.5, CIRE, seg=6).rotation_euler.y = s * ang
-table(-3.0, 2.6, 4.5, 1.4)
-table(3.0, 2.6, 4.5, 1.4)
-boite(0, 0.01, 0, 2.6, 0.04, 17, ROUGE)
+boite(0, 0.01, 0, 2.6, 0.04, 17, TAPIS)
 for s in (-1, 1):
     boite(s * 1.15, 0.015, 0, 0.08, 0.04, 17, OR)
-for x, z in [(-10.8, -7.6), (10.8, -7.6), (-10.8, 7.6), (10.8, 7.6)]:
+for x, z in [(-10.8, -7.6), (10.8, -7.6), (-6.4, 7.8), (6.4, 7.8)]:
     armure(x, z, 0 if z < 0 else math.pi)
-banniere(5.5, -8.52); banniere(8.6, -8.52); banniere(-8, 8.52); banniere(8, 8.52)
+banniere(5.5, -8.52); banniere(8.6, -8.52); 
 banniere(-3.5, -8.52); banniere(3.5, -8.52)
-for x, z, nx, nz in [(-11.6, -4, 1, 0), (-11.6, 4, 1, 0), (11.6, -4, -1, 0), (11.6, 4, -1, 0),
+for x, z, nx, nz in [(-11.6, -4, 1, 0), (11.6, -4, -1, 0),
                      (-4, 8.6, 0, -1), (4, 8.6, 0, -1)]:
     torche(x, z, nx, nz)
-lustre(0, -2); lustre(0, 5)
+exec(open(os.path.join(ICI, "grande_salle.py")).read())
+clore("hall")
 
 # Crypte : cercueil, tombeaux, bougies
 CERCUEIL = [0, 18]
@@ -526,7 +565,7 @@ def hexa(y, h, ech, m):
 
 
 hexa(0.4, 0.65, 1.0, BOIS_F)
-hexa(1.05, 0.06, 0.82, ROUGE)
+hexa(1.05, 0.06, 0.82, SANG_F)
 obstacle(0, 18, 1.6, 2.9, 1.1)
 for x in (-2.6, 2.6):
     for z in (16.4, 19.2):
@@ -541,18 +580,21 @@ for x in (-5.2, 5.2):
         boite(x, 1.28, z, 0.2, 0.1, 1.6, PIERRES[3])
         boite(x, 1.29, z - 0.3, 0.8, 0.1, 0.2, PIERRES[3])
         obstacle(x, z, 1.6, 2.8, 1.3)
-torche(-6.6, 15, 1, 0); torche(6.6, 15, -1, 0)
+torche(-6.6, 10.6, 1, 0); torche(6.6, 10.6, -1, 0); torche(-6.6, 20, 1, 0); torche(6.6, 20, -1, 0)
+clore("crypte")
 
 # Bibliothèque (ouest)
 for x in (-27, -23, -19, -15):
-    bibliotheque(x, -8.2); bibliotheque(x, 8.2)
+    bibliotheque(x, -8.2)
+    if x != -15:  # passage vers la cuisine
+        bibliotheque(x, 8.2)
 for x in (-25.5, -16.5):
     for z in (-3.6, 3.6):
         bibliotheque(x, z, True, 3.2)
 LUTRIN = [-21, 0]
 cyl(-21, 0.6, 0, 0.2, 1.2, BOIS_F)
 boite(-21, 1.28, 0, 1.1, 0.12, 0.8, BOIS, biseau=0.03)
-boite(-21, 1.38, 0, 0.9, 0.08, 0.6, ROUGE)
+boite(-21, 1.38, 0, 0.9, 0.08, 0.6, TAPIS)
 boite(-21, 1.43, 0, 0.8, 0.03, 0.52, CIRE)
 obstacle(-21, 0, 1.1, 0.8, 1.4)
 CANDELABRES = [[-26.5, 0], [-21, -5.5], [-15.5, 0], [-21, 5.5]]
@@ -565,6 +607,7 @@ for x, z in CANDELABRES:
         flamme(x + dx, 2.1, z, 0.17)
     obstacle(x, z, 0.7, 0.7, 2.2)
 torche(-29.6, -4, 1, 0); torche(-29.6, 4, 1, 0)
+clore("biblio")
 
 # Chapelle (est)
 for x in (16.5, 19.5, 22.5):
@@ -574,14 +617,15 @@ for x in (16.5, 19.5, 22.5):
         for dz in (-2.1, 2.1):
             boite(x, 0.55, z + dz, 0.8, 1.1, 0.12, BOIS_F, biseau=0.03)
         obstacle(x, z, 0.9, 4.3, 1.4)
-boite(14.8, 0.02, 0, 5.0, 0.04, 2.2, ROUGE)
-boite(23.6, 0.02, 0, 12.4, 0.04, 2.2, ROUGE)
+boite(14.8, 0.02, 0, 5.0, 0.04, 2.2, TAPIS)
+boite(23.6, 0.02, 0, 12.4, 0.04, 2.2, TAPIS)
 boite(28.2, 0.7, 0, 1.4, 1.4, 3.4, PIERRES[2], biseau=0.1)
-boite(28.2, 1.43, 0, 1.5, 0.08, 3.6, ROUGE)
+boite(28.2, 1.43, 0, 1.5, 0.08, 3.6, TAPIS)
 obstacle(28.2, 0, 1.5, 3.6, 1.5)
 RELIQUE = [26.6, 0]
 boite(29.5, 3.4, 0, 0.1, 2.0, 0.22, OR); boite(29.5, 3.9, 0, 0.1, 0.22, 1.1, OR)
 torche(29.6, -2.8, -1, 0); torche(29.6, 2.8, -1, 0); torche(12.4, -4, 1, 0)
+clore("chapelle")
 
 # Cave à sang (nord-ouest)
 for x in (-28.6, -27.2):
@@ -595,6 +639,7 @@ for x, z in [(-24, -13.5), (-17, -22), (-25.5, -19.5)]:
     objet3d("wooden_crate_02", x, 0, z, random.random() * 6.28, (2.2, 2.4, 1.0))
     obstacle(x, z, 1.25, 1.25, 1.1)
 torche(-29.6, -18, 1, 0); torche(-21, -26.6, 0, 1)
+clore("cave")
 
 # Salle des gardes (nord)
 for x, z in [(-6, -21), (6, -21), (-6, -14.5), (6, -14.5), (0, -18)]:
@@ -605,18 +650,17 @@ for x in (-9.5, -3.2, 3.2, 9.5):
 for x in (-6.4, 0, 6.4):
     banniere(x, -26.52)
 torche(-11.6, -22, 1, 0); torche(11.6, -22, -1, 0); torche(-11.6, -13, 1, 0); torche(11.6, -13, -1, 0)
+clore("gardes")
 
 # Cour aux corneilles (nord-est)
 torche(12.4, -23, 1, 0); torche(29.6, -11, -1, 0)
+clore("cour")
 
 # ---------------------------------------------------------------- MOBILIER
 PI = math.pi
 # grande salle
 objet3d("ornate_mirror_01", -11.52, 2.4, -6, PI / 2, 2.6)
 objet3d("vintage_grandfather_clock_01", 11.3, 0, -6, -PI / 2, 1.2, (0.7, 1.0, 2.6))
-for x, z, r in [(-11.2, 5.6, PI / 2), (11.2, 5.6, -PI / 2)]:
-    objet3d("GothicCommode_01", x, 0, z, r, 1.1, (0.8, 1.4, 1.3))
-    objet3d("marble_bust_01", x, 1.33, z, r, 1.3)
 # crypte
 for s in (-1, 1):
     objet3d("treasure_chest", s * 5.6, 0, 20, PI, 1.2, (1.3, 0.8, 0.9))
@@ -794,9 +838,23 @@ for z in (-22, -14):
     ogive(-29.57, 1.6, z, 1.4, 3.0, "x", 1)
     ogive(29.57, 1.6, z, 1.4, 3.0, "x", -1)
 
+clore("divers")
+exec(open(os.path.join(ICI, "pieces.py")).read())
+DY = 0.0
+
+# murs regroupés par étage et par aile : le jeu les dessine en quelques appels
+groupes = {}
+for o in [o for o in bpy.context.scene.collection.objects if o.name.startswith("mur_")]:
+    c = sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector()) / 8
+    aile = "o" if c.x < -12.3 else "e" if c.x > 12.3 else "n" if -c.y < -9.3 else "c"
+    groupes.setdefault(f"murs_{1 if c.z > ETAGE else 0}{aile}", []).append(o)
+bpy.context.view_layer.update()
+for nom, objs in groupes.items():
+    joindre(objs, nom)
+
 # fusion du décor fixe (tout ce qui n'est pas un mur) pour alléger le rendu
-reste = [o for o in bpy.context.scene.collection.objects if not o.name.startswith(("mur_", "lustre_"))]
-joindre(reste, "decor")
+reste = [o for o in bpy.context.scene.collection.objects if not o.name.startswith(("murs_", "z_"))]
+assert not reste, "décor oublié"
 cathedrale()
 decor_objs = [o for o in bpy.context.scene.collection.objects if o.name != "cathedrale"]
 cath = [bpy.data.objects["cathedrale"]]
@@ -1035,6 +1093,9 @@ def exporter(objs, fichier, normales=True):
 
 bpy.context.view_layer.update()
 exporter(decor_objs, "chateau.glb", normales=False)  # ombrage plat côté jeu
+sys.path.insert(0, ICI)
+from quantifier import quantifier
+quantifier(os.path.join(SORTIE, "chateau.glb"))
 exporter(perso_objs, "personnages.glb")
 exporter(cath, "cathedrale.glb", normales=False)
 with open(os.path.join(SORTIE, "niveau.json"), "w") as f:
@@ -1043,7 +1104,8 @@ with open(os.path.join(SORTIE, "niveau.json"), "w") as f:
     assert not manquants, f"modèles jamais posés : {manquants}"
     json.dump({"murs": MURS, "obstacles": OBSTACLES, "torches": TORCHES,
                "cercueil": CERCUEIL, "lutrin": LUTRIN, "candelabres": CANDELABRES,
-               "relique": RELIQUE, "gouffre": GOUFFRE, "objets": OBJETS, "flammes": FLAMMES}, f, separators=(",", ":"))
+               "relique": RELIQUE, "gouffre": GOUFFRE, "objets": OBJETS, "flammes": FLAMMES, "dalles": DALLES_,
+               "tableaux": TABLEAUX, "salles": SALLES_, "escaliers": ESCALIERS, "etage": ETAGE}, f, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------- SCÈNE .blend
@@ -1059,7 +1121,7 @@ bpy.data.objects["cathedrale"].location = P(0, 0, -40)
 poser("chasseur", -3, 0, -16, math.pi / 2)
 poser("rat", -20, 0, -15, 1)
 poser("chauve_souris", 4, 3, -1)
-poser("coupe", -3, 1.02, 2.6)
+poser("coupe", -0.5, 1.02, 3.4)
 poser("sceau", 26.6, 1.6, 0)
 
 ASSETS_MODELES = {}

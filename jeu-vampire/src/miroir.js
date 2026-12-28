@@ -15,7 +15,7 @@ export class Miroir {
     camera.layers.enable(HORS_REFLET);
     this.cible = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.vue = new THREE.PerspectiveCamera();
-    this.u = { tReflet: { value: this.cible.texture }, matReflet: { value: new THREE.Matrix4() }, refletSol: { value: 0 }, refletEau: { value: 0 }, temps: { value: 0 }, versLune: { value: new THREE.Vector3() }, eclatLune: { value: 0 } };
+    this.u = { tReflet: { value: this.cible.texture }, matReflet: { value: new THREE.Matrix4() }, refletSol: { value: 0 }, hauteurSol: { value: 0 }, refletEau: { value: 0 }, temps: { value: 0 }, versLune: { value: new THREE.Vector3() }, eclatLune: { value: 0 } };
     this.regard = new THREE.Vector3(); this.pos = new THREE.Vector3(); this.plan = new THREE.Plane(); this.v4 = new THREE.Vector4(); this.q = new THREE.Vector4();
     this.pyramide = new THREE.Frustum(); this.mat = new THREE.Matrix4();
   }
@@ -42,6 +42,7 @@ export class Miroir {
     this.derniere = surface;
 
     camera.updateMatrixWorld();
+    this.u.hauteurSol.value = hauteur;
     const miroir = (p) => p.setY(2 * hauteur - p.y);
     vue.position.copy(miroir(this.pos.setFromMatrixPosition(camera.matrixWorld)));
     camera.getWorldDirection(this.regard); this.regard.y *= -1;
@@ -79,9 +80,9 @@ export class Miroir {
       Object.assign(sh.uniforms, this.u, { inondation: { value: inondation } });
       sh.vertexShader = 'varying vec3 vMonde; varying vec4 vReflet; uniform mat4 matReflet;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vec4 mondeM = modelMatrix * vec4(transformed, 1.); vMonde = mondeM.xyz; vReflet = matReflet * mondeM;`);
-      sh.fragmentShader = `varying vec3 vMonde; varying vec4 vReflet; uniform sampler2D tReflet; uniform float refletSol, inondation;\n${BRUIT}\n` + sh.fragmentShader
+      sh.fragmentShader = `varying vec3 vMonde; varying vec4 vReflet; uniform sampler2D tReflet; uniform float refletSol, inondation, hauteurSol;\n${BRUIT}\n` + sh.fragmentShader
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          float plat = step(.9, inverseTransformDirection(nonPerturbedNormal, viewMatrix).y) * step(abs(vMonde.y), .2);
+          float plat = step(.9, inverseTransformDirection(nonPerturbedNormal, viewMatrix).y) * step(abs(vMonde.y - hauteurSol), .2);
           float creuxM = bm(vMonde.xz * .34 + 3.7) * .68 + bm(vMonde.xz * 1.15) * .32 + inondation;
           float flaque = smoothstep(.57, .66, creuxM) * plat, humide = smoothstep(.3, .6, creuxM) * plat;
           normal = normalize(mix(normal, nonPerturbedNormal, flaque * .93));

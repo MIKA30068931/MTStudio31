@@ -123,7 +123,7 @@ export function creerChasseurs(scene, gltf, mouvements, { interdit, bloque, vue,
   }
 
   return {
-    liste, groupe, traits,
+    liste, groupe, traits, modele,
     get poursuite() { return liste.some((c) => !c.mort && c.etat === 'poursuite'); },
     /** Repli général : après une torpeur ou une reprise de partie. */
     oublier() {
@@ -147,7 +147,7 @@ export function creerChasseurs(scene, gltf, mouvements, { interdit, bloque, vue,
       return c;
     },
     maj(dt, J, vitesse) {
-      groupe.visible = J.dehors;
+      groupe.visible = J.dehors && !this.calme;
       treve -= dt;
       const haut = J.y - solY(J.x, J.z);
       for (const c of liste) {
@@ -162,9 +162,10 @@ export function creerChasseurs(scene, gltf, mouvements, { interdit, bloque, vue,
           }
         } else {
           const e = Math.abs(ecart(Math.atan2(dx, dz) - c.cap));
-          const cache = !J.dehors || treve > 0 || this.calme || haut > 7;
+          const cache = !J.dehors || treve > 0 || this.calme || haut > 7 || J.brume > 0 || c.sommeil > 0;
           const libre = !cache && d < 28 && vue(c, J);
           const voit = libre && (c.etat === 'poursuite' ? d < 28 : (d < VUE && e < DEMI) || d < (vitesse > 6 ? 6 : 1.6));
+          c.sommeil = Math.max(0, (c.sommeil || 0) - dt);
           let v = 0, anime = 'Idle', cadence = 1;
           if (c.etat === 'poursuite') {
             if (voit) { c.but = { x: J.x, z: J.z }; c.perdu = 0; } else c.perdu += dt;

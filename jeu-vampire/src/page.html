@@ -31,6 +31,7 @@
     max-width: min(560px, calc(100vw - 420px)); text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #message.visible { opacity: 1; }
   #voile { position: fixed; inset: 0; pointer-events: none; transition: box-shadow .25s; }
+  #voile.noir { box-shadow: inset 0 0 0 100vmax #000; }
   #voile.rouge { box-shadow: inset 0 0 140px 40px var(--sang); }
   .tactile { display: none; position: fixed; width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--or);
     background: var(--fond); color: var(--or); font: 13px Georgia, serif; touch-action: none; }

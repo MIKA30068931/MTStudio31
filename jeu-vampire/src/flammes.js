@@ -60,4 +60,21 @@ export function creerFlamme(hauteur, couleur, mobile = false) {
   return groupe;
 }
 
+/** Toutes les flammes fixes d'une pièce en un seul appel de dessin ; liste : [x, y, z, hauteur]. */
+let fixe;
+export function creerFlammes(liste) {
+  if (!fixe) {
+    fixe = matiere(undefined, false).clone();
+    fixe.uniforms.temps = temps;
+    fixe.vertexShader = 'attribute vec4 feu;\n' + fixe.vertexShader.replace('modelMatrix[3].xyz', 'feu.xyz')
+      .replace(/float l = .*;/, 'float l = feu.w * .8, h = feu.w * 1.3;');
+  }
+  const geo = new THREE.InstancedBufferGeometry().copy(geometrie);
+  geo.setAttribute('feu', new THREE.InstancedBufferAttribute(new Float32Array(liste.flat()), 4));
+  geo.instanceCount = liste.length;
+  const f = new THREE.Mesh(geo, fixe);
+  f.frustumCulled = false;
+  return f;
+}
+
 export function animerFlammes(dt) { temps.value += dt; }

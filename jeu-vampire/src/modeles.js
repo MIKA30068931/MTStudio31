@@ -46,22 +46,39 @@ export async function chargerModeles(chargeur) {
   return Object.fromEntries(paires);
 }
 
-export function poserObjets(scene, modeles, liste) {
-  const lustres = [], tous = [];
+/** Un seul appel de dessin par modèle et par pièce ; seuls les lustres restent à part (ils s'effacent devant la caméra). */
+export function poserObjets(scene, modeles, liste, pieceDe, vis) {
+  const lustres = [], lots = new Map(), pose = new THREE.Object3D(), m = new THREE.Matrix4();
   for (const { id, p, r, s } of liste) {
-    const o = modeles[id].scene.clone(true);
-    o.position.set(...p);
-    o.rotation.y = r;
-    o.scale.set(...s);
-    scene.add(o);
-    tous.push(o);
-    if (/goblet|candle|mirror|shield/.test(id)) o.traverse((c) => { c.castShadow = false; });
+    const piece = pieceDe(p[0], p[1] + 0.05, p[2]) || 'terrasse';
+    pose.position.set(...p); pose.rotation.set(0, r, 0); pose.scale.set(...s); pose.updateMatrix();
     if (id.startsWith('Chandelier')) {
+      const o = modeles[id].scene.clone(true);
+      o.position.copy(pose.position); o.rotation.copy(pose.rotation); o.scale.copy(pose.scale);
       o.traverse((c) => { c.castShadow = false; });
-      lustres.push(o);
+      o.userData.piece = piece;
+      scene.add(o); lustres.push(o);
+      continue;
     }
+    const cle = `${id}|${piece}`;
+    if (!lots.has(cle)) lots.set(cle, { id, piece, poses: [] });
+    lots.get(cle).poses.push(pose.matrix.clone());
   }
-  return { lustres, tous };
+  for (const { id, piece, poses } of lots.values()) {
+    const source = modeles[id].scene;
+    source.updateMatrixWorld(true);
+    source.traverse((c) => {
+      if (!c.isMesh) return;
+      const o = new THREE.InstancedMesh(c.geometry, c.material, poses.length);
+      poses.forEach((q, i) => o.setMatrixAt(i, m.multiplyMatrices(q, c.matrixWorld)));
+      o.computeBoundingSphere();
+      o.receiveShadow = c.receiveShadow;
+      o.castShadow = c.castShadow && ['hall', 'cour', 'terrasse'].includes(piece) && !/goblet|candle|mirror|shield/.test(id);
+      scene.add(o);
+      vis.ajouter(piece, o);
+    });
+  }
+  return { lustres };
 }
 
 export function creerPerso(gltf) {

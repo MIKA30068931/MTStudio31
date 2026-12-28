@@ -16,6 +16,7 @@ import taille from '../assets/textures/taille.jpg';
 import tailleN from '../assets/textures/taille_normal.jpg';
 import bois from '../assets/textures/bois.jpg';
 import boisN from '../assets/textures/bois_normal.jpg';
+import { ETAGE } from './etages.js';
 
 const PARVIS = 200; // le parvis de l'écran titre est loin au sud du château
 const LUNE = new THREE.Vector3(-0.14, 0.42, -1).normalize();
@@ -83,6 +84,9 @@ const MATIERES = {
   bois: ['bois', 3], bois_fonce: ['bois', 3], verre_rouge: ['verre', 1.1], verre_vitrail: ['verre', 1.1],
   // relief seul, la couleur reste celle du modèle
   tartan_bleu: ['toile', 0.22], tartan_vert: ['toile', 0.22], tartan_or: ['toile', 0.22], velours: ['velours', 0.7],
+  tapis: ['velours', 0.35], tenture: ['velours', 0.5], bronze: ['metal', 0.3], galon: ['toile', 0.12],
+  bois_parquet: ['bois', 2.2], drap: ['velours', 0.8], cuivre: ['metal', 0.4], paille: ['poil', 0.5], marbre_noir: ['velours', 1.6],
+  chaume: ['poil', 0.6], platre: ['velours', 1.4], toile_r: ['toile', 0.3], toile_e: ['toile', 0.3], toile_t: ['toile', 0.4], etal: ['toile', 0.3],
   fourrure: ['poil', 0.4], fer: ['metal', 0.35], or: ['metal', 0.3], reseau: ['metal', 0.6],
 };
 
@@ -90,6 +94,7 @@ export function texturer(o) {
   const m = o.material;
   m.flatShading = true;
   if (m.name === 'abime') { m.roughness = 1; m.metalness = 0; m.color.set(0x05040a); }
+  if (m.name === 'soie') Object.assign(m, { side: THREE.DoubleSide, transparent: true, opacity: 0.35, depthWrite: false });
   const matiere = MATIERES[m.name];
   if (!matiere) return;
   const [type, echelle, teinte] = matiere;
@@ -205,7 +210,7 @@ export function creerAmbiance(rendu, scene, camera, leger) {
   miroir.u.versLune.value.copy(LUNE);
   etalonnage.u.tVolume.value = volumes.cible.texture;
   etalonnage.u.projInv.value = camera.projectionMatrixInverse;
-  const soleil = new THREE.Vector3(), JOUR = new THREE.Vector3(12, 26, 14), NUIT = new THREE.Vector3(-9, 29, -21);
+  const soleil = new THREE.Vector3(), JOUR = new THREE.Vector3(12, 26, 14), VERRIERES = new THREE.Vector3(6, 17, 20), NUIT = new THREE.Vector3(-9, 29, -21);
   const LUNES = [0xa9a4ff, 0xb4ccff].map((c) => new THREE.Color(c)), VOUTES = [0x7d78d0, 0x6f8fc8].map((c) => new THREE.Color(c));
 
   let heros, parvis, clair = 0;
@@ -224,6 +229,7 @@ export function creerAmbiance(rendu, scene, camera, leger) {
   return {
     etalonnage, volumes, miroir,
     eau: null, // surface du loch : { hauteur, sphere }, posée par la forêt
+    autresPieces: () => [],
     caches: { sol: [], eau: [] }, // ce qui n'a pas besoin d'apparaître dans chaque reflet
     sansOmbres() { lune.castShadow = false; },
     sansLissage() { compo.renderTarget2.samples = 0; compo.renderTarget2.dispose(); volumes.alleger(); miroir.alleger(); },
@@ -302,10 +308,13 @@ export function creerAmbiance(rendu, scene, camera, leger) {
       // dehors, le clair de lune domine ; transition douce au passage des portes
       clair += ((!titre && J.dehors ? 1 : 0) - clair) * Math.min(1, dt * 2);
       // en forêt la lumière vient de la lune que l'on voit, au nord : contre-jour et rayons entre les arbres
-      soleil.lerpVectors(JOUR, NUIT, clair);
+      // dans la Grande Salle elle entre plus bas, par les trois verrières du sud, et tombe sur la table
+      soleil.lerpVectors(lieu === 'hall' && !titre ? VERRIERES : JOUR, NUIT, clair);
       lune.position.set(x + soleil.x, y + soleil.y, z + soleil.z);
-      voute.intensity = 0.95 + clair * 1.5;
-      lune.intensity = 1.3 + clair * 1.9;
+      voute.intensity = (titre ? 0.95 : 1.25) + clair * 1.2; // sous les plafonds, la lune ne donne plus que par les fenêtres
+      const close = !titre && !J.dehors && lieu !== 'hall' && lieu !== 'cour'; // pièce fermée : ni lune ni ombres à calculer
+      lune.intensity = close ? 0 : (lieu === 'hall' && !titre ? 4.2 : 1.3) + clair * 1.9;
+      if (close) rendu.shadowMap.needsUpdate = false;
       // la vraie couleur de la nuit : lune argentée dehors, pour que les flammes ressortent
       const froid = clair * etalonnage.u.force.value;
       lune.color.lerpColors(LUNES[0], LUNES[1], froid);
@@ -343,7 +352,7 @@ export function creerAmbiance(rendu, scene, camera, leger) {
       miroir.u.eclatLune.value = clair;
       const loch = this.eau;
       if (titre) miroir.maj(dt, 0, 'sol', this.caches.sol);
-      else if (!J.dehors) miroir.maj(dt, 0, 'sol', this.caches.sol);
+      else if (!J.dehors) miroir.maj(dt, J.y > 4.9 && lieu !== 'hall' ? ETAGE : 0, 'sol', [...this.caches.sol, ...this.autresPieces()]);
       else miroir.maj(dt, loch?.hauteur ?? 0, loch && camera.position.distanceTo(loch.sphere.center) < 95 && miroir.voit(loch.sphere) ? 'eau' : null, this.caches.eau);
       compo.render();
     },
