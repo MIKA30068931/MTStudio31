@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { situer } from './defis.js';
 import { creerSons } from './sons.js';
+import { creerEnseigne, lueurSol } from './enseigne.js';
 import { auVolant, charger, Personne } from './personnages.js';
 
 const doux = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
@@ -51,7 +52,7 @@ export function partition(audio) {
 }
 
 export function creerAnnonce({ scene, decor, effets, camera, creerVoiture, oterVoiture, modeles, personnes, traces, hauteurSol, circulation }) {
-  const cadre = document.querySelector('#annonce'), titre = cadre.querySelector('b'), sous = cadre.querySelector('span'), logo = cadre.querySelector('h1'), rideau = cadre.querySelector('u');
+  const cadre = document.querySelector('#annonce'), titre = cadre.querySelector('b'), sous = cadre.querySelector('span'), rideau = cadre.querySelector('u');
   const groupe = new THREE.Group(), P = new THREE.Vector3(), C = new THREE.Vector3(), lueur = new THREE.Vector3();
   scene.add(groupe);
   const nuitAvant = decor.estNuit();
@@ -90,6 +91,11 @@ export function creerAnnonce({ scene, decor, effets, camera, creerVoiture, oterV
     groupe.add(p.modele);
     foule.push(p);
   });
+
+  // logo au néon posé derrière la voiture du dernier plan, et lueur de tuning sous la caisse
+  const enseigne = creerEnseigne(modeles.titre), dessous = lueurSol(4.6, 7.4, 0xff1f8f, 1.6);
+  enseigne.objet.visible = dessous.visible = false;
+  groupe.add(enseigne.objet, dessous);
 
   // ------------------------------------------------ mise en scène
   const placer = (v, trace, s, lateral, allure, dt) => {
@@ -142,9 +148,17 @@ export function creerAnnonce({ scene, decor, effets, camera, creerVoiture, oterV
   plan('nuit', { fov: 34, nuit: true, voitures: nuit, joue: nocturne(20, 46), tremble: 0.014, cam: (u) => { pres(nuit[0], -4.9, 0.55, -2 + 3 * u, P); pres(nuit[0], 0, 0.68, 0.4, C); }, lampe: -1 });
   plan('nuit', { fov: 50, nuit: true, voitures: nuit, joue: nocturne(22, 46), nitro: true, cam: (u) => { pres(nuit[1], -7 + 2 * u, 7.5 - 3 * doux(u), -11 + 4 * u, P); pres(nuit[1], 0, 0.5, 5, C); } });
   ['ponant', 'orage', 'zenith'].forEach((n, i) => plan('salon', { salon: n, titre: i < 2 ? 'Gagne tes courses' : 'Remplis ton garage' }));
-  plan('titre', { fov: 32, nuit: true, voitures: [nuit[0]], logo: true, lampe: 1,
-    joue: (t, dt) => placer(nuit[0], traces.nuit, 40, 0, 0, dt),
-    cam: (u) => { pres(nuit[0], 3.7 - 0.9 * u, 0.7 + 0.2 * u, 6.4 - 0.7 * u, P); pres(nuit[0], 0, 1.25, 0, C); } });
+  plan('titre', { fov: 40, nuit: true, voitures: [nuit[0]], logo: true, lampe: 1,
+    joue: (t, dt) => {
+      const v = nuit[0], q = placer(v, traces.nuit, 40, 0, 0, dt);
+      dessous.position.set(q.x, 0.03, q.z);
+      dessous.rotation.y = q.cap;
+      pres(v, -0.6, 1.5, -5, enseigne.objet.position);
+      enseigne.objet.rotation.set(0, q.cap + 0.2, 0);
+      enseigne.objet.scale.setScalar(1.15);
+      enseigne.animer(t - 0.25);
+    },
+    cam: (u) => { pres(nuit[0], 2.7 - 1.1 * u, 0.62 + 0.25 * u, 8.6 - 1.1 * u, P); pres(nuit[0], -0.2, 1.75, -2, C); } });
   const duree = plans.reduce((a, p) => a + p.d, 0);
 
   let t = 0, coupe = -1, audio = null, depart = 0, arretee = false;
@@ -165,7 +179,7 @@ export function creerAnnonce({ scene, decor, effets, camera, creerVoiture, oterV
     titre.textContent = a;
     sous.textContent = b;
     cadre.classList.toggle('centre', !!p.noir);
-    logo.hidden = !p.logo;
+    enseigne.objet.visible = dessous.visible = !!p.logo;
   }
 
   return {
@@ -192,8 +206,6 @@ export function creerAnnonce({ scene, decor, effets, camera, creerVoiture, oterV
       const parait = p.logo ? doux((reste - 0.3) / 0.7) : doux(reste / 0.25) * (plans[i + 1]?.titre === p.titre ? 1 : doux((p.d - reste) / 0.2));
       titre.parentElement.style.opacity = p.logo ? 0 : parait;
       titre.parentElement.style.transform = `translateX(${(1 - parait) * -20 + u * 10}px)`;
-      logo.style.opacity = parait;
-      logo.style.transform = `scale(${1.12 - 0.1 * doux(reste / 1.2) + 0.02 * u})`;
       rideau.style.opacity = p.noir ? 1 : Math.max(1 - t / 0.8, 1 - (duree - t) / 0.9, i && reste < 0.12 && !p.salon ? 0.5 * (1 - reste / 0.12) : 0, 0);
       rideau.style.background = i && !p.noir && t < duree - 1 ? '#fff' : '#000';
       if (p.cam) {
@@ -204,7 +216,7 @@ export function creerAnnonce({ scene, decor, effets, camera, creerVoiture, oterV
         camera.fov = p.fov * (innerWidth < innerHeight ? 1.45 : 1);
         camera.updateProjectionMatrix();
         const v = p.voitures[0];
-        decor.suivre(v ? v.modele.position : C, v ?? null);
+        decor.suivre(v ? v.modele.position : C, p.logo ? null : v ?? null); // phares éteints : le néon éclaire seul
         if (p.lampe) decor.eclairer(pres(v, 2.6 * p.lampe, 2.4, 3.2, lueur), 26);
       }
       return t < duree;

@@ -6,6 +6,7 @@ import { creerSons } from './sons.js';
 import { PRIX, gain, montant, ouvrirBanque } from './banque.js';
 import { creerCinematique } from './cinematique.js';
 import { creerAnnonce } from './annonce.js';
+import { creerEnseigne } from './enseigne.js';
 import { auVolant, charger as chargerPersonne, Personne } from './personnages.js';
 import { creerTrafic, etatFeu } from './trafic.js';
 import { DEFIS, MEDAILLES, creerRival, grille, medaille, seuilsChrono, situer, tracer } from './defis.js';
@@ -61,7 +62,7 @@ async function charger() {
   const gltf = new GLTFLoader();
   ville = null;
   const donnees = await fetch('assets/ville.json').then((r) => r.json());
-  const noms = ['ville', 'feu_tricolore', 'palmier_royal_loin', 'palmier_penche_loin', ...Object.keys(donnees.objets),
+  const noms = ['ville', 'titre', 'feu_tricolore', 'palmier_royal_loin', 'palmier_penche_loin', ...Object.keys(donnees.objets),
     ...new Set(donnees.batiments.map(([n]) => `bat_${n}`)),
     ...Object.keys(VOITURES).map((n) => `voiture_${n}`)];
   const gens = PASSANTS.map(async (n) => { personnes[n] = await chargerPersonne(n); });
@@ -94,12 +95,19 @@ async function charger() {
     b.onclick = () => commencer(id);
     $('#choix').append(b);
   }
+  // le menu se passe de nuit, sous le logo au néon
+  enseigne = creerEnseigne(modeles.titre);
+  enseigne.sol(false);
+  enseigne.depuis = temps;
+  scene.add(enseigne.objet);
+  if (!joueur) decor.mettreNuit(true);
+  document.body.classList.add('logo3d');
   $('#revoir').hidden = false;
   if (!annonce && !joueur) $('#accueil').hidden = false;
 }
 
 // ------------------------------------------------------------ bande-annonce d'ouverture
-let annonce = null;
+let annonce = null, enseigne = null;
 function lancerAnnonce(sonore = true) {
   $('#accueil').hidden = true;
   if (!ville || joueur || annonce) return;
@@ -149,6 +157,9 @@ function creerPersonnage(id, x, z, tenue = 0) {
 
 function commencer(id) {
   finirAnnonce();
+  enseigne?.objet.removeFromParent();
+  decor.flouter(true);
+  decor.mettreNuit(new URLSearchParams(location.search).has('nuit'));
   $('#menu').hidden = true;
   $('#hud').hidden = false;
   joueur = creerPersonnage(id, 0, 9);
@@ -865,12 +876,16 @@ rendu.setAnimationLoop((maintenant) => {
   temps += dt;
   if (joueur) { if (!pause) etape(dt); }
   else if (annonce) { if (!annonce.avancer((maintenant - precedent) / 1000)) finirAnnonce(); }
-  else if (ville) { // survol du front de mer derrière le menu
+  else if (enseigne) { // survol du front de mer derrière le menu
     const a = maintenant / 16000;
     camera.position.set(205 + Math.sin(a) * 12, 13, 60 + Math.cos(a * 0.7) * 50);
     camera.lookAt(120, 12, 0);
     decor.suivre(new THREE.Vector3(170, 0, 30), null);
+    enseigne.animer(temps - enseigne.depuis);
+    enseigne.caler(camera, $($('#accueil').hidden ? '#menu h1' : '#accueil h1'), temps);
   }
+  // le logo du menu suit la caméra : sans déplacement à l'écran, pas de flou
+  if (enseigne && !joueur) { enseigne.objet.visible = !annonce; decor.flouter(!!annonce); }
   if (vueLibre) { // cadrage imposé par les captures
     camera.position.fromArray(vueLibre[0]);
     camera.lookAt(...vueLibre[1]);

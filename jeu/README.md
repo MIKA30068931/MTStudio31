@@ -41,6 +41,7 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
 - `blender/personnages.py` et `blender/fusionner.py` : fiches des huit personnages, puis fusion en un seul maillage léger. Le mode d'emploi est en tête de chaque fichier.
 - `personnages.js` : personnes animées (marche, course, volant, foule), matériau peau / cheveux / tissu.
 - `annonce.js` : bande-annonce d'ouverture (43 s), jouée par le moteur du jeu et montée sur une musique synthétisée. Entrée, Espace ou un clic la passe.
+- `enseigne.js` et `blender/titre.py` : logo 3D au néon (menu et bande-annonce), police Inter (licence OFL).
 - `cinematique.js` : scène d'avant-course (foule, burn-out, pilotes, départ donné par Le Phare).
 - `etalonnage.js` : étalonnage des couleurs, une version jour et une version nuit par ambiance.
 - `flou.js` : flou de mouvement par pixel (route, voitures) et jantes qui se fondent avec la vitesse.

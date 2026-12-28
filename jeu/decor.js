@@ -849,6 +849,7 @@ export function creerDecor() {
     // null en qualité légère, qui n'a pas de chaîne d'effets
     changerAmbiance: () => (niveau ? etalonnage.suivante() : null),
     suivreVoiture: mouvement.suivreVoiture,
+    flouter: (oui) => mouvement.activer(oui),
     // expose une voiture au salon ; null pour revenir en ville
     exposer(modele) { if (modele) salon ??= creerSalon(pmrem); salon?.montrer(modele); },
     // feux stop : la voiture reçoit sa propre matière de feux

@@ -67,8 +67,10 @@ h1 span{color:#ff8a1e}
 #annonce u{position:absolute;inset:0;background:#000}
 #annonce p{position:absolute;left:6vw;right:6vw;bottom:17vh;text-shadow:0 3px 18px #000c}
 #annonce b{display:block;font-size:clamp(28px,6vw,72px);font-style:italic;line-height:1.05}
-#annonce span{color:#ff8a1e}
 #annonce p span{color:#fff;font-weight:700;font-size:clamp(16px,2.6vw,32px);text-shadow:0 0 6px #000,0 2px 12px #000}
 #annonce.centre p{bottom:46vh;text-align:center}
-#annonce h1{position:absolute;left:0;right:0;top:19vh;text-align:center;font-size:clamp(40px,10vw,128px);line-height:1;text-shadow:0 6px 40px #000}
 #annonce i{position:absolute;right:20px;bottom:3.4vh;z-index:2;font-size:13px;opacity:.6}
+.logo3d #menu{background:linear-gradient(#0000 45%,#0a0716cc)}
+.logo3d #accueil{background:linear-gradient(#0000 50%,#0a0716cc)}
+.logo3d #menu h1,.logo3d #accueil h1{visibility:hidden;flex:none;width:min(88vw,900px);height:clamp(120px,40vh,420px);font-size:20px}
+body:has(#accueil:not([hidden])) #menu{opacity:0;pointer-events:none}
