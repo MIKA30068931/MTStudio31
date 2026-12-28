@@ -22,7 +22,7 @@ const LOOKS = {
   cour: { expo: 0.4, balance: [0.9, 1.02, 1.08], contraste: 1.24, sat: 0.84, violet: 0.7, vert: 0.3, ombres: [0.6, 1.0, 1.44], lumieres: [1.08, 1.02, 0.9], vignette: 0.48, brume: 0x0e1c30, densite: 0.012 },
   cuisine: { expo: 0.42, balance: [1.05, 1.0, 0.88], contraste: 1.24, sat: 0.9, violet: 0.8, vert: 0.2, ombres: [0.7, 1.0, 1.2], lumieres: [1.2, 1.0, 0.7], vignette: 0.62, brume: 0x141210, densite: 0.014 },
   cachots: { expo: 0.42, balance: [0.94, 1.04, 0.96], contraste: 1.3, sat: 0.72, violet: 0.9, vert: 0.1, ombres: [0.62, 1.06, 1.16], lumieres: [1.18, 1.03, 0.7], vignette: 0.72, brume: 0x0b1416, densite: 0.02 },
-  trone: { expo: 0.4, balance: [1.02, 0.99, 0.98], contraste: 1.26, sat: 0.92, violet: 0.6, vert: 0.3, ombres: [0.7, 0.92, 1.38], lumieres: [1.18, 1.0, 0.74], vignette: 0.55, brume: 0x120f1c, densite: 0.011 },
+  trone: { expo: 0.72, balance: [1.02, 0.99, 0.98], contraste: 1.26, sat: 0.92, violet: 0.6, vert: 0.3, ombres: [0.7, 0.92, 1.38], lumieres: [1.18, 1.0, 0.74], vignette: 0.55, brume: 0x120f1c, densite: 0.011 },
   chambre: { expo: 0.4, balance: [1.04, 1.0, 0.93], contraste: 1.18, sat: 0.96, violet: 0.4, vert: 0.2, ombres: [0.74, 0.96, 1.28], lumieres: [1.16, 1.0, 0.78], vignette: 0.55, brume: 0x15101a, densite: 0.011 },
   bain: { expo: 0.42, balance: [1.05, 0.97, 0.96], contraste: 1.28, sat: 0.95, violet: 0.4, vert: 0.6, ombres: [0.8, 0.9, 1.26], lumieres: [1.2, 0.98, 0.78], vignette: 0.6, brume: 0x1a0c12, densite: 0.02 },
   fiancees: { expo: 0.4, balance: [0.98, 0.99, 1.06], contraste: 1.22, sat: 0.86, violet: 0.2, vert: 0.4, ombres: [0.72, 0.9, 1.42], lumieres: [1.14, 1.0, 0.84], vignette: 0.6, brume: 0x141024, densite: 0.016 },
@@ -31,6 +31,20 @@ const LOOKS = {
   musique: { expo: 0.4, balance: [1.04, 1.01, 0.91], contraste: 1.2, sat: 0.96, violet: 0.4, vert: 0.2, ombres: [0.7, 0.98, 1.28], lumieres: [1.18, 1.02, 0.74], vignette: 0.55, brume: 0x14121a, densite: 0.011 },
   terrasse: { expo: 0.48, balance: [0.94, 1.0, 1.06], contraste: 1.24, sat: 0.9, violet: 0.7, vert: 0.5, ombres: [0.6, 0.95, 1.46], lumieres: [1.18, 1.02, 0.76], vignette: 0.5, brume: 0x16263c, densite: 0.012 },
   foret: { expo: 0.5, balance: [0.92, 1.0, 1.07], contraste: 1.24, sat: 0.86, violet: 0.75, vert: 0.6, ombres: [0.58, 0.95, 1.5], lumieres: [1.16, 1.02, 0.78], vignette: 0.55, brume: 0x16263c, densite: 0.017 },
+  // les nuits du Livre des Défis
+  brouillard: { expo: 0.42, balance: [1.0, 1.02, 0.98], contraste: 1.12, sat: 0.62, violet: 0.9, vert: 0.6, ombres: [0.8, 1.0, 1.14], lumieres: [1.2, 1.02, 0.7], vignette: 0.6, brume: 0x2b2f33, densite: 0.05 },
+  sanguin: { expo: 0.55, balance: [1.04, 0.98, 0.94], contraste: 1.3, sat: 0.95, violet: 0.7, vert: 0.7, ombres: [0.86, 0.94, 1.2], lumieres: [1.24, 0.98, 0.7], vignette: 0.66, brume: 0x120c10, densite: 0.014 },
+  ecarlate: { expo: 0.6, balance: [1.35, 0.7, 0.66], contraste: 1.35, sat: 1.1, violet: 0.4, vert: 0.9, ombres: [1.5, 0.7, 0.76], lumieres: [1.36, 0.86, 0.62], vignette: 0.6, brume: 0x300408, densite: 0.014 },
+  orage: { expo: 0.5, balance: [0.86, 1.0, 1.12], contraste: 1.34, sat: 0.6, violet: 0.8, vert: 0.8, ombres: [0.62, 1.0, 1.36], lumieres: [1.02, 1.02, 0.96], vignette: 0.72, brume: 0x161e28, densite: 0.02 },
+  marche: { expo: 0.34, balance: [1.08, 0.99, 0.86], contraste: 1.2, sat: 1.08, violet: 0.4, vert: 0.3, ombres: [0.72, 0.94, 1.32], lumieres: [1.26, 1.0, 0.62], vignette: 0.56, brume: 0x1c1420, densite: 0.012 },
+  aube: { expo: 0.42, balance: [1.05, 1.0, 0.95], contraste: 1.18, sat: 1.05, violet: 0.3, vert: 0.5, ombres: [0.66, 0.92, 1.42], lumieres: [1.3, 1.02, 0.62], vignette: 0.42, brume: 0x26243e, densite: 0.007 },
+  fournaise: { expo: 0.35, balance: [1.04, 1.0, 0.92], contraste: 1.3, sat: 0.86, violet: 0.8, vert: 0.3, ombres: [0.92, 0.94, 1.1], lumieres: [1.32, 0.98, 0.56], vignette: 0.66, brume: 0x2a120a, densite: 0.024 },
+  manoir: { expo: 0.5, balance: [1.06, 1.01, 0.9], contraste: 1.18, sat: 0.98, violet: 0.5, vert: 0.3, ombres: [0.7, 0.96, 1.28], lumieres: [1.22, 1.02, 0.7], vignette: 0.52, brume: 0x12141f, densite: 0.01 },
+  nuitnoire: { expo: -0.35, balance: [0.8, 1.0, 1.24], contraste: 1.35, sat: 0.5, violet: 0.8, vert: 0.8, ombres: [0.6, 1.0, 1.44], lumieres: [0.94, 1.02, 1.08], vignette: 0.8, brume: 0x060a12, densite: 0.03 },
+  poison: { expo: 0.44, balance: [0.94, 1.08, 0.82], contraste: 1.26, sat: 0.84, violet: 0.9, vert: 0, ombres: [0.7, 1.1, 1.0], lumieres: [1.14, 1.08, 0.66], vignette: 0.62, brume: 0x1c2a14, densite: 0.03 },
+  bal: { expo: 0.78, balance: [1.08, 1.0, 0.86], contraste: 1.16, sat: 1.08, violet: 0.3, vert: 0.2, ombres: [0.78, 0.94, 1.22], lumieres: [1.26, 1.02, 0.66], vignette: 0.5, brume: 0x1c1216, densite: 0.008 },
+  neige: { expo: 0.4, balance: [0.92, 1.0, 1.08], contraste: 1.16, sat: 0.82, violet: 0.6, vert: 0.8, ombres: [0.68, 0.98, 1.34], lumieres: [1.18, 1.02, 0.78], vignette: 0.5, brume: 0x222c40, densite: 0.02 },
+  pieu: { expo: 0.42, balance: [0.86, 1.0, 1.16], contraste: 1.3, sat: 0.28, violet: 0.4, vert: 0.4, ombres: [0.74, 0.98, 1.3], lumieres: [0.98, 1.02, 1.02], vignette: 0.78, brume: 0x121a26, densite: 0.016 },
   ciel: { expo: 0.45, balance: [0.94, 1.0, 1.07], contraste: 1.24, sat: 0.94, violet: 0.65, vert: 0.6, ombres: [0.6, 0.94, 1.5], lumieres: [1.14, 1.01, 0.82], vignette: 0.45, brume: 0x182a46, densite: 0.0095 },
 };
 
@@ -52,7 +66,9 @@ const nuanceur = `
   vec3 teinter(vec3 c, vec3 t){ return c * t / dot(t, L); }
 
   void main(){
-    vec3 brut = texture2D(tDiffuse, vUv).rgb, c = brut;
+    vec3 brut = texture2D(tDiffuse, vUv).rgb;
+    if (!(dot(brut, vec3(1.)) < 1e5)) brut = vec3(0.);
+    vec3 c = brut;
     vec2 q = vUv - .5;
 
     // lumière volumétrique : quatre voisins de la demi-définition, pondérés par leur profondeur pour rester derrière les contours

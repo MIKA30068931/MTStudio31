@@ -13,6 +13,7 @@ import { SALLES, ETAGE, pieceDe, appui, marche, plafond, plein, bloque, vide, po
 import { creerDecors } from './decors.js';
 import { creerFigurants } from './figurants.js';
 import { creerLieux } from './lieux.js';
+import { creerDefis } from './defis.js';
 import { basculerRelief, relieferParNom, relieferPerso } from './relief.js';
 import { creerFaune } from './faune.js';
 import { creerChasseurs, VUE, DEMI } from './chasseurs.js';
@@ -112,7 +113,7 @@ function vue(a, b, pied = 0) { // ligne de vue dégagée (murs et piliers)
 let modeles = {};
 let vampire, chauve, comte, foret, faune, chasseurs;
 const lustres = [], vis = creerVisibilite();
-let decors, figurants, lieux;
+let decors, figurants, lieux, defi; // defi : le Livre des seize défis
 const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 32),
   new THREE.MeshBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.28, depthWrite: false }));
 halo.rotation.x = -Math.PI / 2;
@@ -155,6 +156,7 @@ function gagner(id) {
   sauver();
 }
 function blesser(n, texte) {
+  if (J.esquive > 0 || defi?.blesse(n, texte)) return;
   J.sang -= n;
   SONS.mal();
   $('voile').classList.add('rouge');
@@ -480,10 +482,12 @@ function poserCoupes() {
 
 // ------------------------------------------------------------------ actions
 function agir() {
-  if (!J.actif) return;
+  if (!J.actif || J.pause) return;
+  if (defi.passer()) return;
   if (J.chauve) { message('Reprenez forme humaine (F) pour cela.', 2); return; }
   if (J.chute > 1) return; // en pleine chute
-  J.morsure = 0.55;
+  if (!defi.E) J.morsure = 0.55;
+  if (defi.agir()) return;
   for (const d of defis) if (d.action()) return;
   if (J.dehors) {
     if (salle === 'terrasse' || mordreChasseur()) return;
@@ -516,6 +520,15 @@ function entrer() {
   cible.set(J.x, 1.6, J.z);
   message('Vous entrez dans la Grande Salle. Le couvert est mis.', 4);
 }
+/** Fondu au noir, puis réapparition ailleurs. */
+function passage([x, y, z]) {
+  $('voile').classList.add('noir');
+  setTimeout(() => $('voile').classList.remove('noir'), 600);
+  sons.jouer('souffle');
+  Object.assign(J, { x, y, z, vy: 0 });
+  recadrer();
+}
+function recadrer() { yaw = J.angle + Math.PI; pitch = 0.3; cible.set(J.x, J.y + 1.6, J.z); recul = 3.5; }
 function mordreChasseur() {
   const c = chasseurs.mordre(J);
   if (!c || c === true) return c;
@@ -525,6 +538,10 @@ function mordreChasseur() {
   SONS.morsure();
   message('Le chasseur devient la proie (+40).', 2.5);
   return true;
+}
+/** Nuit après nuit sans repos, le manteau se tache et se ternit. */
+function user(n) {
+  vampire.traverse((o) => { const m = o.isMesh && o.material; if (!m?.color || /skin|eye|visage|tete|head|hair|corps_peau/i.test(m.name + o.name)) return; m.userData.neuf ||= m.color.clone(); m.color.copy(m.userData.neuf).lerp(new THREE.Color(0x3a0a08), n * 0.2); });
 }
 function mordreAnimal() {
   const a = faune.mordre(J);
@@ -536,7 +553,8 @@ function mordreAnimal() {
   message(`${a.nom} : le sang chaud vous rend vos forces (+${a.sang}).`, 2.5);
 }
 function transformer() {
-  if (!J.actif) return;
+  if (!J.actif || J.gel || J.pause) return;
+  if (!J.chauve && !defi.permis('vol')) return;
   if (J.chauve) {
     if (!posable(J.x, J.z, J.alt)) {
       message('Impossible de se poser ici.', 1.5);
@@ -568,7 +586,7 @@ function torpeur() {
   message('Vous tombez en torpeur… et vous réveillez près de votre cercueil. Vos sceaux sont intacts.', 5);
 }
 function sauver() {
-  if (!J.actif) return;
+  if (!J.actif || defi?.E) return; // un défi ne touche pas à la partie
   const sur = !J.chauve && J.y === appui(J.x, J.z, J.y) && !bloque(J.x, J.z, 0.45, undefined, J.y) && !(J.y < 1 && dans(J, niveau.gouffre));
   if (sur) J.sol = [J.x, J.z, J.y];
   sauvegarde.ecrire(J);
@@ -600,6 +618,12 @@ addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   touches.add(e.code);
   if (e.repeat) return;
+  if (e.code === 'KeyL' || (e.code === 'Escape' && (defi?.livre.ouvert || defi?.E))) { if (defi?.livre.ouvert) defi.fermer(); else if (defi) defi.ouvrir(); return; }
+  if (defi?.livre.dialogue) { if (/^(Digit|Numpad)[1-3]$/.test(e.code)) defi.livre.repondre(+e.code.slice(-1) - 1); return; }
+  if (J.actif && defi?.E?.intro) { defi.passer(); return; }
+  if (e.code === 'KeyH') defi?.hypnose();
+  if (e.code === 'KeyV') defi?.brume();
+  if (e.code === 'KeyC' && !J.chauve) defi?.bond();
   if (e.code === 'KeyE' || (e.code === 'Space' && !J.chauve)) agir();
   if (e.code === 'KeyF') transformer();
   if (e.code === 'KeyM') couperSon(!sons.muet);
@@ -643,7 +667,9 @@ function lacher(e) {
 }
 addEventListener('pointerup', lacher);
 addEventListener('pointercancel', lacher);
-$('b-agir').addEventListener('pointerdown', (e) => { e.preventDefault(); agir(); });
+$('b-agir').addEventListener('pointerdown', (e) => { e.preventDefault(); touches.add('KeyE'); agir(); });
+for (const fin of ['pointerup', 'pointercancel', 'pointerleave']) $('b-agir').addEventListener(fin, () => touches.delete('KeyE'));
+toile.addEventListener('pointerdown', () => { if (defi?.E?.intro) defi.passer(); });
 for (const [id, code] of [['b-monter', 'Space'], ['b-descendre', 'KeyC']]) {
   $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); touches.add(code); });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(fin, () => touches.delete(code));
@@ -671,7 +697,7 @@ function commencer(reprise) {
   $('ecran').hidden = true;
   document.activeElement?.blur();
   message(reprise ? `Bon retour, Comte. Sceaux retrouvés : ${J.sceaux.size}/${ORDRE.length}.`
-    : 'Cinq sceaux vous attendent dans le château. Derrière votre cercueil, une porte mène à la forêt.', 6);
+    : 'Cinq sceaux vous attendent dans le château. Derrière votre cercueil, une porte mène à la forêt. Le Livre des Défis (L) vous attend.', 7);
 }
 $('jouer').addEventListener('click', () => {
   if (J.fini) location.reload();
@@ -697,8 +723,17 @@ function deplacer(dt) {
     if (alt < dalle) alt = Math.min(dalle, J.alt + 5 * dt);
     if (!bloque(J.x, J.z, 0.45, alt) || bloque(J.x, J.z, 0.45, J.alt)) J.alt = alt;
   }
-  const n = Math.hypot(h, v);
+  const n = J.gel ? 0 : Math.hypot(h, v);
   J.reelle = 0;
+  if (J.saut > 0) { // bond : élan droit devant, par-dessus le vide s'il y a où retomber
+    J.saut -= dt;
+    const pas = 11 * Math.min(dt, dt + J.saut), x = J.x + Math.sin(J.capSaut) * pas, z = J.z + Math.cos(J.capSaut) * pas, pied = J.franchit ? J.y + 0.3 : J.y;
+    if (!bloque(x, z, 0.4, undefined, pied) && !horsLimites(x, z) && (J.franchit || !vide(x, z, J.y))) { J.x = x; J.z = z; }
+    if (J.saut <= 0) J.franchit = false;
+    J.reelle = 6;
+    return 6;
+  }
+  if (J.derive && !J.gel) { const x = J.x + J.derive[0] * dt, z = J.z + J.derive[1] * dt; if (!bloque(x, z, 0.45, undefined, J.y)) { J.x = x; J.z = z; } }
   if (n < 0.15) { J.lance = J.vite = 0; return 0; }
   if (n > 1) { h /= n; v /= n; }
   // à pied : il part au pas, presse l'allure au bout d'une seconde, file avec Maj ; X garde la marche
@@ -706,7 +741,7 @@ function deplacer(dt) {
   J.lance = (J.lance || 0) + dt;
   const voulue = J.auPas || (manette.id !== null && n < 0.7) ? 1.8 : court ? 7.5 : J.lance < 0.9 ? 2.4 : 5;
   J.vite = Math.min(voulue, Math.max(J.vite || 1.4, 1.4) + dt * (court ? 12 : 5));
-  const vite = J.chauve ? (J.dehors ? 13 : 8.5) : J.vite, x0 = J.x, z0 = J.z;
+  const vite = J.chauve ? (J.dehors ? 13 : 8.5) : J.vite * (J.frein ?? 1), x0 = J.x, z0 = J.z;
   const dx = (h * Math.cos(yaw) + v * Math.sin(yaw)) * vite * dt;
   const dz = (-h * Math.sin(yaw) + v * Math.cos(yaw)) * vite * dt;
   const vol = J.chauve ? J.alt : undefined;
@@ -722,11 +757,15 @@ function deplacer(dt) {
 }
 
 function animerPersonnage(vitesse, dt) {
-  vampire.visible = !J.chauve;
+  vampire.visible = !J.chauve && !(J.brume > 0);
   chauve.visible = J.chauve;
   const sol = appui(J.x, J.z, J.y);
   if (J.chauve) J.y = J.alt + Math.sin(J.temps * 9) * 0.15;
-  else if (J.y > sol + 0.3 || J.vy) { // chute après le vol
+  else if (J.saut > 0 && J.franchit) { // en l'air entre deux toits
+    if (J.ySaut === undefined) J.ySaut = J.y;
+    J.y = Math.max(sol, J.ySaut + Math.sin(Math.PI * (1 - J.saut / J.sautTotal)) * 1.1);
+    J.vy = 0;
+  } else if (J.y > sol + 0.3 || J.vy) { // chute après le vol
     J.vy -= 24 * dt;
     J.y += J.vy * dt;
     if (J.y <= sol) { J.y = sol; J.vy = 0; if (sol < 1 && dans(J, niveau.gouffre)) chuter(); }
@@ -744,6 +783,7 @@ function animerPersonnage(vitesse, dt) {
     partie(chauve, 'aile_d').rotation.z = b;
     return;
   }
+  if (!(J.saut > 0)) J.ySaut = undefined;
   J.morsure = Math.max(0, (J.morsure || 0) - dt);
   J.chute = J.y - sol;
 }
@@ -774,34 +814,37 @@ function placerCamera(dt) {
   const { x: cx, z: cz } = camera.position, base = Math.max(solY(cx, cz), appui(cx, cz, J.y));
   camera.position.y = Math.max(Math.min(camera.position.y, plafond(cx, cz, Math.max(J.y, base) + 0.5) - 0.62), base + 0.5);
   camera.lookAt(cible.x - sx * 1.2, cible.y + 0.25 - monte * 0.3, cible.z - sz * 1.2);
+  defi?.cadrer(camera, dt);
   const sol = appui(J.x, J.z, J.y);
   halo.position.set(J.x, sol + (J.dehors ? 0.2 : 0.07), J.z);
   vis.maj(salle);
   for (const c of coupes) c.o.visible = c.t <= 0 && vis.vues.has(c.piece);
   for (const l of lustres) l.visible = vis.vues.has(l.userData.piece) && camera.position.distanceTo(l.position) > 2.5;
   for (const g of gardes.liste) {
-    g.o.visible = dist(g.o.position, J) < 40 && vis.vues.has('gardes');
-    if (!g.mort) g.cone.visible = g.o.visible;
+    g.o.visible = !defi?.E && dist(g.o.position, J) < 40 && vis.vues.has('gardes');
+    if (!g.mort || defi?.E) g.cone.visible = g.o.visible;
   }
   aura.position.set(J.x, J.y + 3, J.z + 0.5);
   tFeux -= dt;
   if (tFeux <= 0) {
     tFeux = 0.25;
+    const L = defi?.foyer || J;
     // les plus proches, sans se marcher dessus : deux feux voisins n'éclairent qu'un coin
     const tous = [...niveau.torches].sort((a, b) =>
-      Math.hypot(a[0] - J.x, (a[1] - 1.6 - J.y) * 1.6, a[2] - J.z) - Math.hypot(b[0] - J.x, (b[1] - 1.6 - J.y) * 1.6, b[2] - J.z));
+      Math.hypot(a[0] - L.x, (a[1] - 1.6 - L.y) * 1.6, a[2] - L.z) - Math.hypot(b[0] - L.x, (b[1] - 1.6 - L.y) * 1.6, b[2] - L.z));
     const proches = [], ecart = salle === 'hall' ? 4 : 2.2;
     for (const t of tous) if (proches.length < 8 && proches.every((q) => Math.hypot(q[0] - t[0], q[1] - t[1], q[2] - t[2]) > ecart)) proches.push(t);
     feux.forEach((f, i) => f.position.set(...proches[i]));
-    dFeu = Math.hypot(proches[0][0] - J.x, proches[0][1] - 1.6 - J.y, proches[0][2] - J.z);
+    dFeu = Math.hypot(proches[0][0] - L.x, proches[0][1] - 1.6 - L.y, proches[0][2] - L.z);
   }
   // en forêt, les torches des chasseurs prennent quelques-unes de ces lumières
-  if (J.dehors) chasseurs.liste.forEach((c, i) => { if (!c.mort && Math.hypot(c.x - J.x, c.z - J.z) < 60) feux[7 - i].position.copy(c.feu); });
+  if (defi?.E) figurants.liste.filter((c) => c.flambeau && !c.mort && !c.eteint && Math.hypot(c.x - J.x, c.z - J.z) < 22).sort((a, c) => dist(a, J) - dist(c, J)).slice(0, 4).forEach((c, i) => { feux[7 - i].position.copy(c.feu); });
+  else if (J.dehors) chasseurs.liste.forEach((c, i) => { if (!c.mort && Math.hypot(c.x - J.x, c.z - J.z) < 60) feux[7 - i].position.copy(c.feu); });
   const air = ambiance3d.volumes.u;
   feux.forEach((f, i) => {
     f.intensity = 22 + Math.sin(J.temps * 11 + i * 2.1) * 3 + rand(-1.5, 1.5);
     // halo dans l'air : seulement pour les torches en vue, car il traverserait les murs
-    const p = air.feux.value[i], porteur = J.dehors && f.position.equals(chasseurs?.liste[7 - i]?.feu || p) && chasseurs.liste[7 - i];
+    const p = air.feux.value[i], porteur = J.dehors && !defi?.E && f.position.equals(chasseurs?.liste[7 - i]?.feu || p) && chasseurs.liste[7 - i];
     const flamme = porteur ? porteur.flamme.position : f.position, saut = p.distanceTo(flamme) > 1.5;
     if (saut) { air.forces.value[i] = 0; f.userData.vu = undefined; }
     p.copy(flamme);
@@ -816,6 +859,14 @@ function placerCamera(dt) {
 }
 
 const carte = $('carte').getContext('2d');
+function carteFigurants(X, Y, s) { // qui est là pendant un défi, et où il regarde
+  for (const f of figurants.liste) if (!f.mort && Math.abs(f.y - J.y) < 3) {
+    const x = X(f.x), y = Y(f.z), a = Math.PI / 2 - f.cap;
+    if (f.cone?.visible) { carte.fillStyle = f.soupcon > 0.3 ? 'rgba(255,60,40,.4)' : 'rgba(255,190,60,.3)'; carte.beginPath(); carte.moveTo(x, y); carte.arc(x, y, f.vue * s, a - (f.demi || 0.6), a + (f.demi || 0.6)); carte.fill(); }
+    carte.fillStyle = f.marque ? `#${new THREE.Color(f.marque).getHexString()}` : f.cone ? '#ffb040' : '#9a9aa8';
+    carte.fillRect(x - 2, y - 2, 4, 4);
+  }
+}
 function carteForet() { // carte centrée sur le vampire
   const s = 1.3, X = (x) => 93 + (x - J.x) * s, Y = (z) => 75 + (z - J.z) * s;
   carte.fillStyle = '#121a14';
@@ -828,17 +879,20 @@ function carteForet() { // carte centrée sur le vampire
     const [x0, z0, x1, z1] = m.rect;
     carte.fillRect(X(x0), Y(z0), Math.max(1.5, (x1 - x0) * s), Math.max(1.5, (z1 - z0) * s));
   }
-  for (const a of faune.liste) if (!a.mort) {
+  if (!defi.E) for (const a of faune.liste) if (!a.mort) {
     carte.fillStyle = a.meute?.etat === 'chasse' ? '#ff4030' : a.meute ? '#b9a6ff' : a.fuite > 0 ? '#ffd060' : '#7fe08a';
     carte.beginPath(); carte.arc(X(a.x), Y(a.z), 2.4, 0, 7); carte.fill();
   }
-  for (const c of chasseurs.liste) if (!c.mort) {
+  if (!defi.E) for (const c of chasseurs.liste) if (!c.mort) {
     const a = Math.PI / 2 - c.cap, x = X(c.x), y = Y(c.z), chasse = c.etat === 'poursuite';
     carte.fillStyle = chasse ? 'rgba(255,60,40,.4)' : 'rgba(255,190,60,.35)';
     carte.beginPath(); carte.moveTo(x, y); carte.arc(x, y, VUE * s, a - DEMI, a + DEMI); carte.fill();
     carte.fillStyle = chasse ? '#ff4030' : '#ffb040';
     carte.fillRect(x - 2.5, y - 2.5, 5, 5);
   }
+  carte.fillStyle = '#8a7a6a';
+  for (const l of lieux.sites) for (const o of l.rects) if (o.h > 2.6 && !o.b) carte.fillRect(X(o.r[0]), Y(o.r[1]), Math.max(1.2, (o.r[2] - o.r[0]) * s), Math.max(1.2, (o.r[3] - o.r[1]) * s));
+  carteFigurants(X, Y, s);
   carte.save();
   carte.translate(93, 75);
   carte.rotate(-J.angle);
@@ -872,7 +926,8 @@ function dessinerCarte() {
   carte.beginPath();
   carte.arc(X(J.x), Y(J.z), 3.5, 0, 7);
   carte.fill();
-  for (const g of gardes.liste) if (!g.mort && !haut) {
+  carteFigurants(X, Y, s);
+  if (!defi.E) for (const g of gardes.liste) if (!g.mort && !haut) {
     const p = g.o.position, a = Math.PI / 2 - g.angle;
     carte.fillStyle = 'rgba(255,190,60,.35)';
     carte.beginPath();
@@ -899,7 +954,7 @@ function adapter(t) {
 
 let dernier = performance.now(), tSauve = 5;
 function simuler(dt) {
-  if (J.actif) {
+  if (J.actif && !J.pause) {
     J.temps += dt;
     const vitesse = deplacer(dt);
     const s = pieceDe(J.x, J.y, J.z) || (J.y > 6.2 ? 'ciel' : 'foret'), plein_air = s in DEHORS || s === 'terrasse';
@@ -909,12 +964,13 @@ function simuler(dt) {
       J.dehors = plein_air;
       majSceaux();
       $('lieu').textContent = (SALLES[s] || DEHORS[s]).nom;
-      if (s === 'foret' && !J.foretVue) { J.foretVue = true; message(DEHORS.foret.texte, 7); }
+      if (!defi.E && s === 'foret' && !J.foretVue) { J.foretVue = true; message(DEHORS.foret.texte, 7); }
       const d = ORDRE.find((id) => DEFIS[id].salle === s);
-      if (d && !J.sceaux.has(d)) message(`${DEFIS[d].nom} — ${DEFIS[d].texte}`, 5);
+      if (defi.E) { /* le défi parle déjà */ } else if (d && !J.sceaux.has(d)) message(`${DEFIS[d].nom} — ${DEFIS[d].texte}`, 5);
       else if (SALLES[s]?.texte && !(J.vues ||= new Set()).has(s)) { J.vues.add(s); message(SALLES[s].texte, 5); }
     }
-    for (const d of defis) d.maj(dt);
+    if (!defi.E) for (const d of defis) d.maj(dt);
+    defi.maj(dt, vitesse);
     decors.maj(dt);
     for (const c of coupes) {
       c.t -= dt;
@@ -923,12 +979,11 @@ function simuler(dt) {
     if (J.chauve) {
       J.sang -= (J.dehors ? 1.5 : 4.5) * dt;
       if (J.sang < 1 && posable(J.x, J.z, J.alt)) transformer();
-    } else if (J.sang < 35) J.sang += dt; // lente régénération quand on est faible
-    if (J.sang <= 0) torpeur();
+    } else if (J.sang < 35 && !defi.E) J.sang += dt; // lente régénération quand on est faible
+    if (J.sang <= 0 && !defi.mort()) torpeur();
     animerPersonnage(vitesse, dt);
-    faune.maj(dt, J, vitesse);
-    chasseurs.maj(dt, J, vitesse);
-    const traque = chasseurs.poursuite, meute = faune.chasse;
+    if (!defi.E) { faune.maj(dt, J, vitesse); chasseurs.maj(dt, J, vitesse); }
+    const traque = !defi.E && chasseurs.poursuite, meute = !defi.E && faune.chasse;
     J.peril = traque || meute;
     sons.maj(dt, J, { vitesse, pas: comte.demarche.pas, yaw, feu: Math.min(dFeu, ...(J.dehors ? chasseurs.liste.map((c) => (c.mort ? 99 : dist(c, J) + 1)) : [])), poursuite: traque || meute });
     tSauve -= dt;
@@ -939,7 +994,7 @@ function simuler(dt) {
     $('jauge').style.width = `${Math.max(0, J.sang)}%`;
     $('pv').textContent = Math.max(0, Math.round(J.sang));
     $('compte').textContent = `${J.sceaux.size}/${ORDRE.length}`;
-    $('info').textContent = defis.map((d) => d.info()).find(Boolean) || 
+    $('info').textContent = defi.E ? '' : defis.map((d) => d.info()).find(Boolean) || 
       (J.dehors ? (traque ? 'Un chasseur vous traque !' : meute ? 'La meute vous encercle !' : `Proies mordues : ${J.proies}`) : '');
     dessinerCarte();
   }
@@ -952,9 +1007,10 @@ function simuler(dt) {
   }
 }
 function boucle(maintenant) {
-  const dt = Math.min(0.05, (maintenant - dernier) / 1000);
+  const reel = Math.min(0.05, (maintenant - dernier) / 1000), dt = J.pause ? 0 : reel * (defi?.ralenti ?? 1);
   dernier = maintenant;
   simuler(dt);
+  defi?.horloge(reel);
   placerCamera(dt);
   halo.visible = J.actif && !J.chauve;
   if (foret) foret.maj(dt, J.actif || J.fini, camera.position, J.dehors);
@@ -1042,6 +1098,10 @@ async function demarrer() {
   });
   figurants = creerFigurants(scene, chasseurs.modele);
   lieux = creerLieux(scene, niveau);
+  defi = creerDefis({
+    scene, camera, J, figurants, sons, SONS, message, eclat, vue, touches, chasseurs, faune, blesser, transformer, sauver, recadrer, passage, solY, pieceDe, niveau, rat: () => comte.rat(),
+    absents(oui) { faune.calme = chasseurs.calme = chasseurs.absent = oui; faune.oublier(); chasseurs.oublier(); faune.groupe.visible = chasseurs.groupe.visible = !oui; chapelle.rayons.forEach((r) => { r.g.visible = false; }); chapelle.relique.visible = false; ambiance3d.etalonnage.lieu = null; if (oui) cave.vider(); else { biblio.manche = 0; } user(J.usure || 0); },
+  });
   ambiance3d.caches.sol.push(foret.groupe, faune.groupe, chasseurs.groupe);
   biblio.init();
   gardes.init();
@@ -1056,7 +1116,7 @@ async function demarrer() {
     $('nouvelle').hidden = false;
   } else $('jouer').textContent = 'Entrer dans le château';
   // accès pour les tests automatiques
-  window.__jeu = { figurants, lieux, animer: comte.animer, scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, appui, plafond, plein, vide, posable, pieceDe, vis, SALLES, lieu: () => salle, faune, chasseurs, sons, sauver, blesser, solY, avancer: (t) => { for (let i = 0; i < t * 30; i++) simuler(1 / 30); }, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
+  window.__jeu = { THREE, get defi() { return defi; }, get yaw() { return yaw; }, figurants, lieux, animer: comte.animer, scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, appui, plafond, plein, vide, posable, pieceDe, vis, SALLES, lieu: () => salle, faune, chasseurs, sons, sauver, blesser, solY, avancer: (t) => { for (let i = 0; i < t * 30; i++) { simuler(1 / 30); defi.horloge(1 / 30); figurants.maj(1 / 30, camera); } }, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
   requestAnimationFrame(boucle);
   // le pelage se prépare pendant que l'écran titre est affiché
   setTimeout(() => { for (const g of [faune.groupe, chasseurs.groupe]) rendu.compileAsync(g, camera, scene).catch(() => {}); }, 400);

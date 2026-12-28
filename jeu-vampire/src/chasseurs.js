@@ -147,7 +147,7 @@ export function creerChasseurs(scene, gltf, mouvements, { interdit, bloque, vue,
       return c;
     },
     maj(dt, J, vitesse) {
-      groupe.visible = J.dehors && !this.calme;
+      groupe.visible = J.dehors && !this.absent;
       treve -= dt;
       const haut = J.y - solY(J.x, J.z);
       for (const c of liste) {

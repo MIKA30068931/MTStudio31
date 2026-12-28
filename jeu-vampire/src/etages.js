@@ -49,6 +49,13 @@ const lieux = [], RIEN = { rects: [], dalles: [] };
 export const ajouterLieu = (zone, r, d) => lieux.push({ zone, rects: r, dalles: d });
 const ici = (x, z) => (x > -33 && x < 33 && z < 24 && z > -90 ? CHATEAU : lieux.find((l) => dedans(x, z, l.zone, 2)) || RIEN);
 const CHATEAU = { rects, dalles };
+/** Volumes posés le temps d'un défi ; renvoie de quoi les ôter. */
+export function ajouterVolumes(r = [], d = []) {
+  const [a, b, c, e] = (r[0] || d[0]).r, lieu = ici((a + c) / 2, (b + e) / 2);
+  lieu.rects.push(...r); lieu.dalles.push(...d);
+  return () => { for (const o of r) { const i = lieu.rects.indexOf(o); if (i >= 0) lieu.rects.splice(i, 1); } for (const o of d) { const i = lieu.dalles.indexOf(o); if (i >= 0) lieu.dalles.splice(i, 1); } };
+}
+export const fantome = { actif: () => false }; // changé en brume, le Comte passe entre les pieux
 
 /** Le sol sous les pieds pour qui se tient à la hauteur y (marches de moins de 60 cm comprises). */
 export function appui(x, z, y = 0) {
@@ -89,7 +96,8 @@ export function bloque(x, z, rayon, vol, pied = 0) {
   if (typeof vol === 'number') return plein(x, z, rayon, vol) || tronc(x, z, rayon, vol);
   if (vol) return rects.some((o) => o.mur && o.b < pied + 1.5 && o.h > pied + 1.5 && touche(x, z, o.r, rayon));
   if (rayon > 0.1 && pied < 3 && eau(x, z)) return true; // l'eau arrête le pas, pas le regard
-  for (const o of rects) if (o.b < pied + 1.6 && o.h > pied + 0.45 && touche(x, z, o.r, rayon)) return true;
+  const brume = fantome.actif();
+  for (const o of rects) if (!(brume && o.fente) && o.b < pied + 1.6 && o.h > pied + 0.45 && touche(x, z, o.r, rayon)) return true;
   for (const v of volees) {
     if (!dedans(x, z, v.r, rayon * 0.7)) continue;
     const zz = Math.max(v.haut, Math.min(v.bas, z)), h = rampe(v, zz);

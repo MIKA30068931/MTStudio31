@@ -26,3 +26,10 @@ export const sauvegarde = {
   get muet() { return lire(SON) === '1'; },
   set muet(oui) { ecrire(SON, oui ? '1' : '0'); },
 };
+
+// Les marques du Livre des Défis, gardées à part de la partie en cours.
+const MARQUES = 'glencairn.marques';
+export const marques = {
+  lire(connus) { try { return new Set(JSON.parse(lire(MARQUES)).filter((m) => connus.includes(m))); } catch { return new Set(); } },
+  ecrire: (m) => ecrire(MARQUES, JSON.stringify([...m])),
+};

@@ -12,7 +12,7 @@ export const PUITS = { x: 70, z: 54 }, FEU_CAMP = { x: -74, z: 63 };
 export const GRILLES = [[58.6, 52.4], [82, 56], [70.4, 65.4], [61, 45], [80, 45.4]]; // bouches d'égout du village
 export const HERBES = [[-85.5, 53, 2.2], [-85, 72, 2.4], [-63.5, 72.5, 2.4], [-70, 52, 2.2], [-63, 53.5, 2]]; // on s'y cache
 
-const COULEURS = { platre: 0x8f8470, chaume: 0x5d4d30, toile_r: 0x7c1a18, toile_e: 0x9b9078, toile_t: 0x6a6148, fenetre: 0xffa850, lanterne_r: 0xff3a1c, lanterne_j: 0xffb04a, etal: 0x8a3018, herbe: 0x3d4a24, boue: 0x2c2218 };
+const COULEURS = { dalle1: 0x57524f, taille1: 0x6e6864, pierre: 0x77706c, platre: 0x8f8470, chaume: 0x5d4d30, toile_r: 0x7c1a18, toile_e: 0x9b9078, toile_t: 0x6a6148, fenetre: 0xffa850, lanterne_r: 0xff3a1c, lanterne_j: 0xffb04a, etal: 0x8a3018, herbe: 0x3d4a24, boue: 0x2c2218 };
 
 function chantier(scene, zone) {
   const lots = {}, rects = [], dalles = [], feux = [], torches = [];
@@ -42,7 +42,7 @@ function chantier(scene, zone) {
       if (feux.length) groupe.add(creerFlammes(feux));
       scene.add(groupe);
       ajouterLieu(zone, rects, dalles);
-      return { groupe, torches, zone };
+      return { groupe, torches, zone, rects };
     },
   };
   return api;
@@ -151,7 +151,7 @@ function camp(scene) {
     c.poser('toile_t', new THREE.ConeGeometry(2, 1.1, 4).rotateY(0.785), x, 5.4, z); c.solide(x, z, 2.2, 2.2, 3.4); c.dalles.push({ r: [x - 1.25, z - 1.25, x + 1.25, z + 1.25], b: 3.5, h: 3.67 }); c.feu(x, 4.5, z + 1.2, 0.4);
   }
   const n = 104; // palissade ovale, avec l'entrée à l'est et une brèche basse à l'ouest
-  for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = -74 + Math.cos(a) * 13.6, z = 63 + Math.sin(a) * 12.6; if (Math.abs(Math.sin(a)) < 0.17 && Math.cos(a) > 0 || i > 50 && i < 54) continue; const h = 2.4 + 0.3 * Math.sin(i * 5.1); c.tube('bois', 0.03, 0.18, h, x, h / 2 - 0.15, z, 5); c.rects.push({ r: [x - 0.45, z - 0.45, x + 0.45, z + 0.45], b: 0, h: 2.3, mur: false }); }
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = -74 + Math.cos(a) * 13.6, z = 63 + Math.sin(a) * 12.6; if (Math.abs(Math.sin(a)) < 0.17 && Math.cos(a) > 0 || i > 50 && i < 54) continue; const h = 2.4 + 0.3 * Math.sin(i * 5.1); c.tube('bois', 0.03, 0.18, h, x, h / 2 - 0.15, z, 5); c.rects.push({ r: [x - 0.45, z - 0.45, x + 0.45, z + 0.45], b: 0, h: 2.3, mur: false, fente: true }); }
   for (const [x, z] of [[-79, 60.5], [-70, 58.6], [-68.6, 66.2], [-79.6, 65.8]]) { c.boite('bois', 0.9, 0.8, 0.9, x, 0.35, z, x); c.boite('bois_fonce', 0.95, 0.08, 0.95, x, 0.4, z, x); c.solide(x, z, 1.1, 1.1, 0.8); }
   for (const [x, z] of [[-77.6, 57.2], [-70.4, 69.4]]) { for (const s of [-0.7, 0.7]) c.tube('bois_fonce', 0.05, 0.05, 1.3, x + s, 0.6, z, 6); c.boite('bois_fonce', 1.6, 0.07, 0.07, x, 1.1, z); for (let i = 0; i < 4; i++) c.tube('fer', 0.012, 0.02, 1.7, x - 0.5 + i * 0.33, 0.85, z + 0.12, 5, 0.12); c.solide(x, z, 1.7, 0.5, 1.2); }
   for (const [x, z, r] of HERBES) for (let i = 0; i < 90; i++) { const a = i * 2.4, d = r * Math.sqrt(i / 90), h = 0.8 + 0.5 * Math.abs(Math.sin(i * 3.7)); c.poser('herbe', new THREE.PlaneGeometry(0.09, h).translate(0, h / 2, 0).rotateX(0.18 * Math.sin(i)), x + Math.cos(a) * d, solY(x, z) - 0.05, z + Math.sin(a) * d, a); }

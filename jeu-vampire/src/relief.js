@@ -6,6 +6,13 @@ import * as THREE from 'three';
 
 const FORCE = { value: 1 };
 
+// Une normale nulle (triangle vu par la tranche) vaut « pas un nombre », et la lueur l'étalerait à toute l'image : on la redresse.
+{
+  const C = THREE.ShaderChunk, droite = '\nif (!(dot(normal, normal) > .1)) normal = vec3(0., 0., 1.);\n';
+  C.normal_fragment_begin = C.normal_fragment_begin.replace('vec3 nonPerturbedNormal = normal;', `${droite}vec3 nonPerturbedNormal = normal;`);
+  for (const k of ['lights_physical_fragment', 'lights_lambert_fragment', 'lights_phong_fragment']) C[k] = droite + C[k];
+}
+
 /** Hauteurs (0..1) → carte de normales ; boucle sur les bords si motif répété. */
 function carte(h, l, H, force, boucle) {
   const d = new Uint8Array(l * H * 4);

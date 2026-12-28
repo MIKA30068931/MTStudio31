@@ -88,6 +88,7 @@ let matCorps, matAccessoire;
 const moules = new Map(), armes = new Map();
 /** Prépare une fois le corps commun : les vêtements fondus en un seul maillage, colorés par sommet. */
 export function creerFigurants(scene, modele) {
+  modele.scene.traverse((o) => { if (o.isSkinnedMesh) o.geometry.boundingSphere ||= new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6); });
   matCorps ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
   matAccessoire ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, side: THREE.DoubleSide });
   const lot = [], zones = [];
@@ -242,6 +243,12 @@ export function creerFigurants(scene, modele) {
   }
   return {
     liste, creer, retirer, aller, patrouiller, maj, ROLES,
+    /** Vision sanguine : la foule en gris, les sangs nobles en or écarlate. */
+    teindre(f, mode) {
+      const gris = mode === 'gris';
+      f.o.traverse((c) => { if (!c.isMesh) return; c.material = c.material.clone(); if (gris) { c.material.vertexColors = false; c.material.map = null; c.material.color?.set(0x4a4c52); } else { c.material.emissive?.set(0x9a3408); c.material.emissiveIntensity = 0.55; } });
+      if (f.arme) { f.arme.material = f.arme.material.clone(); if (gris) { f.arme.material.vertexColors = false; f.arme.material.color.set(0x55575e); } }
+    },
     vider() { while (liste.length) retirer(liste[liste.length - 1]); },
     tuer(f) { f.mort = true; f.marque = null; f.perso.jouer('Death', 1.25, true); },
   };

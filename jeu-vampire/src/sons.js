@@ -100,6 +100,7 @@ export function creerSons() {
     b.suite = t + fin;
   }
 
+  let pupitre = null, archets = null;
   const api = {
     /** À appeler depuis un geste de l'utilisateur. */
     demarrer() {
@@ -195,6 +196,24 @@ export function creerSons() {
         else if (r < 0.5) api.jouer('tonnerre', { vol: 0.5, vitesse: 0.7 });
         else if (r < 0.7) api.jouer('loup', { ...ou, vol: 0.4 });
       }
+    },
+ /** Petit orchestre joué par le code : 'valse' pour le bal, 'marche' pour le marché, rien pour se taire. */
+    orchestre(air) {
+      clearInterval(pupitre); pupitre = null;
+      archets?.gain.setTargetAtTime(0, ctx.currentTime, 0.4); archets = null;
+      if (!ctx || !air) return;
+      const sortie = archets = gain(air === 'valse' ? 0.16 : 0.11, maitre), pas = air === 'valse' ? 0.36 : 0.27, sol = (n) => 220 * 2 ** (n / 12);
+      const rev = ctx.createGain(); rev.gain.value = 0.7; sortie.connect(rev).connect(effets);
+      const ACCORDS = air === 'valse' ? [[0, 3, 7], [0, 3, 7], [5, 8, 12], [0, 3, 7], [7, 11, 14], [7, 11, 14], [0, 3, 7], [-5, -1, 2]] : [[0, 3, 7], [-2, 2, 5], [0, 3, 7], [-5, -1, 2]];
+      const CHANT = air === 'valse' ? [[12, 2], [15, 1], [19, 3], [17, 2], [15, 1], [12, 3], [14, 2], [17, 1], [14, 2], [11, 1], [12, 3], [7, 3]] : [[12, 1], [14, 1], [15, 1], [12, 1], [14, .5], [12, .5], [10, 1], [7, 2], [12, 1], [15, 1], [19, 1], [17, 1], [15, .5], [14, .5], [12, 1], [12, 2]];
+      const note = (f, t, d, type, v) => { const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter(); o.type = type; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = 1700; const doux = type === 'sawtooth' ? 0.09 : 0.008; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + doux); g.gain.setTargetAtTime(0, t + d * 0.7, type === 'sawtooth' ? 0.12 : 0.09); if (type === 'sawtooth') { const w = ctx.createOscillator(), p = ctx.createGain(); w.frequency.value = 5.4; p.gain.value = f * 0.006; w.connect(p).connect(o.frequency); w.start(t); w.stop(t + d + 0.6); } o.connect(l).connect(g).connect(sortie); o.start(t); o.stop(t + d + 0.7); };
+      let t = ctx.currentTime + 0.1, tc = t, i = 0, k = 0;
+      const temps = air === 'valse' ? 3 : 4;
+      const jouer = () => {
+        while (t < ctx.currentTime + 1.2) { const a = ACCORDS[Math.floor(i / temps) % ACCORDS.length]; if (i % temps === 0) note(sol(a[0] - 12), t, pas, 'triangle', 0.9); else for (const n of a) note(sol(n), t, pas * 0.5, 'triangle', 0.26); if (air === 'marche' && i % 2) note(sol(a[2] + 12), t + pas / 2, 0.08, 'square', 0.1); t += pas; i++; }
+        while (tc < ctx.currentTime + 1.2) { const [n, d] = CHANT[k++ % CHANT.length]; note(sol(n + (Math.floor(k / CHANT.length) % 2 ? 0 : 12)), tc, d * pas, air === 'valse' ? 'sawtooth' : 'triangle', air === 'valse' ? 0.34 : 0.7); tc += d * pas; }
+      };
+      jouer(); pupitre = setInterval(jouer, 400);
     },
     etat: () => ({ actif: ctx?.state, charges: Object.keys(tampons).length, total: Object.keys(FICHIERS).length, niveaux: Object.fromEntries(Object.values(boucles).map((b) => [b.nom, +b.niveau.toFixed(2)])) }),
   };

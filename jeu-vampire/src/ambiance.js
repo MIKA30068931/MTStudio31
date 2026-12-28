@@ -85,9 +85,9 @@ const MATIERES = {
   // relief seul, la couleur reste celle du modèle
   tartan_bleu: ['toile', 0.22], tartan_vert: ['toile', 0.22], tartan_or: ['toile', 0.22], velours: ['velours', 0.7],
   tapis: ['velours', 0.35], tenture: ['velours', 0.5], bronze: ['metal', 0.3], galon: ['toile', 0.12],
-  bois_parquet: ['bois', 2.2], drap: ['velours', 0.8], cuivre: ['metal', 0.4], paille: ['poil', 0.5], marbre_noir: ['velours', 1.6],
+  bois_parquet: ['bois', 2.2], drap: ['velours', 0.8], cuivre: ['metal', 0.4], paille: ['poil', 0.5], marbre_noir: ['velours', 0.5],
   chaume: ['poil', 0.6], platre: ['velours', 1.4], toile_r: ['toile', 0.3], toile_e: ['toile', 0.3], toile_t: ['toile', 0.4], etal: ['toile', 0.3],
-  fourrure: ['poil', 0.4], fer: ['metal', 0.35], or: ['metal', 0.3], reseau: ['metal', 0.6],
+  fourrure: ['poil', 0.4], fer: ['metal', 0.35], or: ['metal', 0.14], reseau: ['metal', 0.6],
 };
 
 export function texturer(o) {
@@ -203,6 +203,8 @@ export function creerAmbiance(rendu, scene, camera, leger) {
   if (leger) volumes.finesse = 0.33;
   compo.addPass(volumes);
   const lueur = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.55, 0.5, 0.82);
+  // un pixel invalide ne doit jamais entrer dans la lueur
+  lueur.materialHighPassFilter.fragmentShader = lueur.materialHighPassFilter.fragmentShader.replace(/vec4 texel = texture2D\( tDiffuse, vUv \);/, '$& if (!(dot(texel.rgb, vec3(1.)) < 1e4)) texel = vec4(0.);');
   compo.addPass(lueur);
   const etalonnage = new Etalonnage(rendu);
   compo.addPass(etalonnage);
@@ -211,6 +213,7 @@ export function creerAmbiance(rendu, scene, camera, leger) {
   etalonnage.u.tVolume.value = volumes.cible.texture;
   etalonnage.u.projInv.value = camera.projectionMatrixInverse;
   const soleil = new THREE.Vector3(), JOUR = new THREE.Vector3(12, 26, 14), VERRIERES = new THREE.Vector3(6, 17, 20), NUIT = new THREE.Vector3(-9, 29, -21);
+  const LEVANT = new THREE.Vector3(), DORE = new THREE.Color(0xffa860), CIELJOUR = new THREE.Color(0xffc9a0), HORIZON = new THREE.Color(0xc87848);
   const LUNES = [0xa9a4ff, 0xb4ccff].map((c) => new THREE.Color(c)), VOUTES = [0x7d78d0, 0x6f8fc8].map((c) => new THREE.Color(c));
 
   let heros, parvis, clair = 0;
@@ -227,7 +230,7 @@ export function creerAmbiance(rendu, scene, camera, leger) {
   scene.add(braises);
 
   return {
-    etalonnage, volumes, miroir,
+    compo, etalonnage, volumes, miroir,
     eau: null, // surface du loch : { hauteur, sphere }, posée par la forêt
     autresPieces: () => [],
     caches: { sol: [], eau: [] }, // ce qui n'a pas besoin d'apparaître dans chaque reflet
@@ -310,6 +313,7 @@ export function creerAmbiance(rendu, scene, camera, leger) {
       // en forêt la lumière vient de la lune que l'on voit, au nord : contre-jour et rayons entre les arbres
       // dans la Grande Salle elle entre plus bas, par les trois verrières du sud, et tombe sur la table
       soleil.lerpVectors(lieu === 'hall' && !titre ? VERRIERES : JOUR, NUIT, clair);
+      if (J.aube > 0 && !titre) soleil.lerp(LEVANT.set(30, 5 + J.aube * 14, -2), Math.min(1, J.aube * 3));
       lune.position.set(x + soleil.x, y + soleil.y, z + soleil.z);
       voute.intensity = (titre ? 0.95 : 1.25) + clair * 1.2; // sous les plafonds, la lune ne donne plus que par les fenêtres
       const close = !titre && !J.dehors && lieu !== 'hall' && lieu !== 'cour'; // pièce fermée : ni lune ni ombres à calculer
@@ -319,6 +323,8 @@ export function creerAmbiance(rendu, scene, camera, leger) {
       const froid = clair * etalonnage.u.force.value;
       lune.color.lerpColors(LUNES[0], LUNES[1], froid);
       voute.color.lerpColors(VOUTES[0], VOUTES[1], froid);
+      if (J.aube > 0 && !titre) { lune.color.lerp(DORE, Math.min(1, J.aube * 2.5)); lune.intensity += J.aube * 2.2; voute.color.lerp(CIELJOUR, J.aube * 0.8); voute.intensity += J.aube * 1.1; }
+      if (J.foudre > 0) { J.foudre = Math.max(0, J.foudre - dt * 3.2); voute.intensity += J.foudre * (J.foudre > 0.7 || J.foudre < 0.4 ? 7 : 1.5); }
       if (parvis) parvis.visible = titre;
       braises.material.color.set(J.dehors ? 0xb8ffa0 : 0xff5a3c); // lucioles dans la forêt
       if (heros) {
@@ -341,7 +347,8 @@ export function creerAmbiance(rendu, scene, camera, leger) {
       braises.position.set(x, titre ? 0 : J.y, z);
       J.eclair = Math.max(0, (J.eclair || 0) - dt * 2.2);
       etalonnage.maj(dt, titre ? { lieu: 'titre', danger: 0, faiblesse: 0, eclair: 0 }
-        : { lieu, danger: J.peril ? 1 : 0, faiblesse: Math.min(1, Math.max(0, (32 - J.sang) / 26)), eclair: J.eclair }, scene.fog);
+        : { lieu: J.look || lieu, danger: J.peril ? 1 : 0, faiblesse: Math.min(1, Math.max(0, (32 - J.sang) / 26)), eclair: J.eclair }, scene.fog);
+      if (J.aube > 0 && !titre) scene.fog.color.lerp(HORIZON, J.aube * 0.75);
       const f = etalonnage.u.force.value;
       if (titre) soleil.set(0, 9.5, PARVIS - 30); else soleil.copy(LUNE).multiplyScalar(300).add(camera.position);
       volumes.maj(dt, { lune: f * (titre ? 0.2 : 0.2 + clair * 0.15), brume: 0.02, sol: titre || J.chauve ? 0 : J.y, // vue du ciel, la brume reste au sol
