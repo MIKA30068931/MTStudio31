@@ -23,6 +23,7 @@ puis ouvrir http://localhost:8000. Pour le mettre en ligne, copier le dossier `j
 | M | son |
 | N | fin de journée / nuit |
 | P | qualité graphique : légère, haute, ultra, cinéma |
+| L | ambiance des couleurs : Riviera, Naturel, Orage électrique, Pellicule (`?ambiance=0` à `3`) |
 
 Le jeu démarre en « cinéma » (« haute » sur téléphone) et baisse seul la qualité si la machine ne suit pas.
 Pour l'imposer : `?qualite=cinema`, `ultra`, `haute` ou `?leger` dans l'adresse ; `?nuit` démarre de nuit.
@@ -40,6 +41,7 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
 - `blender/personnages.py` et `blender/fusionner.py` : fiches des huit personnages, puis fusion en un seul maillage léger. Le mode d'emploi est en tête de chaque fichier.
 - `personnages.js` : personnes animées (marche, course, volant, foule), matériau peau / cheveux / tissu.
 - `cinematique.js` : scène d'avant-course (foule, burn-out, pilotes, départ donné par Le Phare).
+- `etalonnage.js` : étalonnage des couleurs, une version jour et une version nuit par ambiance.
 - `flou.js` : flou de mouvement par pixel (route, voitures) et jantes qui se fondent avec la vitesse.
 - `salon.js` : salon du garage, plateau tournant et éclairage de studio.
 - `banque.js` : gains, prix et garage. Les ₿ sont une monnaie fictive du jeu, sans valeur réelle ni lien avec un vrai portefeuille.

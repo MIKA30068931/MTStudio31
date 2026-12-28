@@ -54,6 +54,7 @@ export function creerFlou(camera, scene) {
     fragmentShader: `uniform sampler2D tDiffuse, tVitesse, tPaves; uniform float uRapport; varying vec2 v;
       float loin(float z){ return .3 * 1500. / (1500. - z * 1499.7); }
       float devant(float a, float b){ return clamp(1. - (a - b) / (.02 * min(a, b) + .15), 0., 1.); }
+      float lumi(vec3 e){ return dot(e, vec3(.2126, .7152, .0722)) * 3.; }
       float cone(float d, float l){ return clamp(1. - d / max(l, 1e-5), 0., 1.); }
       float plein(float d, float l){ return 1. - smoothstep(.95 * l, 1.05 * l + 1e-5, d); }
       void main(){
@@ -63,13 +64,14 @@ export function creerFlou(camera, scene) {
         vec2 dir = texture2D(tPaves, v + (j - .5) * .012).xy;
         if (length(dir * r) < .0009) { gl_FragColor = c; return; }
         vec3 ici = texture2D(tVitesse, v).xyz; float zi = loin(ici.z), li = length(ici.xy * r), total = length(dir * r);
-        float w = 1. / (1. + li * float(N) * 60.); vec3 s = min(c.rgb, 3.) * w;
+        float w = 1. / (1. + li * float(N) * 60.); w /= 1. + lumi(c.rgb); vec3 s = c.rgb * w;
         for (int i = 0; i < N; i++) {
           float t = (float(i) + j) / float(N) * 2. - 1.;
           vec2 p = clamp(v + dir * t, .001, .999);
           vec3 o = texture2D(tVitesse, p).xyz; float zo = loin(o.z), lo = length(o.xy * r), d = abs(t) * total;
           float k = devant(zo, zi) * cone(d, lo) + devant(zi, zo) * cone(d, li) + plein(d, lo) * plein(d, li) * 2.;
-          s += min(texture2D(tDiffuse, p).rgb, 3.) * k; w += k;
+          vec3 e = texture2D(tDiffuse, p).rgb; k /= 1. + lumi(e); // un éclat isolé ne laisse pas de trait
+          s += e * k; w += k;
         }
         gl_FragColor = vec4(s / w, c.a); }`,
   }));

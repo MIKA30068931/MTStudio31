@@ -709,6 +709,10 @@ function etape(dt) {
   }
   if (neuves.has('KeyM')) muet = !muet;
   if (neuves.has('KeyP')) dire(`Qualité ${decor.basculerQualite()}`, 2);
+  if (neuves.has('KeyL')) {
+    const nom = decor.changerAmbiance();
+    dire(nom ? `Ambiance ${nom}` : 'Ambiances : à partir de la qualité haute (touche P)', 2);
+  }
   if (neuves.has('KeyN')) dire(decor.basculerHeure() ? 'Nuit' : 'Fin de journée', 2);
   const c = joueur.voiture;
   if (neuves.has('KeyR') && c && course && course.defi.type !== 'derive') {

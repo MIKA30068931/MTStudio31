@@ -15,6 +15,7 @@ const NEONS = [0xff4fa8, 0x35d6ff, 0xffa53a, 0x7dffb2, 0xff6a4d, 0xb58cff, 0xfff
 const BRIQUES = [0xffffff, 0xf0dcc8, 0xd8c4b8, 0xffe8d8, 0xe0d0c0, 0xc8b0a0, 0xffffff, 0xd0c8c0];
 import { creerSalon } from './salon.js';
 import { creerFlou } from './flou.js';
+import { creerEtalonnage } from './etalonnage.js';
 
 export const NIVEAUX = ['légère', 'haute', 'ultra', 'cinéma'];
 const NOMS_URL = ['legere', 'haute', 'ultra', 'cinema'];
@@ -300,20 +301,8 @@ export function creerDecor() {
   const halo = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.18, 0.6, 1);
   composeur.addPass(halo);
   composeur.addPass(new OutputPass());
-  const etalonnage = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uNuit },
-    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uNuit; varying vec2 v;
-      void main(){ vec3 c = texture2D(tDiffuse, v).rgb;
-        float l = dot(c, vec3(.2126,.7152,.0722));
-        c = mix(vec3(l), c, 1.03);
-        c = mix(c, c * c * (3. - 2. * c), .28);
-        c *= mix(mix(vec3(.97,.99,1.03), vec3(1.02,1.,.97), smoothstep(.15,.8,l)), vec3(.97,1.,1.06), uNuit);
-        vec2 q = v - .5; c *= 1. - dot(q, q) * .42;
-        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233))) * 43758.5453) - .5) / 170.;
-        gl_FragColor = vec4(c, 1.); }`,
-  });
-  composeur.addPass(etalonnage);
+  const etalonnage = creerEtalonnage();
+  composeur.addPass(etalonnage.passe);
 
   let niveau = params.has('leger') ? 0 : NOMS_URL.indexOf(params.get('qualite'));
   if (niveau < 0) niveau = matchMedia('(pointer:coarse)').matches ? 1 : 3;
@@ -815,6 +804,7 @@ export function creerDecor() {
   let salon = null;
   function dessinerSalon(temps) {
     const expo = rendu.toneMappingExposure, force = halo.strength, seuil = halo.threshold, occ = ao.enabled, n = uNuit.value;
+    etalonnage.regler(false, true);
     salon.animer(temps, innerWidth / innerHeight);
     Object.assign(passe, { scene: salon.scene, camera: salon.camera });
     ao.enabled = false;
@@ -836,6 +826,7 @@ export function creerDecor() {
   function dessiner(temps) {
     uTemps.value = temps;
     if (salon?.actif) return dessinerSalon(temps);
+    etalonnage.regler(nuit, false);
     mouvement.preparer(temps);
     ciel.position.copy(camera.position);
     trier(temps);
@@ -855,6 +846,8 @@ export function creerDecor() {
     mettreNuit: reglerHeure,
     basculerHeure() { reglerHeure(!nuit); return nuit; },
     basculerQualite() { niveau = (niveau + 1) % 4; impose = true; appliquerQualite(); return NIVEAUX[niveau]; },
+    // null en qualité légère, qui n'a pas de chaîne d'effets
+    changerAmbiance: () => (niveau ? etalonnage.suivante() : null),
     suivreVoiture: mouvement.suivreVoiture,
     // expose une voiture au salon ; null pour revenir en ville
     exposer(modele) { if (modele) salon ??= creerSalon(pmrem); salon?.montrer(modele); },
