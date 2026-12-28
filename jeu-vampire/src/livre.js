@@ -12,7 +12,7 @@ const CSS = `
 #livre .carte.fait{border-color:#8f0c1f}#livre .carte.fait b::after{content:' ●';color:#ff2a3c}
 .lien{background:none;border:1px solid #76606c;color:#e6dccf;border-radius:6px;font:14px Georgia,serif;padding:8px 14px;cursor:pointer}
 .lien.fort{background:var(--sang);border-color:var(--or);color:#fff}
-#epreuve{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(400px,42vw);text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
+#epreuve{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(400px,42vw);text-align:center;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none;padding:4px 14px 9px;border-radius:10px;background:linear-gradient(rgba(10,5,12,.62),rgba(10,5,12,.42));box-sizing:border-box}
 #epreuve b{color:var(--or);font-variant:small-caps;font-size:17px}#epreuve p{font-size:13px}
 #epreuve .j{margin-top:4px;font-size:11px;text-align:left}#epreuve .j div{height:7px;background:#170a10;border:1px solid #76606c;border-radius:4px;overflow:hidden}
 #epreuve .j span{display:block;height:100%}#epreuve .chrono{font-size:24px;color:#fff}#epreuve .chrono.vif{color:#ff4a4a}

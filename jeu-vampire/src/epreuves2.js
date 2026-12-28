@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { PUITS, FEU_CAMP, HERBES } from './lieux.js';
 import { creerFlamme } from './flammes.js';
-import { appui, ETAGE, bloque } from './etages.js';
+import { ETAGE, bloque } from './etages.js';
+import { texturer } from './ambiance.js';
 import { COULEURS_BAL, ecart } from './figurants.js';
 import { foule, flaner, herse, PLACE, RUELLES } from './epreuves1.js';
 
@@ -34,8 +35,8 @@ export const EPREUVES = [
       const bois = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.9 }), os = new THREE.MeshStandardMaterial({ color: 0x6e6656, roughness: 1 });
       E.totem.add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 2.3, 7).translate(0, 1.15, 0), bois), new THREE.Mesh(new THREE.BoxGeometry(1, 0.12, 0.12).translate(0, 1.75, 0), bois), new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 9).translate(0, 2.4, 0), os), new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.025, 6, 40).rotateX(1.57).translate(0, 0.08, 0), new THREE.MeshBasicMaterial({ color: 0x9040ff })));
       for (const [x, z, r] of [[-7, 13, 0.3], [6.4, 17.2, -0.3], [-10.6, 17, 0.2], [11.4, 12.6, -0.15], [3.6, 11.3, 0.4], [-4.4, 19.2, -0.35]]) { E.boite(0xaab0ba, 0.07, 1.2, 0.02, x, y + 0.6, z, { ...fer(0xaab0ba), rz: r }); E.boite(0x8a6a2a, 0.34, 0.05, 0.05, x - r * 0.9, y + 1.12, z, { rz: r }); }
-      E.colonnes = [[-8.6, 15.4], [8.6, 15.4]].map(([x, z]) => { const o = E.ajouter(new THREE.Group()), m = new THREE.MeshStandardMaterial({ color: 0x8a8494, roughness: 0.9 }); for (let i = 0; i < 6; i++) o.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.52, 0.72, 14).translate(0, 0.36 + i * 0.74, 0), m)); o.position.set(x, y, z); return { x, z, o, oter: E.volumes([{ r: [x - 0.5, z - 0.5, x + 0.5, z + 0.5], b: y, h: y + 4.4, mur: false }]) }; });
-      for (const [x, z] of [[-13, 12.4], [13.4, 18.4]]) for (let i = 0; i < 2; i++) { const t = E.ajouter(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.4, 14).rotateZ(1.57).rotateY(0.6 + i), new THREE.MeshStandardMaterial({ color: 0x7c7686, roughness: 0.9 }))); t.position.set(x + i * 1.3, y + 0.5, z + i * 0.8); }
+      E.colonnes = [[-8.6, 15.4], [8.6, 15.4]].map(([x, z]) => { const o = E.ajouter(new THREE.Group()), m = new THREE.MeshStandardMaterial({ color: 0x8a8494, roughness: 0.9 }); m.name = 'taille1'; for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.52, 0.72, 14).translate(0, 0.36 + i * 0.74, 0), m); texturer(t); o.add(t); } o.position.set(x, y, z); return { x, z, o, oter: E.volumes([{ r: [x - 0.5, z - 0.5, x + 0.5, z + 0.5], b: y, h: y + 4.4, mur: false }]) }; });
+      for (const [x, z] of [[-13, 12.4], [13.4, 18.4]]) for (let i = 0; i < 2; i++) { const t = E.ajouter(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.4, 14).rotateZ(1.57).rotateY(0.6 + i), new THREE.MeshStandardMaterial({ name: 'taille1', color: 0x7c7686, roughness: 0.9 }))); texturer(t); t.position.set(x + i * 1.3, y + 0.5, z + i * 0.8); }
       E.mode = 'approche'; E.tMode = 2; E.objectif('Brisez la garde de Maître Corvin.');
     },
     agir(E) {
@@ -74,7 +75,7 @@ export const EPREUVES = [
     scene: 'Tentes, miradors, un feu de garde. Six hommes. Le cor d’alarme est à portée de main : il ne doit jamais sonner.',
     consigne: 'La brume (V) traverse la palissade. Endormez (H), mordez par derrière (E), soufflez le feu central (E) pour plonger le camp dans le noir.',
     look: 'foret', depart: { x: -91.5, z: 63, angle: Math.PI / 2, sang: 90 }, plan: [[-94, 7, 50], [-84, 9, 46], [-74, 1, 63]],
-    gain: 14, interdits: { vol: 'Un froissement d’ailes, et les arbalètes se lèvent.' },
+    gain: 20, interdits: { vol: 'Un froissement d’ailes, et les arbalètes se lèvent.' },
     installer(E) {
       const g = (x, z, ronde, o) => E.pnj('soldat', x, z, { ronde, vue: 8, demi: 0.55, ...o });
       E.g = [g(-78, 59.6, [[-78, 59.6], [-70.4, 60.6], [-70.6, 65.4], [-77.6, 66.6]]), g(-70.6, 65.4, [[-70.6, 65.4], [-70.4, 60.6], [-78, 59.6], [-77.6, 66.6]]), g(-83, 63, [[-83, 60.6], [-83, 65.8]]), g(-65, 61, [[-65, 61], [-65, 66]]), g(-74, 65, null, { cap: Math.PI }), E.pnj('archer', -73.8, 57.6, { ronde: [[-78.6, 57.8], [-70.4, 57]], vue: 9, demi: 0.5 })];
@@ -154,7 +155,7 @@ export const EPREUVES = [
     resume: 'Depuis l’ombre, faites s’entretuer toute la garnison. Pas un seul coup porté de vos mains.',
     scene: 'Un capitaine, cinq soldats, deux archers sur la mezzanine. Vous êtes derrière le rideau. Un regard suffira.',
     consigne: 'Restez derrière les rideaux. Dominez (H) un homme : ses yeux deviennent violets et il frappe son voisin. Ne vous montrez jamais.',
-    look: 'gardes', depart: { x: -10.2, z: -10.6, angle: Math.PI, sang: 100 }, plan: [[9, 4, -11], [2, 3.4, -11], [0, 1.2, -18], [-6, 1.2, -20]],
+    look: 'gardes', guet: true, depart: { x: -10.2, z: -10.6, angle: Math.PI - 0.35, sang: 100 }, plan: [[9, 4, -11], [2, 3.4, -11], [0, 1.2, -18], [-6, 1.2, -20]],
     porteeHypnose: 26, interdits: { vol: 'Un battement d’ailes trahirait votre cachette.', brume: 'Inutile : l’ombre vous suffit.' }, mortTexte: 'Vous vous êtes vidé avant de les vider.',
     installer(E) {
       const s = (role, x, z, o) => { const f = E.pnj(role, x, z, { y: 0, vue: 9, demi: 0.55, pv: 100, ...o }); f.mordable = false; return f; };

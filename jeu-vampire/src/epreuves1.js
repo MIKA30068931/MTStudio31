@@ -6,6 +6,14 @@ import { appui, ETAGE, bloque } from './etages.js';
 
 const alea = (a, b) => a + Math.random() * (b - a), pris = (l) => l[Math.floor(Math.random() * l.length)];
 const GENS = ['villageois', 'villageoise', 'villageois2', 'villageoise2', 'marchand', 'serviteur'];
+/** Voile béni : lueur dorée qui s'éteint sur les bords, croix et rayons. */
+function aura() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 192; const g = c.getContext('2d');
+  const f = g.createRadialGradient(64, 96, 6, 64, 96, 96); f.addColorStop(0, 'rgba(255,214,120,.55)'); f.addColorStop(0.55, 'rgba(230,150,40,.28)'); f.addColorStop(1, 'rgba(160,80,10,0)'); g.fillStyle = f; g.fillRect(0, 0, 128, 192);
+  g.strokeStyle = 'rgba(255,226,150,.35)'; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = 26 + (i % 2) * 16; g.beginPath(); g.moveTo(64 + Math.cos(a) * 22, 78 + Math.sin(a) * 22); g.lineTo(64 + Math.cos(a) * r, 78 + Math.sin(a) * r); g.stroke(); }
+  g.shadowColor = '#ffb040'; g.shadowBlur = 10; g.fillStyle = 'rgba(255,240,190,.95)'; g.fillRect(61, 48, 6, 92); g.fillRect(44, 72, 40, 6); g.beginPath(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,236,180,.8)'; g.arc(64, 75, 15, 0, 6.3); g.stroke();
+  return new THREE.CanvasTexture(c);
+}
 /** Points de promenade dans le village, loin des murs. */
 export const PLACE = [[62, 52], [67, 51.4], [73, 51.4], [78, 52], [80.6, 57], [77, 61.4], [70, 60], [63, 61.4], [61.5, 56.5], [66.5, 56.8], [74, 56.8], [60, 49], [80.4, 47.6]];
 export const RUELLES = [[60.3, 64.6], [70.6, 64.4], [80.6, 64.4], [60.4, 46.2], [70.4, 45.4], [80.3, 47], [48.3, 54]];
@@ -190,7 +198,7 @@ export const EPREUVES = [
     resume: 'Courez d’ombre en ombre sur les toits pendant que le soleil se lève, jusqu’à la lucarne de la crypte.',
     scene: 'L’horizon est encore bleu nuit. Dans quelques instants, le soleil percera entre les cheminées : l’ardoise deviendra mortelle.',
     consigne: 'Filez vers l’ouest (Maj, bond : C). Les cheminées et les auvents projettent des ombres qui rétrécissent. La lucarne est au bout.',
-    look: 'aube', depart: { x: 27.5, y: 10.7, z: 6.5, angle: Math.PI, sang: 100 }, plan: [[34, 17, 14], [20, 14, 4], [0, 11, -12], [-24, 10, -4]],
+    look: 'aube', depart: { x: 27.5, y: 10.7, z: 6.5, angle: Math.PI, sang: 100 }, plan: [[-31, 16, -2], [-25, 13.4, -16], [6, 12, -15], [22, 13.5, -12]],
     limite: 44, tard: 'Le soleil est haut. Il ne reste qu’un peu de cendre sur l’ardoise.', mortTexte: 'La lumière vous a réduit en cendres.',
     interdits: { vol: 'Une chauve-souris en plein soleil brûle en un battement d’ailes.', hypnose: 'Personne, ici, que le soleil.', brume: 'La brume se dissipe à la lumière.' },
     installer(E) {
@@ -198,12 +206,12 @@ export const EPREUVES = [
       E.abris = [[25, 3, 1.6, 2.6, 'c'], [22, -1.5, 2, 2.4, 'c'], [17.5, -5.5, 1.8, 2.6, 'a'], [15.7, -8.2, 1.8, 2.4, 'c'], [9, -12, 2.2, 2.8, 'a'], [4.5, -15.5, 1.6, 2.6, 'c'], [-0.5, -13, 2.2, 2.4, 'a'], [-5, -16.5, 1.7, 2.7, 'c'], [-9.5, -12.5, 1.8, 2.4, 'c'], [-14.5, -9.5, 2.2, 2.8, 'a'], [-18, -5, 1.6, 2.5, 'c'], [-21.5, -1, 1.8, 2.4, 'c'], [-24.5, 3, 1.8, 2.6, 'a'], [-13, -17.5, 1.8, 2.6, 'c'], [-6, -21.5, 2, 2.6, 'a'], [0.4, -24, 1.7, 2.6, 'c']];
       const rects = [];
       for (const [x, z, l, h, type] of E.abris) {
-        if (type === 'c') { E.boite(0x5a4a48, 1.1, h, l * 1.5, x, T + h / 2, z); E.boite(0x3a3034, 1.3, 0.25, l * 1.5 + 0.25, x, T + h, z); for (const s of [-0.4, 0.4]) { const m = E.boite(0x6a3a28, 0.4, 0.5, 0.4, x, T + h + 0.35, z + s * l); m.rotation.y = 0.4; } rects.push({ r: [x - 0.55, z - l * 0.75, x + 0.55, z + l * 0.75], b: T, h: T + h, mur: false }); } else { // auvent de toile sur mâts
+        if (type === 'c') { E.boite(0x5a4a48, 1.1, h, l * 1.5, x, T + h / 2, z, { matiere: 'taille1' }); E.boite(0x3a3034, 1.3, 0.25, l * 1.5 + 0.25, x, T + h, z, { matiere: 'pierre' }); for (const s of [-0.4, 0.4]) { const m = E.boite(0x6a3a28, 0.4, 0.5, 0.4, x, T + h + 0.35, z + s * l); m.rotation.y = 0.4; } rects.push({ r: [x - 0.55, z - l * 0.75, x + 0.55, z + l * 0.75], b: T, h: T + h, mur: false }); } else { // auvent de toile sur mâts
           E.boite(0x7c1a18, 0.06, l * 1.7, h * 0.95, x, T + h * 0.62, z, { rx: Math.PI / 2, rz: 0, side: THREE.DoubleSide }).rotation.set(Math.PI / 2, 0.75, 0); for (const s of [-1, 1]) { E.boite(0x3a2818, 0.1, h, 0.1, x + 0.7, T + h / 2, z + s * l * 0.8); }
         }
       }
       E.volumes(rects, [{ r: [9.6, -12, 14.5, -7], b: T, h: T + 0.35 }]);
-      for (let i = 0; i < 9; i++) E.boite([0x5a3a20, 0x4a2e1a][i % 2], 0.5, 0.1, 5, 9.9 + i * 0.54, T + 0.3, -9.5); // planches jetées par-dessus le muret
+      for (let i = 0; i < 9; i++) E.boite([0x5a3a20, 0x4a2e1a][i % 2], 0.5, 0.1, 5, 9.9 + i * 0.54, T + 0.3, -9.5, { matiere: 'bois' }); // planches jetées par-dessus le muret
       // la lumière sur les toits : une image recalculée au fil du soleil
       E.L = 128; E.P = 80; E.pix = new Uint8Array(E.L * E.P * 4);
       E.tex = new THREE.DataTexture(E.pix, E.L, E.P); E.tex.magFilter = THREE.LinearFilter; E.tex.needsUpdate = true;
@@ -244,15 +252,15 @@ export const EPREUVES = [
     resume: 'Flèches enflammées, mares d’huile, bourreau au fléau ardent : pas une seule brûlure.',
     scene: 'L’Inquisition tient vos sous-sols. Braseros, huile et poix : un seul faux pas et tout s’embrase.',
     consigne: 'D’est en ouest, sans une brûlure. Un battement de cape (E) souffle une torche proche. Au bout : l’écluse.',
-    look: 'fournaise', depart: { x: 16.9, z: 14.6, angle: -Math.PI / 2, sang: 100 }, plan: [[5.6, 3.3, 10.8], [1.5, 2.2, 12.6], [-5.6, 1.4, 15]],
+    look: 'fournaise', depart: { x: 13.9, z: 14.9, angle: -Math.PI / 2, sang: 100 }, plan: [[5.6, 3.3, 10.8], [1.5, 2.2, 12.6], [-5.6, 1.4, 15]],
     interdits: { vol: 'Trop de flammes, trop peu de plafond.', brume: 'La chaleur dissipe la brume avant qu’elle ne se forme.' },
     blesse(E) { E.echouer('Brûlé ! Le feu ne vous laisse qu’une chance.'); return true; },
     installer(E) {
-      E.torches = [E.pnj('milicien', 12, 15, { y: 0, ronde: [[14, 14.4], [9.6, 14.4]], flambeau: true, vue: 0 }), E.pnj('milicien', 9.8, 11.6, { y: 0, ronde: [[9.6, 15.4], [14, 15.4]], flambeau: true, vue: 0 })];
+      E.torches = [E.pnj('milicien', 11.5, 14.6, { y: 0, ronde: [[11.9, 14.4], [8.6, 14.4]], flambeau: true, vue: 0 }), E.pnj('milicien', 9.8, 11.6, { y: 0, ronde: [[8.6, 15.4], [11.9, 15.4]], flambeau: true, vue: 0 })];
       E.archers = [E.pnj('archer', -5.6, 14.6, { y: 0, cap: Math.PI / 2, vue: 0, tir: 1.2 }), E.pnj('archer', -5.6, 15.5, { y: 0, cap: Math.PI / 2, vue: 0, tir: 2.2 })];
       E.archers.forEach((a) => { a.vise = 1; a.mordable = false; }); E.torches.forEach((a) => { a.mordable = false; });
       const rects = [];
-      for (const [x, z] of [[4.2, 14.3], [1.4, 15.4], [-1.6, 14.2]]) { E.boite(0x4a4650, 0.9, 1.9, 1.1, x, 0.95, z); E.boite(0x5a5660, 1.1, 0.15, 1.3, x, 1.95, z); rects.push({ r: [x - 0.45, z - 0.55, x + 0.45, z + 0.55], b: 0, h: 5, mur: true }); }
+      for (const [x, z] of [[4.2, 14.3], [1.4, 15.4], [-1.6, 14.2]]) { E.boite(0x4a4650, 0.9, 1.9, 1.1, x, 0.95, z, { matiere: 'taille1' }); E.boite(0x5a5660, 1.1, 0.15, 1.3, x, 1.95, z, { matiere: 'pierre' }); rects.push({ r: [x - 0.45, z - 0.55, x + 0.45, z + 0.55], b: 0, h: 5, mur: true }); }
       E.volumes(rects);
       E.huiles = [[3, 15.4], [0, 14.2], [-3.4, 15.2], [-9.6, 14], [-10.2, 17.6], [-14.6, 12.4], [-16.8, 15.2]].map(([x, z]) => { const o = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.08, metalness: 0.4 })); o.position.set(x, 0.04, z); E.ajouter(o); const f = creerFlamme(1.1, undefined, true); f.position.set(x, 0.05, z); f.visible = false; E.ajouter(f); return { x, z, f, feu: 0 }; });
       E.bourreau = E.pnj('bourreau', -10, 12.6, { y: 0, ronde: [[-17, 12.6], [-10, 12.6], [-10, 17.4], [-17, 17.4]], vue: 0 }); E.bourreau.mordable = false;
@@ -296,9 +304,9 @@ export const EPREUVES = [
     look: 'manoir', depart: { x: 0, z: 37, angle: Math.PI, sang: 100 }, plan: [[14, 9, 44], [-12, 12, 40], [0, 4, 18], [0, 7, 12]],
     morsure: 'doux',
     installer(E) {
-      E.auras = [[0, 21.2, 3.2, 0], [-30.3, 0, 3.2, 1], [0, -49.2, 4, 0]].map(([x, z, l, t]) => { const o = E.boite(0xffc850, t ? 0.1 : l, 4, t ? l : 0.1, x, 2, z, { base: true, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); return { x, z, o }; });
+      E.auras = [[0, 21.2, 3.2, 0], [-30.3, 0, 3.2, 1], [0, -49.2, 4, 0]].map(([x, z, l, t]) => { const o = E.ajouter(new THREE.Mesh(new THREE.PlaneGeometry(l + 0.6, 4.4), new THREE.MeshBasicMaterial({ map: aura(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }))); o.position.set(x, 2.2, z); o.rotation.y = t ? Math.PI / 2 : 0; return { x, z, o }; });
       E.acces = [{ ...E.repere(-24, -3, 10.7, 0xb070ff), vers: [-16.4, ETAGE, -2.4], nom: 'le conduit de la cheminée' }, { ...E.repere(21.8, 15, undefined, 0xb070ff), vers: [16.6, 0, 14.6], nom: 'la grille rouillée de l’égout' }];
-      E.fenetre = E.repere(15.2, 10.4, ETAGE, 0xb070ff); E.boite(0x5a4038, 1.6, 2.4, 1.6, -24, 11.9, -1.2); E.boite(0x2a2024, 1.9, 0.2, 1.9, -24, 13.1, -1.2);
+      E.fenetre = E.repere(15.2, 10.4, ETAGE, 0xb070ff); E.boite(0x5a4038, 1.6, 2.4, 1.6, -24, 11.9, -1.2, { matiere: 'taille1' }); E.boite(0x2a2024, 1.9, 0.2, 1.9, -24, 13.1, -1.2, { matiere: 'pierre' });
       E.majordome = E.pnj('majordome', -8, -6.8, { y: ETAGE, ronde: [[-8, -6.8], [8, -6.8]], vue: 7, demi: 0.5 });
       E.gens = [E.majordome, E.pnj('soldat', 26, -4, { y: ETAGE, ronde: [[27, -4], [15, -4]], vue: 7, demi: 0.5 }), E.pnj('soldat', 5, 6.4, { y: 0, ronde: [[4, -6], [4, 5.4]], vue: 7, demi: 0.5 }), E.pnj('serviteur', 21, 6, { y: ETAGE, ronde: [[25, 6.4], [16, 6.4]], vue: 5, demi: 0.5 })];
       E.boite(0x4a2c18, 1.7, 0.12, 0.9, 17, ETAGE + 0.85, -6.8); for (const [a, b] of [[-0.75, -0.35], [0.75, -0.35], [-0.75, 0.35], [0.75, 0.35]]) E.boite(0x3a2010, 0.1, 0.8, 0.1, 17 + a, ETAGE + 0.4, -6.8 + b);
@@ -315,7 +323,7 @@ export const EPREUVES = [
     tue(E) { E.echouer('Un cadavre au matin, et tout le comté saura. Il fallait passer sans laisser de trace.'); },
     maj(E, dt) {
       const { J } = E, piece = E.pieceDe(J.x, J.y, J.z);
-      for (const a of E.auras) { a.o.material.opacity = 0.3 + 0.12 * Math.sin(E.t * 3); if (J.y < 4 && E.loin(a) < 1.9) return E.echouer('L’aura vous foudroie : un vampire n’entre pas sans invitation.'); }
+      for (const a of E.auras) { a.o.material.opacity = 0.62 + 0.2 * Math.sin(E.t * 2.2); if (J.y < 4 && E.loin(a) < 1.9) return E.echouer('L’aura vous foudroie : un vampire n’entre pas sans invitation.'); }
       if (piece && piece !== 'terrasse' && piece !== 'cour' && !E.dedans) { E.dedans = true; E.entree = 'la fenêtre de la terrasse'; E.dire('Le parquet craque sous vos pas. Le majordome veille.', 3); }
       if (E.dedans && !E.vole) E.objectif('L’acte est sur le bureau de la Galerie des Portraits, à l’étage, à l’est.');
       if (piece === 'hall' && J.y < 0.6 && Math.abs(J.x) < 1.3 && Math.abs(J.z) < 8.5 && !(J.saut > 0)) return E.echouer('Le tapis de l’entrée, béni lui aussi, s’embrase sous vos pas.');

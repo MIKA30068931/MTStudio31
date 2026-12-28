@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ecart } from './figurants.js';
 import { creerLivre } from './livre.js';
 import { appui, bloque, ajouterVolumes, fantome } from './etages.js';
+import { texturer } from './ambiance.js';
 import { marques as registre } from './sauvegarde.js';
 import { EPREUVES as UN } from './epreuves1.js';
 import { EPREUVES as DEUX } from './epreuves2.js';
@@ -44,7 +45,7 @@ export function creerDefis(C) {
       ajouter(o) { scene.add(o); poses.push(o); return o; },
       volumes(rects, dalles = []) { retraits.push(ajouterVolumes(rects, dalles)); return retraits[retraits.length - 1]; },
       finir(f) { retraits.push(f); },
-      boite(couleur, l, h, p, x, y, z, plus = {}) { const { ry = 0, rx = 0, rz = 0, base, ...m } = plus; const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), new (base ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)({ color: couleur, ...(base ? {} : { roughness: 0.9 }), ...m })); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return e.ajouter(o); },
+      boite(couleur, l, h, p, x, y, z, plus = {}) { const { ry = 0, rx = 0, rz = 0, base, matiere, ...m } = plus; const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), new (base ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)({ color: couleur, ...(base ? {} : { roughness: 0.9 }), ...m })); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); if (matiere) { o.material.name = matiere; texturer(o); } return e.ajouter(o); },
       repere(x, z, y, couleur = 0xffc84a, r = 1) { // anneau et colonne de lumière
         const o = new THREE.Group();
         o.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.05, 6, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: couleur, fog: false })),
@@ -180,7 +181,7 @@ export function creerDefis(C) {
       attente.hypnose = REPOS.hypnose;
       if (E?.def.hypnose?.(E)) { J.sang -= COUTS.hypnose; return; }
       const portee = E?.def.porteeHypnose || 7.5, proies = E ? figurants.liste : [...C.chasseurs.liste, ...C.faune.liste.filter((a) => a.meute)];
-      const but = proies.filter((f) => !f.mort && f.hypnotisable !== false && Math.hypot(f.x - J.x, f.z - J.z) < portee && Math.abs((f.y ?? J.y) - J.y) < 4 && vue(J, f, J.y))
+      const but = proies.filter((f) => !f.mort && f.hypnotisable !== false && !(f.sommeil > 4) && Math.hypot(f.x - J.x, f.z - J.z) < portee && Math.abs((f.y ?? J.y) - J.y) < 4 && vue(J, f, J.y))
         .sort((a, b) => D.ecartVise(a) - D.ecartVise(b))[0];
       if (!but) { message('Personne à hypnotiser devant vous.', 1.5); attente.hypnose = 0.3; return; }
       J.sang -= COUTS.hypnose;
@@ -190,7 +191,7 @@ export function creerDefis(C) {
       if (E) { if (E.def.domine) E.def.domine(E, but); else { but.sommeil = 14; but.soupcon = 0; E.def.endormi?.(E, but); } } else but.sommeil = 12;
       if (!E?.def.domine) message('Il dort debout. Approchez sans crainte.', 2);
     },
-    ecartVise(f) { const d = Math.hypot(f.x - J.x, f.z - J.z), a = Math.atan2(-(camera.position.x - J.x), -(camera.position.z - J.z)); return d * 0.25 + Math.abs(ecart(Math.atan2(f.x - J.x, f.z - J.z) - a)) * 3; },
+    ecartVise(f) { const d = Math.hypot(f.x - J.x, f.z - J.z), a = E?.vise ?? Math.atan2(-(camera.position.x - J.x), -(camera.position.z - J.z)); return d * 0.25 + Math.abs(ecart(Math.atan2(f.x - J.x, f.z - J.z) - a)) * 3; },
     brume() {
       if (!J.actif || J.chauve || J.gel || J.pause || attente.brume > 0 || !D.permis('brume')) return;
       if (J.sang < COUTS.brume + 1) { message('Trop faible pour vous dissoudre.', 1.5); return; }
@@ -301,6 +302,9 @@ export function creerDefis(C) {
       } else if (E.fini === 'ok') {
         E.orbite = (E.orbite || 0) + dtReel;
         const y = J.y + 1.5; cam.position.sub(v3.set(J.x, y, J.z)).applyAxisAngle(HAUT, dtReel * 0.35).add(v3); cam.lookAt(J.x, y, J.z);
+      } else if (E.def.guet && !E.fini) { // aux aguets : l'œil passe le bord du rideau
+        const d = cam.getWorldDirection(v3), a = E.vise = Math.atan2(d.x, d.z), sx = Math.sin(a), sz = Math.cos(a);
+        cam.position.set(J.x + sx * 1.35, J.y + 2, J.z + sz * 1.35); cam.lookAt(cam.position.x + sx, cam.position.y + Math.max(-0.4, d.y * 0.4 + 0.08), cam.position.z + sz);
       } else if (E.secousse > 0) { E.secousse -= dtReel; cam.position.y += (Math.random() - 0.5) * 0.12; cam.rotation.z += (Math.random() - 0.5) * 0.02; } else if (E.roulis) cam.rotation.z += E.roulis;
     },
   };
