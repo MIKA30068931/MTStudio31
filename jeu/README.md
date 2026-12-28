@@ -40,6 +40,7 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
 - `blender/construire.py` : modélise les voitures (`python construire.py`).
 - `blender/personnages.py` et `blender/fusionner.py` : fiches des huit personnages, puis fusion en un seul maillage léger. Le mode d'emploi est en tête de chaque fichier.
 - `personnages.js` : personnes animées (marche, course, volant, foule), matériau peau / cheveux / tissu.
+- `annonce.js` : bande-annonce d'ouverture (43 s), jouée par le moteur du jeu et montée sur une musique synthétisée. Entrée, Espace ou un clic la passe.
 - `cinematique.js` : scène d'avant-course (foule, burn-out, pilotes, départ donné par Le Phare).
 - `etalonnage.js` : étalonnage des couleurs, une version jour et une version nuit par ambiance.
 - `flou.js` : flou de mouvement par pixel (route, voitures) et jantes qui se fondent avec la vitesse.
@@ -58,6 +59,7 @@ Médailles et records sont gardés dans le navigateur. Pour créer un défi, ajo
 - `tests/defis.js` : un pilote automatique joue les six défis (`node tests/defis.js`).
 - `tests/garage.js` : gains, achat, livraison et sauvegarde (`node tests/garage.js`).
 - `tests/cinematique.js` : la scène de départ se joue, se passe et se nettoie (`node tests/cinematique.js`).
+- `tests/annonce.js` : la bande-annonce se joue, se passe et rend la ville intacte (`node tests/annonce.js`).
 - `tests/jouer.js` : test de bout en bout (`node tests/jouer.js`, Playwright requis).
 - `assets/ciel_dore.hdr`, `assets/textures/`, `assets/scan_*.glb` : ciel, textures et objets de Poly Haven (licence CC0).
 - `vendor/` : three.js (licence MIT).

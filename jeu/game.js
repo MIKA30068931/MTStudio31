@@ -5,6 +5,7 @@ import { creerEffets } from './effets.js';
 import { creerSons } from './sons.js';
 import { PRIX, gain, montant, ouvrirBanque } from './banque.js';
 import { creerCinematique } from './cinematique.js';
+import { creerAnnonce } from './annonce.js';
 import { auVolant, charger as chargerPersonne, Personne } from './personnages.js';
 import { creerTrafic, etatFeu } from './trafic.js';
 import { DEFIS, MEDAILLES, creerRival, grille, medaille, seuilsChrono, situer, tracer } from './defis.js';
@@ -93,7 +94,28 @@ async function charger() {
     b.onclick = () => commencer(id);
     $('#choix').append(b);
   }
+  $('#revoir').hidden = false;
+  if (!annonce && !joueur) $('#accueil').hidden = false;
 }
+
+// ------------------------------------------------------------ bande-annonce d'ouverture
+let annonce = null;
+function lancerAnnonce(sonore = true) {
+  $('#accueil').hidden = true;
+  if (!ville || joueur || annonce) return;
+  annonce = creerAnnonce({ scene, decor, effets, camera, creerVoiture: ajouterVoiture, modeles, personnes, traces, hauteurSol,
+    circulation: () => voitures.filter((v) => v.ia),
+    oterVoiture: (v) => { scene.remove(v.modele); voitures.splice(voitures.indexOf(v), 1); } });
+  if (sonore) annonce.sonoriser();
+}
+function finirAnnonce() {
+  $('#accueil').hidden = true;
+  annonce?.arreter();
+  annonce = null;
+}
+$('#lire').onclick = $('#revoir').onclick = () => lancerAnnonce();
+$('#passer').onclick = finirAnnonce;
+$('#annonce').onclick = finirAnnonce;
 
 // hauteur du sol : trottoirs et promenade dépassent de la chaussée
 function hauteurSol(x, z) {
@@ -126,6 +148,7 @@ function creerPersonnage(id, x, z, tenue = 0) {
 }
 
 function commencer(id) {
+  finirAnnonce();
   $('#menu').hidden = true;
   $('#hud').hidden = false;
   joueur = creerPersonnage(id, 0, 9);
@@ -641,6 +664,7 @@ function appuyer(code) {
   touches.add(code);
 }
 addEventListener('keydown', (e) => {
+  if (annonce && /^(Enter|Space|Escape)$/.test(e.code)) { e.preventDefault(); finirAnnonce(); return; }
   if (!joueur) return;
   if (pause) {
     const n = /^(Digit|Numpad)([1-9])$/.exec(e.code)?.[2];
@@ -840,6 +864,7 @@ rendu.setAnimationLoop((maintenant) => {
   avant = maintenant;
   temps += dt;
   if (joueur) { if (!pause) etape(dt); }
+  else if (annonce) { if (!annonce.avancer((maintenant - precedent) / 1000)) finirAnnonce(); }
   else if (ville) { // survol du front de mer derrière le menu
     const a = maintenant / 16000;
     camera.position.set(205 + Math.sin(a) * 12, 13, 60 + Math.cos(a * 0.7) * 50);
@@ -864,6 +889,7 @@ window.__jeu = { get joueur() { return joueur; }, get course() { return course; 
   simuler(n, dt = 1 / 60, pilote) {
     for (let k = 0; k < n && !pause; k++) { pilote?.(this); temps += dt; etape(dt); }
   },
+  get annonce() { return annonce; }, lancerAnnonce, finirAnnonce,
   set vue(v) { vueLibre = v; } };
 
 charger().catch((e) => { $('#etat').textContent = `Erreur de chargement : ${e.message}`; });

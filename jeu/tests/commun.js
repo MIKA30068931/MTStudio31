@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const racine = path.resolve(__dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg' };
 
-exports.ouvrir = async (requete = 'leger', viewport = { width: 480, height: 270 }) => {
+exports.ouvrir = async (requete = 'leger', viewport = { width: 480, height: 270 }, choisir = true) => {
   const serveur = http.createServer((q, r) => {
     const f = path.join(racine, q.url.split('?')[0].replace(/^\/$/, 'index.html'));
     if (!f.startsWith(racine) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
@@ -21,6 +21,6 @@ exports.ouvrir = async (requete = 'leger', viewport = { width: 480, height: 270 
   page.on('response', (r) => r.status() >= 400 && !r.url().endsWith('favicon.ico') && erreurs.push(`${r.status()} ${r.url()}`));
   await page.goto(`http://localhost:${serveur.address().port}/?${requete}`);
   await page.waitForSelector('[data-pilote=ines]');
-  await page.evaluate(() => document.querySelector('[data-pilote=ines]').click());
+  if (choisir) await page.evaluate(() => document.querySelector('[data-pilote=ines]').click());
   return { page, erreurs, fermer: async () => { await nav.close(); serveur.close(); } };
 };

@@ -108,11 +108,33 @@ export function creerSons(audio) {
     g.gain.exponentialRampToValueAtTime(0.001, quand + 0.4);
     o.connect(g).connect(sortie); o.start(quand); o.stop(quand + 0.42);
   }
+  // ------------------------------------------------ musique
+  function note(quand, duree, f, force, { type = 'sawtooth', coupe = 1200, attaque = 0.006, cote = 0 } = {}) {
+    const o = audio.createOscillator(), x = filtre('lowpass', coupe, 1.5), g = audio.createGain(), p = audio.createStereoPanner();
+    o.type = type; o.frequency.value = f; p.pan.value = cote;
+    g.gain.setValueAtTime(0, quand);
+    g.gain.linearRampToValueAtTime(force, quand + attaque);
+    g.gain.setTargetAtTime(0, quand + Math.max(attaque, duree * 0.7), duree * 0.12);
+    o.connect(x).connect(g).connect(p).connect(sortie);
+    o.start(quand); o.stop(quand + duree * 1.5);
+  }
+  function claque(quand, force = 0.3) {
+    for (const d of [0, 0.012, 0.026]) souffle(quand + d, d > 0.02 ? 0.2 : 0.03, 1900, 1300, force);
+  }
+  function impact(quand) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.setValueAtTime(95, quand);
+    o.frequency.exponentialRampToValueAtTime(26, quand + 1.1);
+    g.gain.setValueAtTime(0.9, quand);
+    g.gain.exponentialRampToValueAtTime(0.001, quand + 1.7);
+    o.connect(g).connect(sortie); o.start(quand); o.stop(quand + 1.75);
+    souffle(quand, 1.6, 5000, 240, 0.35);
+  }
   return {
-    moteur, souffle, corne, tambour,
+    moteur, souffle, corne, tambour, note, claque, impact,
     maintenant: () => audio.currentTime,
     regler: (muet) => sortie.gain.setTargetAtTime(muet ? 0 : 1, audio.currentTime, 0.03),
-    foule(v, temps = 0.4) { gFoule.setTargetAtTime(v, audio.currentTime, temps); gRumeur.setTargetAtTime(v * 0.12, audio.currentTime, temps); },
-    pneus(v) { gPneus.setTargetAtTime(v, audio.currentTime, 0.06); },
+    foule(v, temps = 0.4, quand = audio.currentTime) { gFoule.setTargetAtTime(v, quand, temps); gRumeur.setTargetAtTime(v * 0.12, quand, temps); },
+    pneus(v, quand = audio.currentTime) { gPneus.setTargetAtTime(v, quand, 0.06); },
   };
 }

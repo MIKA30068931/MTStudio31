@@ -56,3 +56,19 @@ h1 span{color:#ff8a1e}
  #compteur{bottom:140px;right:0;transform:scale(.7);transform-origin:bottom right}
 }
 @media (max-width:600px){#carte{width:120px;height:120px}}
+#revoir,#passer{background:none;border:0;color:#ffb066;font:inherit;cursor:pointer;text-decoration:underline}
+#accueil{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:20px;text-align:center;background:radial-gradient(#1d1330d9,#08060ff2)}
+#lire{padding:16px 44px;border:0;border-radius:40px;background:#ff8a1e;color:#1a0f05;font:700 22px system-ui,sans-serif;cursor:pointer}
+#lire:hover,#lire:focus-visible{background:#ffa64d;outline:3px solid #fff}
+.annonce #menu{visibility:hidden}
+#annonce{position:fixed;inset:0;z-index:3;cursor:pointer;overflow:hidden}
+#annonce::before,#annonce::after{content:"";position:absolute;left:0;right:0;height:10.5vh;background:#000;z-index:1}
+#annonce::before{top:0}#annonce::after{bottom:0}
+#annonce u{position:absolute;inset:0;background:#000}
+#annonce p{position:absolute;left:6vw;right:6vw;bottom:17vh;text-shadow:0 3px 18px #000c}
+#annonce b{display:block;font-size:clamp(28px,6vw,72px);font-style:italic;line-height:1.05}
+#annonce span{color:#ff8a1e}
+#annonce p span{color:#fff;font-weight:700;font-size:clamp(16px,2.6vw,32px);text-shadow:0 0 6px #000,0 2px 12px #000}
+#annonce.centre p{bottom:46vh;text-align:center}
+#annonce h1{position:absolute;left:0;right:0;top:19vh;text-align:center;font-size:clamp(40px,10vw,128px);line-height:1;text-shadow:0 6px 40px #000}
+#annonce i{position:absolute;right:20px;bottom:3.4vh;z-index:2;font-size:13px;opacity:.6}
