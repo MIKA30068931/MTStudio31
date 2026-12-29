@@ -30,22 +30,11 @@ p{text-wrap:pretty}a{color:inherit;text-underline-offset:.3em;text-decoration-th
 .burger span{position:absolute;left:12px;right:12px;top:19px;height:1.5px;background:var(--encre);transition:.25s}.burger span+span{top:27px}
 .burger[aria-expanded=true] span{top:23px;rotate:45deg}.burger[aria-expanded=true] span+span{rotate:-45deg}
 
-.hero{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"texte scene";background:var(--beige);min-height:calc(100svh - 88px);align-items:center}
-.accroche{grid-area:texte;padding:40px clamp(32px,5vw,80px) 40px var(--bord)}
+.hero{display:grid;grid-template-columns:1fr 1fr;background:var(--beige)}
+.hero img{width:100%;height:calc(100svh - 88px);min-height:540px;max-height:940px;object-fit:cover;object-position:50% 45%}
+.hero div{align-self:center;padding:40px clamp(32px,5vw,80px) 40px var(--bord)}
 .hero h1{font-size:clamp(2.7rem,5vw,4.9rem);line-height:1.02}
-.accroche p{font-size:1.2rem;margin:1.4rem 0 2.1rem;max-width:28rem;color:var(--doux)}
-.scene{grid-area:scene;justify-self:center;width:min(100% - 40px,max(360px,(100svh - 290px)*.8),560px);padding:28px 0 20px}
-.cadre{display:grid;aspect-ratio:4/5;overflow:hidden;border-radius:50% 50% 0 0/24% 24% 0 0}
-.cadre img{grid-area:1/1;width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 60%;opacity:0;transition:opacity .6s}
-.cadre img.vu{opacity:1}
-.saisons{border:0;padding:0;margin-top:14px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.saisons label{position:relative;text-align:center;cursor:pointer;font-size:.86rem;line-height:1.25;color:var(--doux)}
-.saisons input{position:absolute;opacity:0;width:1px;height:1px}
-.saisons img{width:58px;height:58px;margin:0 auto 6px;border-radius:50%;object-fit:cover;padding:3px;border:1.5px solid #0000;transition:border-color .25s}
-.saisons input:checked+img{border-color:#a8894a}.saisons input:checked~span{color:var(--encre)}
-.saisons input:focus-visible+img{outline:2px solid var(--encre);outline-offset:2px}
-.legende{margin-top:10px;text-align:center;font-size:.92rem;color:var(--doux)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hero p{font-size:1.2rem;margin:1.4rem 0 2.1rem;max-width:28rem;color:var(--doux)}
 
 .atelier{display:grid;grid-template-columns:5fr 6fr;gap:clamp(32px,8vw,128px);align-items:center;padding:var(--air) var(--bord)}
 .atelier img{width:100%;aspect-ratio:3/4;object-fit:cover}
@@ -112,8 +101,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:.2rem 1.8rem}footer nav a{padding:.6r
  .burger{display:block}
  .nav nav#menu{position:absolute;top:100%;left:0;right:0;display:none;flex-direction:column;gap:0;background:var(--blanc);padding:.6rem var(--bord) 1.6rem;border-bottom:1px solid var(--sable)}
  .nav nav#menu.open{display:flex}.nav nav#menu a{font:500 1.9rem var(--titre);padding:.6rem 0}
- .hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"scene" "texte"}.accroche{padding:28px var(--bord) 48px;text-align:center}.accroche p{margin-inline:auto}
- .scene{width:min(100% - 2*var(--bord),440px);padding-top:16px}.cadre{aspect-ratio:1}.saisons img{width:52px;height:52px}
+ .hero{grid-template-columns:minmax(0,1fr)}.hero img{order:-1;height:auto;min-height:0;aspect-ratio:1;object-position:50% 38%}.hero div{padding:36px var(--bord) 52px;text-align:center}.hero p{margin-inline:auto}
  .atelier>img{aspect-ratio:4/3}
  .atelier,.surmesure ol{grid-template-columns:minmax(0,1fr)}
  .prod{flex-basis:calc((100% - 14px)/2)}

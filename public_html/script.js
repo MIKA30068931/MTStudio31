@@ -252,19 +252,6 @@ cercle.addEventListener('input',compose);
 cercle.addEventListener('submit',e=>{e.preventDefault();const m=$('#message');m.value=compose();$('#contact').scrollIntoView();m.focus({preventScroll:true})});
 compose();
 
-// Accueil : le cercle change avec la saison choisie
-const scene=$('.scene');
-if(scene){
-  const vues=[...scene.querySelectorAll('.cadre img')],choix=[...scene.querySelectorAll('[name=saison]')];
-  choix.forEach((r,i)=>r.addEventListener('change',()=>{
-    vues.forEach((v,k)=>{v.loading='eager';v.classList.toggle('vu',k===i);v.toggleAttribute('aria-hidden',k!==i)});
-    $('#hero-legende').textContent=i?'Visuel d’inspiration.':'Une de mes créations.';
-  }));
-  $('#hero-composer').addEventListener('click',()=>{
-    const v=choix.find(r=>r.checked).value;cercle.querySelector('[name=ambiance][value="'+v+'"]').checked=true;compose();
-  });
-}
-
 // Formulaire
 const form=$('#form'),etat=$('#etat');
 form.addEventListener('submit',e=>{
