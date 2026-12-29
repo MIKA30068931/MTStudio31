@@ -10,13 +10,12 @@ const reste=p=>{const s=p.id.startsWith('lot-')?STOCK_LOT:STOCK_FAMILLE[p.famill
 
 // ====== FRAIS DE PORT (payés par l'acheteur), France métropolitaine ======
 // Tarifs relevés le 29/12/2026. La Poste et Colissimo : grille applicable au 1er janvier 2027.
-// Chaque tranche : [poids maximum en grammes, prix en €]. Liste vide = prix à confirmer.
+// Chaque tranche : [poids maximum en grammes, prix en €].
 const PORT={
   'Lettre suivie':{tranches:[[20,2.17],[100,3.84],[250,6.26],[500,8.48],[1000,10.63],[2000,12.76]],emballage:30},
   'Mondial Relay, point relais':{tranches:[[500,4.15],[1000,5.99]],emballage:80,relais:true},
   'Colissimo, point de retrait':{tranches:[[250,5.09],[500,7.29],[1000,9.39],[2000,11.09]],emballage:80,relais:true},
-  'Colissimo, à domicile':{tranches:[[250,5.79],[500,7.99],[1000,10.09],[2000,11.79]],emballage:80},
-  'Chronopost, point relais':{tranches:[],emballage:80,relais:true}
+  'Colissimo, à domicile':{tranches:[[250,5.79],[500,7.99],[1000,10.09],[2000,11.79]],emballage:80}
 };
 // Poids ESTIMÉS d'une pièce, en grammes : à remplacer par les vrais poids
 const poids=p=>p.id.startsWith('lot-')?100:p.groupe==='Grands cercles'?500:p.groupe==='Petits cercles'?350:p.id.startsWith('pp-')?40:p.id.startsWith('gp-')?60:
@@ -162,7 +161,7 @@ const fraisPort=(t=transporteur())=>{const g=lignes().reduce((s,l)=>s+l.n*poids(
 const prixPort=f=>f==null?'à confirmer':euros(f);
 const totalTexte=()=>{const f=fraisPort();return 'Total : '+euros(total()+(f||0))+(f==null?' + frais de port':'')+(aDevis()?' + pièces sur devis':'')};
 const resume=()=>'Articles : '+euros(total())+(aDevis()?' + pièces sur devis':'')+'\nFrais de port ('+transporteur()+') : '+prixPort(fraisPort())+'\n'+totalTexte();
-const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\n'+(estMondial()&&point?'Point retrait choisi : '+point:(PORT[transporteur()].relais?'Point relais souhaité':'Adresse de livraison')+' : '+$('#relais').value.trim())+'\n\n';
+const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\n'+(PORT[transporteur()].relais&&point?'Point retrait choisi : '+point:(PORT[transporteur()].relais?'Point relais souhaité':'Adresse de livraison')+' : '+$('#relais').value.trim())+'\n\n';
 const boite=$('#panier');
 // Choix du point retrait : module officiel Mondial Relay, chargé seulement à la demande
 let point='';
@@ -172,20 +171,33 @@ let module;
 const chargeModule=()=>module||(module=(window.jQuery?Promise.resolve():charge('https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js','sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs'))
   .then(()=>charge('https://widget.mondialrelay.com/parcelshop-picker/jquery.plugin.mondialrelay.parcelshoppicker.min.js'))
   .then(()=>{if(!window.jQuery.fn.MR_ParcelShopPicker)throw 0}).catch(e=>{module=null;throw e}));
+// Colissimo : liste ouverte de La Poste (bureaux de poste, agences postales et relais poste)
+const LAPOSTE='https://data.laposte.fr/data-fair/api/v1/datasets/laposte-poincont2/lines?size=200&qs=';
+async function chercheColissimo(codes,etat,intro){
+  const r=await fetch(LAPOSTE+encodeURIComponent('code_postal:('+codes.join(' OR ')+')'));if(!r.ok)throw 0;
+  const l=(await r.json()).results.sort((a,b)=>a.code_postal.localeCompare(b.code_postal)||a.libelle_du_site.localeCompare(b.libelle_du_site));
+  if(!l.length){etat.textContent='Aucun bureau de poste trouvé ici. Essayez un code postal voisin.';return}
+  const ul=el('ul','points');l.forEach(x=>{const nom=x.libelle_du_site.replace(/ BP$/,''),lieu=x.adresse+', '+x.code_postal+' '+x.localite,li=el('li'),b=el('button');b.type='button';b.setAttribute('aria-pressed','false');
+    b.append(el('b','',nom),el('span','',x.caracteristique_du_site+' · '+lieu));
+    b.addEventListener('click',()=>{ul.querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o===b));point=nom+', '+lieu;etat.textContent='Point retrait choisi : '+point;panier()});
+    li.append(b);ul.append(li)});
+  $('#mr-carte').replaceChildren(ul);etat.textContent=intro+'Touchez un point retrait pour le choisir.'}
 async function cherche(){
-  const saisie=$('#relais').value.trim(),etat=$('#mr-etat');let cp=(saisie.match(/\b\d{5}\b/)||[''])[0],autour='';
+  const saisie=$('#relais').value.trim(),etat=$('#mr-etat');let cp=(saisie.match(/\b\d{5}\b/)||[''])[0],autour='',codes=[cp];
   if(!saisie){etat.textContent='Indiquez d’abord votre ville ou votre code postal.';$('#relais').focus();return}
-  etat.textContent='Recherche des points retrait…';point='';
-  try{await chargeModule()}catch(e){etat.textContent='La carte n’est pas disponible. Indiquez le point retrait souhaité dans le champ ci-dessus.';return}
-  // La carte n'accepte qu'un code postal : on le trouve à partir du nom de la ville
-  if(!cp)try{const r=await fetch('https://geo.api.gouv.fr/communes?fields=nom,codesPostaux&boost=population&limit=1&nom='+encodeURIComponent(saisie)),[v]=await r.json();cp=v.codesPostaux.sort()[0];autour='Points autour de '+cp+' '+v.nom+'. Pour un autre quartier, saisissez son code postal. '}
+  etat.textContent='Recherche des points retrait…';point='';$('#mr-carte').replaceChildren();
+  // Les deux recherches partent d'un code postal : on le trouve à partir du nom de la ville
+  if(!cp)try{const r=await fetch('https://geo.api.gouv.fr/communes?fields=nom,codesPostaux&boost=population&limit=1&nom='+encodeURIComponent(saisie)),[v]=await r.json();codes=v.codesPostaux.sort();cp=codes[0];
+      autour=estMondial()?'Points autour de '+cp+' '+v.nom+'. Pour un autre quartier, saisissez son code postal. ':''}
     catch(e){etat.textContent='Ville introuvable. Essayez avec le code postal.';return}
+  if(!estMondial()){try{await chercheColissimo(codes,etat,autour)}catch(e){etat.textContent='La liste n’est pas disponible. Indiquez le point retrait souhaité dans le champ ci-dessus.'}return}
+  try{await chargeModule()}catch(e){etat.textContent='La carte n’est pas disponible. Indiquez le point retrait souhaité dans le champ ci-dessus.';return}
   const zone=el('div');zone.id='mr-zone';const cible=el('input');cible.type='hidden';cible.id='mr-id';$('#mr-carte').replaceChildren(zone,cible);
   window.jQuery(zone).MR_ParcelShopPicker({Target:'#mr-id',Brand:REGLAGES.mondialrelay,Country:'FR',PostCode:cp,ColLivMod:'24R',NbResults:'7',Responsive:true,ShowResultsOnMap:true,
     OnParcelShopSelected:d=>{point=[d.Nom,d.Adresse1,d.Adresse2,d.CP+' '+d.Ville].map(x=>(x||'').trim()).filter(Boolean).join(', ')+' (n° '+d.ID+')';etat.textContent='Point retrait choisi : '+point;panier()}});
   etat.textContent=autour+'Touchez un point retrait pour le choisir.'}
 $('#mr-chercher').addEventListener('click',cherche);
-$('#relais').addEventListener('keydown',e=>{if(e.key==='Enter'&&estMondial()){e.preventDefault();cherche()}});
+$('#relais').addEventListener('keydown',e=>{if(e.key==='Enter'&&PORT[transporteur()].relais){e.preventDefault();cherche()}});
 $('#relais').addEventListener('input',()=>{if(point){point='';$('#mr-etat').textContent=''}});
 const annonce=t=>{$('#annonce').textContent=t};
 function panier(){
@@ -207,12 +219,13 @@ function panier(){
   $('#note-lettre').hidden=!lettre.disabled;
   document.querySelectorAll('[data-port]').forEach(s=>s.textContent=s.dataset.port==='Lettre suivie'&&lettre.disabled?'indisponible':prixPort(fraisPort(s.dataset.port)));
   $('#relais-label').textContent=PORT[transporteur()].relais?'Ville ou code postal du point relais':'Adresse de livraison';
-  $('#mr').hidden=!estMondial();
+  $('#mr').hidden=!PORT[transporteur()].relais;
+  $('#mr-chercher').textContent='Voir les points retrait '+transporteur().split(',')[0];
   $('#panier-total').textContent=totalTexte();
   $('#panier-detail').textContent='Articles '+euros(total())+' + port '+prixPort(fraisPort());
   $('#cart-quote').textContent=aDevis()?'Demander un devis':'Commander';
   const w=$('#cart-wa');w.hidden=!t||!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
-document.querySelectorAll('[name=port]').forEach(r=>r.addEventListener('change',panier));
+document.querySelectorAll('[name=port]').forEach(r=>r.addEventListener('change',()=>{point='';$('#mr-etat').textContent='';$('#mr-carte').replaceChildren();panier()}));
 $('#relais').addEventListener('input',panier);
 $('#ouvrir-panier').addEventListener('click',()=>boite.showModal());
 $('#panier-fermer').addEventListener('click',()=>boite.close());

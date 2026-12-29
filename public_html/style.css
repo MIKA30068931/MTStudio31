@@ -188,3 +188,7 @@ body:has(.panier[open]){overflow:hidden}
 #mr[hidden]{display:none}#mr{min-width:0;text-align:left}#mr-etat{margin:.6rem 0;font-size:.95rem;overflow-wrap:anywhere}#mr-etat:empty{margin:0}
 #mr-carte{min-width:0;max-width:100%;overflow:hidden}#mr-carte input[type=text]{min-height:40px}
 #mr-carte .MR-Widget{box-sizing:border-box;width:100%!important;max-width:100%!important;margin:0!important}
+.points{list-style:none;margin:0;padding:0;max-height:320px;overflow-y:auto;border:1px solid var(--sable)}
+.points button{display:grid;gap:.15rem;width:100%;padding:.7rem .8rem;border:0;border-bottom:1px solid var(--sable);background:none;text-align:left;font:400 .95rem/1.4 var(--texte);color:var(--encre);cursor:pointer}
+.points button span{color:var(--doux)}.points button:hover{background:var(--beige)}
+.points button[aria-pressed=true]{background:var(--encre);color:#fff}.points button[aria-pressed=true] span{color:#fff}
