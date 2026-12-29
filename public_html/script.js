@@ -115,35 +115,60 @@ tabs.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];i
 function montrer(i){
   [...tabs.children].forEach((b,j)=>{b.setAttribute('aria-selected',i===j);b.tabIndex=i===j?0:-1});
   $('#shop').setAttribute('aria-labelledby','tab'+i);
+  majCartes=[];
   let groupe;
   $('#shop').replaceChildren(...CREATIONS.filter(p=>p.famille===onglets[i]).flatMap(p=>{
     const c=carte(p);if(p.groupe)c.classList.add(p.groupe==='Grands cercles'?'grand':'petit');
     if(p.groupe===groupe)return[c];groupe=p.groupe;return[el('li','groupe',groupe),c]}))}
+// Stock maximum d'une ligne du panier (99 quand la pièce n'est pas limitée)
+const maxi=p=>{const r=reste(p);return r==null?99:r};
+const borne=(k,n)=>{const p=CREATIONS.find(x=>x.id===k.split('|')[0]),v=p?Math.min(maxi(p),Math.max(0,Math.floor(n)||0)):0;if(v)qte[k]=v;else delete qte[k]};
+let majCartes=[];
 function carte(p){
   const a=el('li','prod'+(p.carre?' carre':'')),im=el('img');im.src=p.img;im.alt=p.nom;im.width=1152;im.height=p.carre?1152:1536;im.loading='lazy';
-  const bas=el('div','bas'),q=el('div','qty'),m=el('button','','−'),n=el('output'),k=el('button','','+');
-  m.type=k.type='button';m.setAttribute('aria-label','Retirer : '+p.nom);k.setAttribute('aria-label','Ajouter : '+p.nom);
+  const bas=el('div','bas'),add=el('button','ajout'),deja=el('p','deja');add.type='button';add.setAttribute('aria-label','Ajouter : '+p.nom);
   let sel;const cle=()=>sel?p.id+'|'+sel.value:p.id;
-  const dispo=reste(p),max=dispo==null?99:dispo;
-  const maj=()=>{const v=qte[cle()]||0;n.textContent=v;m.disabled=!v;k.disabled=v>=max;a.classList.toggle('choisi',v>0)};
-  const bouge=d=>{const c=cle();qte[c]=Math.min(max,Math.max(0,(qte[c]||0)+d));maj();panier()};
+  const dispo=reste(p);
+  const maj=()=>{const v=qte[cle()]||0,plein=v>=maxi(p);
+    add.disabled=plein;add.textContent=dispo===0?'Rupture de stock':plein?'Déjà au panier':'Ajouter au panier';
+    deja.textContent=v?'Dans votre panier : '+v:'';a.classList.toggle('choisi',v>0)};
   if(p.choix){sel=el('select');sel.setAttribute('aria-label',p.choix.label+' : '+p.nom);p.choix.valeurs.forEach(x=>sel.append(new Option(p.choix.label+' '+x,x)));sel.addEventListener('change',maj)}
-  m.addEventListener('click',()=>bouge(-1));k.addEventListener('click',()=>bouge(1));maj();
-  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);if(dispo!=null){txt.append(el('p','stock',dispo?dispo+(dispo>1?' disponibles':' disponible'):'Rupture de stock'));a.classList.toggle('rupture',!dispo)}
-  a.append(im,el('h3','',p.nom),txt,bas);return a}
+  add.addEventListener('click',()=>{borne(cle(),(qte[cle()]||0)+1);panier();annonce(p.nom+' ajouté au panier')});
+  maj();majCartes.push(maj);
+  bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)));const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);
+  if(dispo!=null){txt.append(el('p','stock',dispo?dispo+(dispo>1?' disponibles':' disponible'):'Rupture de stock'));a.classList.toggle('rupture',!dispo)}
+  bas.append(add,deja);a.append(im,el('h3','',p.nom),txt,bas);return a}
 const total=()=>lignes().reduce((s,l)=>s+l.n*(l.p.prix||0),0);
 const aDevis=()=>lignes().some(l=>l.p.prix==null);
 const resume=()=>{const t=total();return t?'Total : '+euros(t)+(aDevis()?' + pièces sur devis':''):''};
 const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+(resume()?'\n'+resume():'')+'\n\n';
+const boite=$('#panier');
+const annonce=t=>{$('#annonce').textContent=t};
 function panier(){
-  const c=lignes(),t=c.reduce((s,l)=>s+l.n,0),s=t>1?'s':'';
-  $('#cart').hidden=!t;document.body.classList.toggle('a-panier',t>0);if(!t)return;
-  $('#cart-count').textContent=t+' article'+s+(resume()?', '+resume().replace('Total : ','total '):'');
-  $('#cart-list').textContent=c.map(l=>l.n+' × '+l.nom).join(', ');
+  const c=lignes(),t=c.reduce((s,l)=>s+l.n,0);
+  try{localStorage.setItem('agde_panier',JSON.stringify(qte))}catch(e){}
+  $('#compteur').textContent=t;$('#compteur').hidden=!t;$('#ouvrir-panier').setAttribute('aria-label','Panier : '+t+' article'+(t>1?'s':''));
+  majCartes.forEach(f=>f());
+  $('#panier-vide').hidden=!!t;$('#panier-pied').hidden=!t;
+  $('#panier-lignes').replaceChildren(...Object.keys(qte).map((k,i)=>{const l=c[i],li=el('li'),im=el('img'),d=el('div'),q=el('div','qty'),m=el('button','','−'),n=el('output','',l.n),plus=el('button','','+'),x=el('button','lien','Retirer');
+    im.src=l.p.img;im.alt='';m.type=plus.type=x.type='button';m.setAttribute('aria-label','Diminuer : '+l.nom);plus.setAttribute('aria-label','Augmenter : '+l.nom);x.setAttribute('aria-label','Retirer : '+l.nom);
+    plus.disabled=l.n>=maxi(l.p);
+    const change=(v,sel)=>{borne(k,v);panier();const b=$('#panier-lignes').querySelector('[aria-label="'+CSS.escape(sel+' : '+l.nom)+'"]');(b&&!b.disabled?b:$('#panier-fermer')).focus()};
+    m.addEventListener('click',()=>change(l.n-1,'Diminuer'));plus.addEventListener('click',()=>change(l.n+1,'Augmenter'));x.addEventListener('click',()=>change(0,'Retirer'));
+    q.append(m,n,plus);d.append(el('b','',l.nom),el('span','',l.p.prix==null?'Prix sur demande':euros(l.p.prix*l.n)),q,x);
+    if(plus.disabled&&reste(l.p)!=null)d.append(el('small','','Stock maximum atteint'));
+    li.append(im,d);return li}));
+  $('#panier-total').textContent=resume();
   $('#cart-quote').textContent=aDevis()?'Demander un devis':'Commander';
-  const w=$('#cart-wa');w.hidden=!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
-$('#cart-quote').addEventListener('click',()=>{const m=$('#message');m.value=demande();$('#contact').scrollIntoView();m.focus({preventScroll:true})});
-montrer(0);
+  const w=$('#cart-wa');w.hidden=!t||!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
+$('#ouvrir-panier').addEventListener('click',()=>boite.showModal());
+$('#panier-fermer').addEventListener('click',()=>boite.close());
+$('#panier-continuer').addEventListener('click',()=>{boite.close();$('#boutique').scrollIntoView()});
+boite.addEventListener('click',e=>{if(e.target===boite)boite.close()});
+$('#cart-quote').addEventListener('click',()=>{boite.close();const m=$('#message');m.value=demande();$('#contact').scrollIntoView();m.focus({preventScroll:true})});
+// Le panier est gardé dans le navigateur du visiteur, et recadré sur le stock actuel
+try{Object.entries(JSON.parse(localStorage.getItem('agde_panier'))||{}).forEach(([k,n])=>borne(k,n))}catch(e){}
+montrer(0);panier();
 
 // Cercle fleuri à composer : base selon la taille + tricotin (2 € la lettre, 6 € minimum)
 const cercle=$('#cercle');

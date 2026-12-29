@@ -17,7 +17,7 @@
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Au Grès des Envies","url":"https://augresdesenvies.com/","image":"https://augresdesenvies.com/images/og.jpg","description":"Compositions de fleurs séchées et lingettes lavables, faites main."}</script>
 </head>
 <body>
@@ -32,6 +32,9 @@
     <a href="#surmesure">Sur mesure</a>
     <a href="#contact">Contact</a>
   </nav>
+  <button class="ouvrir" type="button" id="ouvrir-panier" aria-label="Panier" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M5 8h14l-1 12H6zM9 10V6.5a3 3 0 0 1 6 0V10"/></svg><span id="compteur" hidden>0</span>
+  </button>
 </header>
 
 <main id="contenu">
@@ -69,18 +72,11 @@
 <section id="boutique" class="boutique">
   <div class="tete">
     <h2>Les créations</h2>
-    <p>Choisissez vos pièces et les quantités, puis envoyez votre demande. Je vous réponds pour confirmer la commande, et le prix des pièces qui n’en affichent pas encore.</p>
+    <p>Ajoutez vos pièces au panier, puis passez commande. Je vous réponds pour confirmer la commande, et le prix des pièces qui n’en affichent pas encore.</p>
   </div>
   <div class="tabs" role="tablist" aria-label="Familles de créations" id="tabs"></div>
   <ul id="shop" class="shop" role="tabpanel" tabindex="-1"></ul>
   <p class="note">Photos de mes créations, sur fond retouché. Chaque pièce est unique&nbsp;: la vôtre aura ses propres nuances.</p>
-  <div class="cart" id="cart" role="status" hidden>
-    <div class="cart-info"><b id="cart-count"></b><span id="cart-list"></span></div>
-    <div class="cart-actions">
-      <a class="btn creux" id="cart-wa" href="#" target="_blank" rel="noopener" hidden>Par WhatsApp</a>
-      <button class="btn" type="button" id="cart-quote">Demander un devis</button>
-    </div>
-  </div>
 </section>
 
 <section id="personnalisation" class="perso">
@@ -154,9 +150,23 @@
 </main>
 <footer><a class="logo" href="#top"><img src="images/logo-complet.webp" width="640" height="569" alt="Au Grès des Envies"></a><nav aria-label="Informations légales"><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Confidentialité</a><a href="cgv.html">Conditions de vente</a></nav><small>© <span id="y">2026</span> Au Grès des Envies</small></footer>
 
+<dialog class="panier" id="panier" aria-labelledby="panier-titre">
+  <div class="panier-tete"><h2 id="panier-titre">Votre panier</h2><button type="button" id="panier-fermer" aria-label="Fermer le panier">&times;</button></div>
+  <p id="panier-vide">Votre panier est vide.</p>
+  <ul id="panier-lignes"></ul>
+  <div id="panier-pied">
+    <b id="panier-total"></b>
+    <button class="btn" type="button" id="cart-quote">Commander</button>
+    <a class="btn creux" id="cart-wa" href="#" target="_blank" rel="noopener" hidden>Commander par WhatsApp</a>
+    <button class="lien" type="button" id="panier-continuer">Continuer mes achats</button>
+    <small>Aucun paiement à cette étape : la commande est d’abord confirmée par la créatrice.</small>
+  </div>
+</dialog>
+<p class="cache" id="annonce" role="status"></p>
+
 <button class="bulle" type="button" data-chat aria-label="Discuter de votre projet">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 5h16v11H10l-5 4v-4H4z"/></svg>
 </button>
-<script src="script.js?v=34"></script>
+<script src="script.js?v=35"></script>
 </body>
 </html>
