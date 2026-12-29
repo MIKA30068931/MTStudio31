@@ -9,6 +9,8 @@ const REGLAGES={
 // Créations proposées. "prix" en euros (ex : 4.5), ou null pour « Sur devis ». "carre" : photo carrée.
 const FAMILLES=['Fleurs séchées','Barrettes','Élastiques','Chouchous','Pochettes','Lingettes lavables'];
 const CREATIONS=[
+  {id:'grand-noel',famille:'Fleurs séchées',nom:'Grand cercle Noël',desc:'Mot « Noël » tricoté en rouge, fleurs séchées, baies et pommes de pin.',prix:28,img:'images/cercle-noel.webp'},
+  {id:'grand-rouge-vert',famille:'Fleurs séchées',nom:'Grand cercle rouge et vert',desc:'Deux bouquets de verdure, baies rouges, lagurus et pommes de pin argentées.',prix:25,img:'images/cercle-rouge-vert.webp'},
   {id:'blanc-rouge',famille:'Fleurs séchées',nom:'Cercle blanc et rouge',desc:'Fougères blanches, lagurus, pommes de pin et ruban de dentelle.',prix:null,img:'images/cercle-blanc-rouge.webp'},
   {id:'kraft',famille:'Fleurs séchées',nom:'Cercle kraft',desc:'Tubes en papier kraft, lagurus crème et rouges, touches de jaune.',prix:null,img:'images/cercle-kraft.webp'},
   {id:'noir',famille:'Fleurs séchées',nom:'Cercle noir',desc:'Tubes noirs, fleurs corail, fuchsia et mauves.',prix:null,img:'images/cercle-noir.webp'},
