@@ -48,8 +48,9 @@ p{text-wrap:pretty}a{color:inherit;text-underline-offset:.3em;text-decoration-th
 .shop{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:2.8rem clamp(14px,1.8vw,26px)}.shop:focus{outline:0}
 .prod{flex:0 1 calc((100% - 3*clamp(14px,1.8vw,26px))/4);display:grid;grid-template-rows:auto auto 1fr auto;gap:.4rem}
 .prod img{width:100%;aspect-ratio:3/4;object-fit:cover;margin-bottom:.8rem}
+.prod.carre img{aspect-ratio:1}
 .prod p{color:var(--doux);line-height:1.5}
-.bas{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.7rem}.prix{color:var(--doux)}
+.bas{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}.prix{color:var(--doux)}
 .qty{display:flex;align-items:center;border:1px solid #b9ab97;background:var(--blanc)}
 .qty button{width:44px;height:44px;border:0;background:none;font:400 1.3rem/1 var(--texte);cursor:pointer;color:var(--encre)}
 .qty button:hover:not(:disabled){background:var(--sable)}.qty button:disabled{opacity:.35;cursor:default}
@@ -107,5 +108,5 @@ footer nav{display:flex;flex-wrap:wrap;gap:.2rem 1.8rem}footer nav a{padding:.6r
  .atelier,.surmesure ol{grid-template-columns:minmax(0,1fr)}
  .prod{flex-basis:calc((100% - 14px)/2)}
 }
-@media(max-width:560px){.tabs{gap:.2rem 1.4rem}#form{grid-template-columns:minmax(0,1fr)}.btn{width:100%}.hero .btn{width:auto}.cart-actions{width:100%}.prod{flex-basis:100%}.cart{padding:1rem}footer{flex-direction:column;text-align:center}footer nav{justify-content:center}.fin{justify-content:center}}
+@media(max-width:560px){.tabs{gap:.2rem 1.4rem}#form{grid-template-columns:minmax(0,1fr)}.btn{width:100%}.hero .btn{width:auto}.cart-actions{width:100%}.prod.carre h3{font-size:1.35rem}.prod.carre p{font-size:.98rem}.prod:not(.carre){flex-basis:100%}.cart{padding:1rem}footer{flex-direction:column;text-align:center}footer nav{justify-content:center}.fin{justify-content:center}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}

@@ -6,13 +6,44 @@ const REGLAGES={
   instagram:'',  // adresse complète du compte
   facebook:''
 };
-// Créations proposées. "prix" accepte par ex. '20 €' ; "famille" doit figurer dans FAMILLES.
-const FAMILLES=['Fleurs séchées','Lingettes lavables'];
+// Créations proposées. "prix" en euros (ex : 4.5), ou null pour « Sur devis ». "carre" : photo carrée.
+const FAMILLES=['Fleurs séchées','Barrettes','Élastiques','Lingettes lavables'];
 const CREATIONS=[
-  {id:'blanc-rouge',famille:'Fleurs séchées',nom:'Cercle blanc et rouge',desc:'Fougères blanches, lagurus, pommes de pin et ruban de dentelle.',prix:'Sur devis',img:'images/cercle-blanc-rouge.webp'},
-  {id:'kraft',famille:'Fleurs séchées',nom:'Cercle kraft',desc:'Tubes en papier kraft, lagurus crème et rouges, touches de jaune.',prix:'Sur devis',img:'images/cercle-kraft.webp'},
-  {id:'noir',famille:'Fleurs séchées',nom:'Cercle noir',desc:'Tubes noirs, fleurs corail, fuchsia et mauves.',prix:'Sur devis',img:'images/cercle-noir.webp'},
-  {id:'arc-en-ciel',famille:'Lingettes lavables',nom:'Lingette arc-en-ciel',desc:'Une face en tissu imprimé, une face blanche toute douce.',prix:'Sur devis',img:'images/lingette-arc-en-ciel.webp'}
+  {id:'blanc-rouge',famille:'Fleurs séchées',nom:'Cercle blanc et rouge',desc:'Fougères blanches, lagurus, pommes de pin et ruban de dentelle.',prix:null,img:'images/cercle-blanc-rouge.webp'},
+  {id:'kraft',famille:'Fleurs séchées',nom:'Cercle kraft',desc:'Tubes en papier kraft, lagurus crème et rouges, touches de jaune.',prix:null,img:'images/cercle-kraft.webp'},
+  {id:'noir',famille:'Fleurs séchées',nom:'Cercle noir',desc:'Tubes noirs, fleurs corail, fuchsia et mauves.',prix:null,img:'images/cercle-noir.webp'},
+  {id:'tournesols',famille:'Barrettes',nom:'Tournesols',desc:'Deux barrettes vertes, fleurs de tournesol.',prix:3,img:'images/barrettes/tournesols.webp',carre:true},
+  {id:'fleurs-bleues',famille:'Barrettes',nom:'Fleurs menthe',desc:'Deux barrettes bleu marine, fleurs vert menthe.',prix:3,img:'images/barrettes/fleurs-bleues.webp',carre:true},
+  {id:'arc-en-ciel-citron',famille:'Barrettes',nom:'Arc-en-ciel citron',desc:'Deux barrettes jaune pâle, arcs-en-ciel et nuages.',prix:3,img:'images/barrettes/arc-en-ciel-citron.webp',carre:true},
+  {id:'arc-en-ciel-orange',famille:'Barrettes',nom:'Arc-en-ciel orange',desc:'Deux barrettes orange, arcs-en-ciel et nuages.',prix:3,img:'images/barrettes/arc-en-ciel-orange.webp',carre:true},
+  {id:'fleurs-lilas',famille:'Barrettes',nom:'Fleurs lilas',desc:'Deux barrettes lilas, fleurs assorties.',prix:3,img:'images/barrettes/fleurs-lilas.webp',carre:true},
+  {id:'organza-violet',famille:'Barrettes',nom:'Fleurs d\'organza',desc:'Deux barrettes violet foncé, fleurs en tissu mauve.',prix:3,img:'images/barrettes/organza-violet.webp',carre:true},
+  {id:'coeurs-turquoise',famille:'Barrettes',nom:'Cœurs turquoise',desc:'Deux barrettes turquoise, cœurs pailletés.',prix:3,img:'images/barrettes/coeurs-turquoise.webp',carre:true},
+  {id:'noeud-peche',famille:'Barrettes',nom:'Nœud pêche',desc:'Grand nœud en satin, fleur blanche et perle.',prix:3,img:'images/barrettes/noeud-peche.webp',carre:true},
+  {id:'coeurs-corail',famille:'Barrettes',nom:'Cœurs corail',desc:'Deux barrettes argentées, cœurs orange et rose.',prix:3,img:'images/barrettes/coeurs-corail.webp',carre:true},
+  {id:'coeurs-dores',famille:'Barrettes',nom:'Cœurs dorés',desc:'Deux barrettes argentées, cœurs à paillettes dorées.',prix:3,img:'images/barrettes/coeurs-dores.webp',carre:true},
+  {id:'roses-noires',famille:'Barrettes',nom:'Roses noires',desc:'Deux barrettes argentées, roses noires.',prix:3,img:'images/barrettes/roses-noires.webp',carre:true},
+  {id:'rennes',famille:'Barrettes',nom:'Rennes de Noël',desc:'Deux barrettes dorées, petits rennes.',prix:3,img:'images/barrettes/rennes.webp',carre:true},
+  {id:'moufles',famille:'Barrettes',nom:'Moufles de Noël',desc:'Deux barrettes blanches, moufles rouges.',prix:3,img:'images/barrettes/moufles.webp',carre:true},
+  {id:'noeuds-verts',famille:'Barrettes',nom:'Nœuds rennes',desc:'Deux petits nœuds verts à motifs de rennes.',prix:3,img:'images/barrettes/noeuds-verts.webp',carre:true},
+  {id:'couronnes',famille:'Barrettes',nom:'Couronnes de Noël',desc:'Deux barrettes dorées, couronnes vertes.',prix:3,img:'images/barrettes/couronnes.webp',carre:true},
+  {id:'sapins',famille:'Barrettes',nom:'Sapins de Noël',desc:'Deux barrettes dorées, sapins décorés.',prix:3,img:'images/barrettes/sapins.webp',carre:true},
+  {id:'noeuds-rouges',famille:'Barrettes',nom:'Nœuds rouges',desc:'Deux petits nœuds en satin rouge.',prix:3,img:'images/barrettes/noeuds-rouges.webp',carre:true},
+  {id:'noeuds-rayes',famille:'Barrettes',nom:'Nœuds rayés',desc:'Deux petits nœuds à vagues rouges et vertes.',prix:3,img:'images/barrettes/noeuds-rayes.webp',carre:true},
+  {id:'fleurs-sechees',famille:'Barrettes',nom:'Nœud fleurs séchées',desc:'Nœud blanc garni de fleurs corail et crème.',prix:4,img:'images/barrettes/fleurs-sechees.webp',carre:true},
+  {id:'tulle-papillons',famille:'Barrettes',nom:'Tulle papillons',desc:'Nœud en tulle rose imprimé de papillons.',prix:4,img:'images/barrettes/tulle-papillons.webp',carre:true},
+  {id:'tulle-pois',famille:'Barrettes',nom:'Tulle à pois',desc:'Nœud en tulle blanc, petite fleur vieux rose.',prix:4,img:'images/barrettes/tulle-pois.webp',carre:true},
+  {id:'rouge-rose',famille:'Barrettes',nom:'Nœud rouge à la rose',desc:'Satin rouge, rose foncée et touche dorée.',prix:4,img:'images/barrettes/rouge-rose.webp',carre:true},
+  {id:'mousseline-rose',famille:'Barrettes',nom:'Mousseline rose',desc:'Double nœud rose à bords frangés, bijou argenté.',prix:4,img:'images/barrettes/mousseline-rose.webp',carre:true},
+  {id:'satin-ivoire',famille:'Barrettes',nom:'Grand nœud ivoire',desc:'Nœud satiné à longs pans.',prix:4,img:'images/barrettes/satin-ivoire.webp',carre:true},
+  {id:'ivoire-frange',famille:'Barrettes',nom:'Nœud ivoire long',desc:'Tissu ivoire frangé, longs pans, sur pince.',prix:4.5,img:'images/barrettes/ivoire-frange.webp',carre:true},
+  {id:'ivoire-court',famille:'Barrettes',nom:'Nœud ivoire court',desc:'Tissu ivoire frangé, sur pince.',prix:4.5,img:'images/barrettes/ivoire-court.webp',carre:true},
+  {id:'blanc-fleur-rose',famille:'Barrettes',nom:'Nœud fleurs roses',desc:'Nœud blanc, pétales roses et perles.',prix:4.5,img:'images/barrettes/blanc-fleur-rose.webp',carre:true},
+  {id:'organza-coeurs',famille:'Barrettes',nom:'Organza à cœurs',desc:'Nœud rouge transparent à cœurs blancs.',prix:4.5,img:'images/barrettes/organza-coeurs.webp',carre:true},
+  {id:'organza-degrade',famille:'Barrettes',nom:'Organza dégradé',desc:'Nœud transparent, du rose vif au blanc.',prix:4.5,img:'images/barrettes/organza-degrade.webp',carre:true},
+  {id:'elastique-fuchsia',famille:'Élastiques',nom:'Élastiques fuchsia',desc:'Deux élastiques, nœuds fuchsia et roses dorées.',prix:3,img:'images/barrettes/elastique-fuchsia.webp',carre:true},
+  {id:'elastique-noir',famille:'Élastiques',nom:'Élastiques noirs',desc:'Deux élastiques, nœuds noirs pailletés et roses dorées.',prix:3,img:'images/barrettes/elastique-noir.webp',carre:true},
+  {id:'arc-en-ciel',famille:'Lingettes lavables',nom:'Lingette arc-en-ciel',desc:'Une face en tissu imprimé, une face blanche toute douce.',prix:null,img:'images/lingette-arc-en-ciel.webp'}
 ];
 // =====================================
 
@@ -32,7 +63,8 @@ menu.addEventListener('click',e=>{if(e.target.closest('a'))basculer(false)});
   if(u){const a=el('a','',n);a.href=u;a.target='_blank';a.rel='noopener';if(r.childNodes.length)r.append(' · ');r.append(a);r.hidden=false}}
 
 // Boutique
-const qte={},tabs=$('#tabs'),onglets=['Tout voir',...FAMILLES];
+const qte={},tabs=$('#tabs'),onglets=FAMILLES;
+const euros=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
 const choisies=()=>CREATIONS.filter(p=>qte[p.id]>0);
 onglets.forEach((f,i)=>{
   const b=el('button','tab',f);b.type='button';b.id='tab'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','shop');
@@ -42,21 +74,25 @@ tabs.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];i
 function montrer(i){
   [...tabs.children].forEach((b,j)=>{b.setAttribute('aria-selected',i===j);b.tabIndex=i===j?0:-1});
   $('#shop').setAttribute('aria-labelledby','tab'+i);
-  $('#shop').replaceChildren(...CREATIONS.filter(p=>!i||p.famille===onglets[i]).map(carte))}
+  $('#shop').replaceChildren(...CREATIONS.filter(p=>p.famille===onglets[i]).map(carte))}
 function carte(p){
-  const a=el('li','prod'),im=el('img');im.src=p.img;im.alt=p.nom;im.width=1152;im.height=1536;im.loading='lazy';
+  const a=el('li','prod'+(p.carre?' carre':'')),im=el('img');im.src=p.img;im.alt=p.nom;im.width=1152;im.height=p.carre?1152:1536;im.loading='lazy';
   const bas=el('div','bas'),q=el('div','qty'),m=el('button','','−'),n=el('output'),k=el('button','','+');
   m.type=k.type='button';m.setAttribute('aria-label','Retirer : '+p.nom);k.setAttribute('aria-label','Ajouter : '+p.nom);
   const maj=()=>{const v=qte[p.id]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
   const bouge=d=>{qte[p.id]=Math.min(99,Math.max(0,(qte[p.id]||0)+d));maj();panier()};
   m.addEventListener('click',()=>bouge(-1));k.addEventListener('click',()=>bouge(1));maj();
-  q.append(m,n,k);bas.append(el('span','prix',p.prix),q);a.append(im,el('h3','',p.nom),el('p','',p.desc),bas);return a}
-const demande=()=>'Bonjour, je souhaite un devis pour :\n'+choisies().map(p=>'- '+qte[p.id]+' × '+p.nom).join('\n')+'\n\n';
+  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Sur devis':euros(p.prix)),q);a.append(im,el('h3','',p.nom),el('p','',p.desc),bas);return a}
+const total=()=>choisies().reduce((s,p)=>s+qte[p.id]*(p.prix||0),0);
+const aDevis=()=>choisies().some(p=>p.prix==null);
+const resume=()=>{const t=total();return t?'Total : '+euros(t)+(aDevis()?' + pièces sur devis':''):''};
+const demande=()=>'Bonjour, je souhaite commander :\n'+choisies().map(p=>'- '+qte[p.id]+' × '+p.nom+' ('+p.famille+', '+(p.prix==null?'sur devis':euros(p.prix)+' pièce')+')').join('\n')+(resume()?'\n'+resume():'')+'\n\n';
 function panier(){
   const c=choisies(),t=c.reduce((s,p)=>s+qte[p.id],0),s=t>1?'s':'';
   $('#cart').hidden=!t;document.body.classList.toggle('a-panier',t>0);if(!t)return;
-  $('#cart-count').textContent=t+' pièce'+s+' choisie'+s;
+  $('#cart-count').textContent=t+' article'+s+(resume()?', '+resume().replace('Total : ','total '):'');
   $('#cart-list').textContent=c.map(p=>qte[p.id]+' × '+p.nom).join(', ');
+  $('#cart-quote').textContent=aDevis()?'Demander un devis':'Commander';
   const w=$('#cart-wa');w.hidden=!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
 $('#cart-quote').addEventListener('click',()=>{const m=$('#message');m.value=demande();$('#contact').scrollIntoView();m.focus({preventScroll:true})});
 montrer(0);
