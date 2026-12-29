@@ -1,13 +1,7 @@
-# Au gré des envies – site vitrine
+# Au Grès des Envies – https://augresdesenvies.com
 
-Site statique (HTML/CSS/JS) : couture créative, lingettes lavables, décoration florale.
+Site statique dans `public_html/`. Le conteneur `au-gre-des-envies` du VPS clone cette branche à chaque démarrage : pousser, puis redémarrer le projet.
 
-## Déploiement sur Hostinger VPS (Nginx/Apache)
-1. Copier le contenu de `public_html/` dans le dossier web du VPS (ex. `/var/www/html/` ou `/var/www/monsite/`) :
-   `scp -r public_html/* utilisateur@IP_DU_VPS:/var/www/html/`
-2. Pointer le domaine (enregistrement A) vers l'IP du VPS, puis activer HTTPS : `certbot --nginx -d votredomaine.fr`.
-
-## À personnaliser
-- Email du formulaire : `action="mailto:..."` dans `index.html` (ou brancher un vrai service d'envoi).
-- Liens Instagram/Facebook dans la section Contact.
-- Photos : remplacer les blocs `<div class="ph">` de la galerie par `<img src="images/...">`.
+- Réglages (WhatsApp, email, réseaux) et catalogue : en haut de `public_html/script.js`.
+- Photos : les déposer dans `public_html/images/`, puis changer `img` dans le catalogue.
+- Après une modification de `style.css` ou `script.js`, augmenter le numéro `?v=` dans les pages HTML.

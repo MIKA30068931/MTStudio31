@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://augresdesenvies.com/sitemap.xml
