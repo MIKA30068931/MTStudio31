@@ -80,6 +80,7 @@ const CREATIONS=[
 // =====================================
 
 const $=s=>document.querySelector(s);
+const euros=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const lienWa=t=>'https://wa.me/'+REGLAGES.whatsapp+'?text='+encodeURIComponent(t);
 $('#y').textContent=new Date().getFullYear();
@@ -96,7 +97,6 @@ menu.addEventListener('click',e=>{if(e.target.closest('a'))basculer(false)});
 
 // Boutique
 const qte={},tabs=$('#tabs'),onglets=FAMILLES;
-const euros=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
 // clé du panier : id, ou id|valeur choisie (ex : la lettre)
 const lignes=()=>Object.keys(qte).filter(k=>qte[k]>0).map(k=>{const [id,v]=k.split('|'),p=CREATIONS.find(x=>x.id===id);return{p,n:qte[k],nom:p.nom+(v?' « '+v+' »':'')}});
 onglets.forEach((f,i)=>{
@@ -131,6 +131,22 @@ function panier(){
   const w=$('#cart-wa');w.hidden=!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
 $('#cart-quote').addEventListener('click',()=>{const m=$('#message');m.value=demande();$('#contact').scrollIntoView();m.focus({preventScroll:true})});
 montrer(0);
+
+// Cercle fleuri à composer : base selon la taille + tricotin (2 € la lettre, 6 € minimum)
+const cercle=$('#cercle');
+function compose(){
+  const f=cercle.elements,amb=cercle.querySelector('[name=ambiance]:checked'),taille=cercle.querySelector('[name=taille]:checked');
+  const mot=f.mot.value.trim(),lettres=[...mot.replace(/[^\p{L}\p{N}]/gu,'')].length;
+  const base=+taille.dataset.prix,tricot=lettres?Math.max(6,2*lettres):0;
+  $('#cercle-apercu').src=amb.dataset.img;
+  $('#cercle-prix').textContent='Prix estimé : '+euros(base+tricot);
+  const detail=tricot?'Cercle '+euros(base)+' + tricotin « '+mot+' » '+euros(tricot)+'. Confirmé par devis.':'Confirmé par devis.';
+  $('#cercle-detail').textContent=detail;
+  return 'Bonjour, je souhaite un cercle fleuri personnalisé :\n- Couleurs : '+amb.value+'\n- Taille : '+taille.value+(mot?'\n- Mot en tricotin : '+mot:'')+'\nPrix estimé : '+euros(base+tricot)+'\n\n';
+}
+cercle.addEventListener('input',compose);
+cercle.addEventListener('submit',e=>{e.preventDefault();const m=$('#message');m.value=compose();$('#contact').scrollIntoView();m.focus({preventScroll:true})});
+compose();
 
 // Formulaire
 const form=$('#form'),etat=$('#etat');
