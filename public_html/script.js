@@ -246,7 +246,7 @@ function compose(){
   $('#cercle-prix').textContent='Prix estimé : '+euros(base+tricot);
   const detail=tricot?'Cercle '+euros(base)+' + tricotin « '+mot+' » '+euros(tricot)+'. Confirmé par devis.':'Confirmé par devis.';
   $('#cercle-detail').textContent=detail;
-  return 'Bonjour, je souhaite un cercle fleuri personnalisé :\n- Couleurs : '+amb.value+'\n- Taille : '+taille.value+(mot?'\n- Mot en tricotin : '+mot:'')+'\nPrix estimé : '+euros(base+tricot)+'\n\n';
+  return 'Bonjour, je souhaite un cercle fleuri personnalisé :\n- Ambiance : '+amb.value+'\n- Taille : '+taille.value+(mot?'\n- Mot en tricotin : '+mot:'')+'\nPrix estimé : '+euros(base+tricot)+'\n\n';
 }
 cercle.addEventListener('input',compose);
 cercle.addEventListener('submit',e=>{e.preventDefault();const m=$('#message');m.value=compose();$('#contact').scrollIntoView();m.focus({preventScroll:true})});

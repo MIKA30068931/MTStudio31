@@ -192,3 +192,4 @@ body:has(.panier[open]){overflow:hidden}
 .points button{display:grid;gap:.15rem;width:100%;padding:.7rem .8rem;border:0;border-bottom:1px solid var(--sable);background:none;text-align:left;font:400 .95rem/1.4 var(--texte);color:var(--encre);cursor:pointer}
 .points button span{color:var(--doux)}.points button:hover{background:var(--beige)}
 .points button[aria-pressed=true]{background:var(--encre);color:#fff}.points button[aria-pressed=true] span{color:#fff}
+.cercle .inspi{margin:.6rem 0 0;font-size:.92rem;color:var(--doux)}
