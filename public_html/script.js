@@ -250,7 +250,7 @@ $('#cart-quote').addEventListener('click',async()=>{
     if(r.status===409&&!lignes().length){const m=$('#panier-merci');m.textContent=j.erreur+' Elle a été retirée de votre panier.';m.hidden=false;$('#panier-vide').hidden=true}
     if(!r.ok)throw new Error(j.erreur);
     Object.keys(qte).forEach(k=>delete qte[k]);etat.textContent='';panier();
-    $('#panier-vide').hidden=true;const m=$('#panier-merci');lireStock();m.textContent='Merci ! Votre commande n° '+j.numero+' est enregistrée. La créatrice vous contacte pour la confirmer. Aucun paiement n’a été effectué.';m.hidden=false;
+    $('#panier-vide').hidden=true;const m=$('#panier-merci');lireStock();m.replaceChildren(el('b','','Au Grès des Envies vous remercie pour votre achat.'),el('span','','Votre commande n° '+j.numero+' est enregistrée. La créatrice vous contacte pour la confirmer. Aucun paiement n’a été effectué.'));m.hidden=false;boite.scrollTop=0;
   }catch(x){etat.textContent=(x instanceof TypeError||x instanceof SyntaxError||!x.message)?'La commande n’a pas pu être envoyée. Réessayez dans un instant.':x.message}
   b.disabled=false;
 });

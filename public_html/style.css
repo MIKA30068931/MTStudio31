@@ -198,3 +198,4 @@ body:has(.panier[open]){overflow:hidden}
 .coordonnees input{min-height:44px;padding:.4rem .6rem;border:1px solid #b9ab97;font:400 16px var(--texte);width:100%}.coordonnees small{color:var(--doux)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);min-height:0!important;padding:0!important}
 #c-etat{color:var(--alerte)}#panier-merci{margin:1rem 0;padding:1rem;background:var(--beige)}
+#panier-merci b{display:block;font:600 1.6rem/1.25 var(--titre);margin-bottom:.6rem}
