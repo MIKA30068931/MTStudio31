@@ -6,7 +6,9 @@ const VENDUS={};
 // Quantité fabriquée par pièce. null = pas de limite.
 const STOCK_FAMILLE={'Fleurs séchées':1,'Barrettes':1,'Pochettes et trousses':2};
 const STOCK_LOT=3; // lots de lingettes (id commençant par « lot- »)
-const reste=p=>{const s=p.id.startsWith('lot-')?STOCK_LOT:STOCK_FAMILLE[p.famille];return s==null?null:Math.max(0,s-(VENDUS[p.id]||0))};
+// Le serveur tient le stock à jour (commandes et ventes) ; les règles ci-dessus servent de point de départ
+let EN_STOCK={};
+const reste=p=>{if(p.id in EN_STOCK)return EN_STOCK[p.id];const s=p.id.startsWith('lot-')?STOCK_LOT:STOCK_FAMILLE[p.famille];return s==null?null:Math.max(0,s-(VENDUS[p.id]||0))};
 
 // ====== FRAIS DE PORT (payés par l'acheteur), France métropolitaine ======
 // Tarifs relevés le 29/12/2026. La Poste et Colissimo : grille applicable au 1er janvier 2027.
@@ -128,7 +130,9 @@ onglets.forEach((f,i)=>{
   b.addEventListener('click',()=>montrer(i));tabs.append(b)});
 tabs.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;
   const i=(+document.activeElement.id.slice(3)+d+onglets.length)%onglets.length;montrer(i);tabs.children[i].focus()});
+let courant=0;
 function montrer(i){
+  courant=i;
   [...tabs.children].forEach((b,j)=>{b.setAttribute('aria-selected',i===j);b.tabIndex=i===j?0:-1});
   $('#shop').setAttribute('aria-labelledby','tab'+i);
   majCartes=[];
@@ -242,15 +246,25 @@ $('#cart-quote').addEventListener('click',async()=>{
   b.disabled=true;etat.textContent='Envoi de la commande…';
   try{
     const r=await fetch('/api/commande',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();
+    if(r.status===409){garde={};await lireStock()}
+    if(r.status===409&&!lignes().length){const m=$('#panier-merci');m.textContent=j.erreur+' Elle a été retirée de votre panier.';m.hidden=false;$('#panier-vide').hidden=true}
     if(!r.ok)throw new Error(j.erreur);
     Object.keys(qte).forEach(k=>delete qte[k]);etat.textContent='';panier();
-    $('#panier-vide').hidden=true;const m=$('#panier-merci');m.textContent='Merci ! Votre commande n° '+j.numero+' est enregistrée. La créatrice vous contacte pour la confirmer. Aucun paiement n’a été effectué.';m.hidden=false;
+    $('#panier-vide').hidden=true;const m=$('#panier-merci');lireStock();m.textContent='Merci ! Votre commande n° '+j.numero+' est enregistrée. La créatrice vous contacte pour la confirmer. Aucun paiement n’a été effectué.';m.hidden=false;
   }catch(x){etat.textContent=(x instanceof TypeError||x instanceof SyntaxError||!x.message)?'La commande n’a pas pu être envoyée. Réessayez dans un instant.':x.message}
   b.disabled=false;
 });
 // Le panier est gardé dans le navigateur du visiteur, et recadré sur le stock actuel
-try{Object.entries(JSON.parse(localStorage.getItem('agde_panier'))||{}).forEach(([k,n])=>borne(k,n))}catch(e){}
+let garde={};try{garde=JSON.parse(localStorage.getItem('agde_panier'))||{}}catch(e){}
+Object.entries(garde).forEach(([k,n])=>borne(k,n));
 montrer(0);panier();
+// Stock réel : les boutons et le panier sont ajustés dès que le serveur répond
+async function lireStock(){
+  try{const r=await fetch('/api/stock');if(!r.ok)return;EN_STOCK=await r.json()}catch(e){return}
+  Object.keys({...garde,...qte}).forEach(k=>borne(k,Math.max(qte[k]||0,garde[k]||0)));garde={};
+  montrer(courant);panier();
+}
+lireStock();
 
 // Cercle fleuri à composer : base selon la taille + tricotin (2 € la lettre, 6 € minimum)
 const cercle=$('#cercle');

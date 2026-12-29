@@ -40,6 +40,32 @@ def catalogue():
     return pieces, ports
 
 
+def stock_initial():
+    """Quantités de départ, lues dans les règles du site. Les pièces absentes ne sont pas limitées."""
+    with open(os.path.join(SITE, 'script.js'), encoding='utf-8') as f:
+        js = f.read()
+    familles = {k: int(v) for k, v in re.findall(r"'([^']+)':(\d+)", re.search(r'const STOCK_FAMILLE=\{(.*?)\}', js).group(1))}
+    lot = int(re.search(r'const STOCK_LOT=(\d+)', js).group(1))
+    depart = {}
+    for i, f in re.findall(r"\{id:'([^']+)',famille:'([^']*)'", js):
+        q = lot if i.startswith('lot-') else familles.get(f)
+        if q is not None:
+            depart[i] = q
+    return depart
+
+
+def etat_stock(b):
+    """Pour chaque pièce limitée : (restant, déjà vendu ou réservé). Une commande annulée libère ses pièces."""
+    totaux = stock_initial()
+    totaux.update(b.execute('SELECT piece,total FROM stock'))
+    vendus = dict(b.execute("SELECT piece,SUM(n) FROM lignes JOIN ventes ON ventes.id=vente_id WHERE statut!='annulee' GROUP BY piece"))
+    return {i: (max(0, t - vendus.get(i, 0)), vendus.get(i, 0)) for i, t in totaux.items()}
+
+
+class Rupture(ValueError):
+    pass
+
+
 def base():
     b = sqlite3.connect(os.path.join(DATA, 'compta.db'), timeout=10)
     b.row_factory = sqlite3.Row
@@ -55,7 +81,9 @@ def initialiser():
           client TEXT NOT NULL, email TEXT, telephone TEXT, adresse TEXT, transport TEXT,
           detail TEXT NOT NULL, articles INTEGER NOT NULL, port INTEGER NOT NULL, sur_devis INTEGER NOT NULL DEFAULT 0,
           statut TEXT NOT NULL, paye_le TEXT, mode TEXT);
-        CREATE TABLE IF NOT EXISTS reglages(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);''')
+        CREATE TABLE IF NOT EXISTS reglages(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS lignes(vente_id INTEGER NOT NULL, piece TEXT NOT NULL, n INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS stock(piece TEXT PRIMARY KEY, total INTEGER NOT NULL);''')
     with base() as b:
         deja = {c[1] for c in b.execute('PRAGMA table_info(ventes)')}
         if 'suivi' not in deja:
@@ -130,13 +158,14 @@ def commander(d):
     lignes = d.get('lignes')
     if transport not in ports or not isinstance(lignes, list) or not 0 < len(lignes) <= 60:
         raise ValueError('Commande incomplète : rechargez la page et recommencez.')
-    detail, total, devis = [], 0, 0
+    detail, total, devis, voulu = [], 0, 0, {}
     for l in lignes:
         ident, _, option = str(l.get('cle', ''))[:80].partition('|')
         n = l.get('n')
         if ident not in pieces or not isinstance(n, int) or not 0 < n <= 99:
             raise ValueError('Une pièce du panier n’existe plus : rechargez la page.')
         nom, prix = pieces[ident]
+        voulu[ident] = voulu.get(ident, 0) + n
         detail.append(f'{n} × {nom}' + (f' « {option} »' if option else '') + (' (prix à confirmer)' if prix is None else ''))
         total += n * (prix or 0)
         devis |= prix is None
@@ -145,10 +174,17 @@ def commander(d):
     if port not in ports[transport]:
         port, devis = 0, 1
     with base() as b:
-        return b.execute('INSERT INTO ventes(cree,source,client,email,telephone,adresse,transport,detail,articles,port,sur_devis,statut)'
+        b.execute('BEGIN IMMEDIATE')  # vérification et réservation d'un seul bloc : pas de double vente
+        stock = etat_stock(b)
+        for i, n in voulu.items():
+            if i in stock and n > stock[i][0]:
+                raise Rupture(f'« {pieces[i][0]} » : ' + (f'il n’en reste que {stock[i][0]}.' if stock[i][0] else 'rupture de stock.'))
+        numero = b.execute('INSERT INTO ventes(cree,source,client,email,telephone,adresse,transport,detail,articles,port,sur_devis,statut)'
                          " VALUES(?,'site',?,?,?,?,?,?,?,?,?,'nouvelle')",
                          (maintenant().isoformat(timespec='minutes'), client, email, tel, adresse, transport,
                           '\n'.join(detail), total, port, devis)).lastrowid
+        b.executemany('INSERT INTO lignes VALUES(?,?,?)', [(numero, i, n) for i, n in voulu.items()])
+        return numero
 
 
 # ---------- espace de gestion ----------
@@ -226,15 +262,29 @@ def page_gestion(annee, message):
 <p class="s">Seules les ventes « Payées » comptent, au mois de la date de paiement.</p>
 <a class="b" href="/gestion/export.csv?annee={annee}">Télécharger le livre des recettes {annee}</a></section>
 {tableau_suivi(ventes)}
+{tableau_stock()}
 <h2>Paiements à traiter ({len(attente)})</h2>{''.join(map(fiche, attente)) or '<section>Aucune commande en attente.</section>'}
 <section><h2>Ajouter une vente faite hors du site</h2><form method="post" action="/gestion/ajout">
 <label>Date<input type="date" name="paye_le" required value="{maintenant().date()}"></label><label>Client<input name="client" required maxlength="80"></label>
-<label>Ce qui a été vendu<input name="detail" required maxlength="300"></label><label>Montant (€)<input name="articles" required inputmode="decimal" size="8"></label>
+<label>Pièce de la boutique (pour le stock)<select name="piece"><option value="">Aucune / autre</option>{options([(i, n) for i, (n, _) in catalogue()[0].items()], '')}</select></label><label>Quantité<input type="number" name="n" value="1" min="1" max="99"></label>
+<label>Ce qui a été vendu<input name="detail" maxlength="300" placeholder="vide : nom de la pièce"></label><label>Montant (€)<input name="articles" required inputmode="decimal" size="8"></label>
 <label>Moyen<select name="mode">{options([(m, m) for m in MODES], 'Espèces')}</select></label><label>&nbsp;<button>Ajouter</button></label></form></section>
 <h2>Dernières ventes payées ou annulées</h2>{''.join(map(fiche, autres)) or '<section>Rien pour le moment.</section>'}
 <section><h2>Changer le mot de passe</h2><form method="post" action="/gestion/mot-de-passe">
 <label>Nouveau mot de passe (10 caractères minimum)<input type="password" name="mdp" minlength="10" required autocomplete="new-password"></label>
 <label>&nbsp;<button>Changer</button></label></form></section></main></html>'''
+
+
+def tableau_stock():
+    pieces = catalogue()[0]
+    with base() as b:
+        stock = etat_stock(b)
+    lignes = ''.join(f'<tr><td>{e(nom)}</td><td>{stock[i][1] if i in stock else "–"}</td><td><input type="number" min="0" max="999" name="s_{e(i)}" value="{stock[i][0] if i in stock else ""}" placeholder="illimité" aria-label="Restant : {e(nom)}" style="width:7em">'
+                     f'<input type="hidden" name="a_{e(i)}" value="{stock[i][0] if i in stock else ""}"></td></tr>' for i, (nom, _) in pieces.items())
+    epuise = [pieces[i][0] for i, (r, _) in stock.items() if not r and i in pieces]
+    return f'''<section><h2>Stock</h2><p>{'En rupture : ' + e(', '.join(epuise)) if epuise else 'Aucune pièce en rupture.'}</p>
+<details><summary>Voir et corriger les quantités</summary><form method="post" action="/gestion/stock"><div class="defile"><table><tr><th>Pièce</th><th>Vendu</th><th>Restant en vente</th></tr>{lignes}</table></div>
+<p class="s">Après une nouvelle fabrication, indiquez le nombre disponible. Case vide : pas de limite automatique.</p><button>Enregistrer le stock</button></form></details></section>'''
 
 
 def sur(c):
@@ -302,6 +352,9 @@ class Appli(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlsplit(self.path)
         q = parse_qs(u.query)
+        if u.path == '/api/stock':
+            with base() as b:
+                return self.envoyer(200, json.dumps({i: r for i, (r, _) in etat_stock(b).items()}), 'application/json')
         if u.path not in ('/gestion', '/gestion/', '/gestion/export.csv'):
             return self.envoyer(404, 'Page introuvable.')
         if not self.autorise():
@@ -334,13 +387,28 @@ class Appli(BaseHTTPRequestHandler):
                 return self.envoyer(404)
             if not self.autorise():
                 return
-            f = {k: v[0].strip() for k, v in parse_qs(self.corps()).items()}
+            f = {k: v[0].strip() for k, v in parse_qs(self.corps(), keep_blank_values=True).items()}
             if chemin == '/gestion/suivi':
                 if f['suivi'] not in SUIVI:
                     raise ValueError('Étape inconnue.')
                 with base() as b:
                     b.execute('UPDATE ventes SET suivi=?,colis=COALESCE(?,colis) WHERE id=?',
                               (f['suivi'], f['colis'][:40] if 'colis' in f else None, int(f['id'])))
+            elif chemin == '/gestion/stock':
+                pieces = catalogue()[0]
+                with base() as b:
+                    b.execute('BEGIN IMMEDIATE')
+                    stock = etat_stock(b)
+                    for i in pieces:
+                        # seules les cases modifiées sont enregistrées : une commande arrivée entre-temps n'est pas effacée
+                        v, avant = f.get('s_' + i, ''), f.get('a_' + i, '')
+                        if v == avant:
+                            continue
+                        if not v:
+                            b.execute('DELETE FROM stock WHERE piece=?', (i,))
+                        elif 0 <= int(v) <= 999:
+                            b.execute('INSERT OR REPLACE INTO stock VALUES(?,?)', (i, int(v) + (stock[i][1] if i in stock else
+                                      b.execute("SELECT COALESCE(SUM(n),0) FROM lignes JOIN ventes ON ventes.id=vente_id WHERE piece=? AND statut!='annulee'", (i,)).fetchone()[0])))
             elif chemin == '/gestion/mot-de-passe':
                 if len(f.get('mdp', '')) < 10:
                     raise ValueError('10 caractères minimum.')
@@ -353,10 +421,19 @@ class Appli(BaseHTTPRequestHandler):
                 jour = datetime.strptime(f['paye_le'], '%Y-%m-%d').date().isoformat() if f.get('paye_le') else None
                 mode = f['mode'] if f.get('mode') in MODES else 'Autre'
                 if chemin == '/gestion/ajout':
+                    pieces = catalogue()[0]
+                    piece, n = f.get('piece', ''), int(f.get('n') or 1)
+                    if (piece and piece not in pieces) or not 0 < n <= 99:
+                        raise ValueError('pièce')
+                    detail = f.get('detail') or (f'{n} × {pieces[piece][0]}' if piece else '')
+                    if not detail:
+                        raise ValueError('Indiquez ce qui a été vendu.')
                     with base() as b:
-                        b.execute("INSERT INTO ventes(cree,source,client,detail,articles,port,statut,paye_le,mode,suivi) VALUES(?,'manuel',?,?,?,0,'payee',?,?,'recu')",
-                                  (maintenant().isoformat(timespec='minutes'), f['client'][:80], f['detail'][:300],
-                                   centimes(f['articles']), jour or maintenant().date().isoformat(), mode))
+                        numero = b.execute("INSERT INTO ventes(cree,source,client,detail,articles,port,statut,paye_le,mode,suivi) VALUES(?,'manuel',?,?,?,0,'payee',?,?,'recu')",
+                                  (maintenant().isoformat(timespec='minutes'), f['client'][:80], detail[:300],
+                                   centimes(f['articles']), jour or maintenant().date().isoformat(), mode)).lastrowid
+                        if piece:
+                            b.execute('INSERT INTO lignes VALUES(?,?,?)', (numero, piece, n))
                 else:
                     statut = f['statut']
                     if statut not in STATUTS:
@@ -373,7 +450,7 @@ class Appli(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError, AttributeError) as x:
             if chemin == '/api/commande':
                 m = str(x) if isinstance(x, ValueError) and not isinstance(x, json.JSONDecodeError) else 'Commande illisible.'
-                return self.envoyer(400, json.dumps({'erreur': m}), 'application/json')
+                return self.envoyer(409 if isinstance(x, Rupture) else 400, json.dumps({'erreur': m}), 'application/json')
             self.envoyer(400, 'Saisie invalide : revenez en arrière et vérifiez les champs.')
 
 
