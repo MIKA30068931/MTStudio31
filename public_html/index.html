@@ -17,7 +17,7 @@
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Au Grès des Envies","url":"https://augresdesenvies.com/","image":"https://augresdesenvies.com/images/og.jpg","description":"Compositions de fleurs séchées et lingettes lavables, faites main."}</script>
 </head>
 <body>
@@ -26,8 +26,8 @@
   <button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
   <a class="logo" href="#top"><img src="images/logo-nom.webp" width="760" height="199" alt="Au Grès des Envies"></a>
   <nav id="menu" aria-label="Navigation principale">
-    <a href="#univers">L'atelier</a>
     <a href="#boutique">Créations</a>
+    <a href="#univers">L'atelier</a>
     <a href="#personnalisation">Personnalisation</a>
     <a href="#surmesure">Sur mesure</a>
     <a href="#contact">Contact</a>
@@ -39,22 +39,26 @@
 
 <main id="contenu">
 <section class="hero">
-  <div>
+  <div class="scene">
+    <div class="cadre"><img src="images/cercle-blanc-rouge.webp" width="1152" height="1536" alt="Cercle doré garni de fougères blanches, de fleurs séchées rouges et d’un ruban de dentelle" class="vu" fetchpriority="high"><img src="images/cercle-printemps.webp" width="896" height="1200" alt="Cercle doré aux couleurs du printemps : rose pâle, marguerites et eucalyptus" loading="lazy" aria-hidden="true"><img src="images/cercle-ete.webp" width="896" height="1200" alt="Cercle doré aux couleurs de l’été : fleurs jaunes et orange, blé et lavande" loading="lazy" aria-hidden="true"><img src="images/cercle-automne.webp" width="896" height="1200" alt="Cercle doré aux couleurs de l’automne : feuilles rousses, glands et ruban de velours" loading="lazy" aria-hidden="true"><img src="images/cercle-hiver.webp" width="896" height="1200" alt="Cercle doré aux couleurs de l’hiver : blanc argenté, pommes de pin et coton" loading="lazy" aria-hidden="true"></div>
+    <fieldset class="saisons"><legend class="sr">Changer les couleurs du cercle</legend><label><input type="radio" name="saison" value="Blanc et rouge" checked><img src="images/pastille-blanc-rouge.webp" width="160" height="160" alt=""><span>Blanc et rouge</span></label><label><input type="radio" name="saison" value="Printemps"><img src="images/pastille-printemps.webp" width="160" height="160" alt=""><span>Printemps</span></label><label><input type="radio" name="saison" value="Été"><img src="images/pastille-ete.webp" width="160" height="160" alt=""><span>Été</span></label><label><input type="radio" name="saison" value="Automne"><img src="images/pastille-automne.webp" width="160" height="160" alt=""><span>Automne</span></label><label><input type="radio" name="saison" value="Hiver"><img src="images/pastille-hiver.webp" width="160" height="160" alt=""><span>Hiver</span></label></fieldset>
+    <p class="legende" aria-live="polite"><span id="hero-legende">Une de mes créations.</span> <a href="#personnalisation" id="hero-composer">Composer ce cercle</a></p>
+  </div>
+  <div class="accroche">
     <h1>Fleurs séchées et linge cousu, faits main</h1>
-    <p>Des compositions sur cercle doré, des barrettes, des chouchous, des pochettes, des lettres en liège et des lingettes lavables, en pièce unique ou en petite série.</p>
+    <p>Cercles fleuris, barrettes, chouchous, pochettes, lettres en liège et lingettes lavables, en pièce unique ou en petite série.</p>
     <a class="btn" href="#boutique">Voir les créations</a>
   </div>
-  <img src="images/cercle-blanc-rouge.webp" width="1152" height="1536" fetchpriority="high" alt="Cercle doré sur socle en bois, garni de fougères blanches, de fleurs séchées rouges et crème et d'un ruban de dentelle">
 </section>
 
-<section id="univers" class="atelier">
-  <img src="images/atelier-creation.webp" width="1152" height="1536" loading="lazy" alt="Table de création : deux mains nouent des fleurs séchées sur un cercle doré, entre lingettes et tissus fleuris">
-  <div>
-    <h2>Une fleur, un tissu, une envie du moment, et la pièce prend forme.</h2>
-    <p>Chez Au Grès des Envies, rien n'est fabriqué à la chaîne&nbsp;: tout est composé, coupé et cousu à la main.</p>
-    <p>J'aime les matières naturelles, les motifs délicats et les gestes qui durent. Mes fleurs séchées décorent la maison toute l'année, et mes lingettes se lavent et resservent.</p>
-    <a class="lien" href="#surmesure">Créer une pièce sur mesure</a>
+<section id="boutique" class="boutique">
+  <div class="tete">
+    <h2>Les créations</h2>
+    <p>Ajoutez vos pièces au panier et commandez. Je confirme chaque commande, avec le prix des pièces qui n’en affichent pas encore.</p>
   </div>
+  <div class="tabs" role="tablist" aria-label="Familles de créations" id="tabs"></div>
+  <ul id="shop" class="shop" role="tabpanel" tabindex="-1"></ul>
+  <p class="note">Photos de mes créations, sur fond retouché. Chaque pièce est unique&nbsp;: la vôtre aura ses propres nuances.</p>
 </section>
 
 <section id="portes" class="portes">
@@ -69,14 +73,14 @@
   <p class="note">Mises en scène à partir de mes créations&nbsp;: la taille et les détails réels peuvent différer. Les photos de la boutique montrent les pièces.</p>
 </section>
 
-<section id="boutique" class="boutique">
-  <div class="tete">
-    <h2>Les créations</h2>
-    <p>Ajoutez vos pièces au panier, puis passez commande. Je vous réponds pour confirmer la commande, et le prix des pièces qui n’en affichent pas encore.</p>
+<section id="univers" class="atelier">
+  <img src="images/atelier-creation.webp" width="1152" height="1536" loading="lazy" alt="Table de création : deux mains nouent des fleurs séchées sur un cercle doré, entre lingettes et tissus fleuris">
+  <div>
+    <h2>Une fleur, un tissu, une envie du moment, et la pièce prend forme.</h2>
+    <p>Chez Au Grès des Envies, rien n'est fabriqué à la chaîne&nbsp;: tout est composé, coupé et cousu à la main.</p>
+    <p>J'aime les matières naturelles, les motifs délicats et les gestes qui durent. Mes fleurs séchées décorent la maison toute l'année, et mes lingettes se lavent et resservent.</p>
+    <a class="lien" href="#surmesure">Créer une pièce sur mesure</a>
   </div>
-  <div class="tabs" role="tablist" aria-label="Familles de créations" id="tabs"></div>
-  <ul id="shop" class="shop" role="tabpanel" tabindex="-1"></ul>
-  <p class="note">Photos de mes créations, sur fond retouché. Chaque pièce est unique&nbsp;: la vôtre aura ses propres nuances.</p>
 </section>
 
 <section id="personnalisation" class="perso">
@@ -123,7 +127,6 @@
 </section>
 
 <section id="surmesure" class="surmesure">
-  <img src="images/table.webp" width="1536" height="452" alt="">
   <div>
     <h2>Votre idée, faite pour vous</h2>
     <ol>
@@ -184,6 +187,6 @@
 <button class="bulle" type="button" data-chat aria-label="Discuter de votre projet">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 5h16v11H10l-5 4v-4H4z"/></svg>
 </button>
-<script src="script.js?v=41"></script>
+<script src="script.js?v=42"></script>
 </body>
 </html>
