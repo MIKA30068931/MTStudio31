@@ -7,7 +7,7 @@ const REGLAGES={
   facebook:''
 };
 // Créations proposées. "prix" en euros (ex : 4.5), ou null pour « Sur devis ». "carre" : photo carrée.
-const FAMILLES=['Fleurs séchées','Barrettes','Élastiques','Chouchous','Pochettes','Lingettes lavables'];
+const FAMILLES=['Fleurs séchées','Barrettes','Élastiques','Petits chouchous','Grands chouchous','Pochettes','Lingettes lavables'];
 const CREATIONS=[
   {id:'grand-noel',famille:'Fleurs séchées',nom:'Grand cercle Noël',desc:'Mot « Noël » tricoté en rouge, fleurs séchées, baies et pommes de pin.',prix:28,img:'images/cercle-noel.webp'},
   {id:'grand-rouge-vert',famille:'Fleurs séchées',nom:'Grand cercle rouge et vert',desc:'Deux bouquets de verdure, baies rouges, lagurus et pommes de pin argentées.',prix:25,img:'images/cercle-rouge-vert.webp'},
@@ -45,8 +45,21 @@ const CREATIONS=[
   {id:'organza-degrade',famille:'Barrettes',nom:'Organza dégradé',desc:'Nœud transparent, du rose vif au blanc.',prix:4.5,img:'images/barrettes/organza-degrade.webp',carre:true},
   {id:'elastique-fuchsia',famille:'Élastiques',nom:'Élastiques fuchsia',desc:'Deux élastiques, nœuds fuchsia et roses dorées.',prix:3,img:'images/barrettes/elastique-fuchsia.webp',carre:true},
   {id:'elastique-noir',famille:'Élastiques',nom:'Élastiques noirs',desc:'Deux élastiques, nœuds noirs pailletés et roses dorées.',prix:3,img:'images/barrettes/elastique-noir.webp',carre:true},
-  {id:'chouchou-petit',famille:'Chouchous',nom:'Petit chouchou',desc:'Choisissez le tissu parmi ceux de la photo.',prix:null,img:'images/atelier/chouchou-petit.webp',tissus:['Éventails rouges','Satin rouge','Satin ivoire','Satin noir','Bleu et noir','Rouge et noir','Moutarde fleuri']},
-  {id:'chouchou-grand',famille:'Chouchous',nom:'Grand chouchou',desc:'Choisissez le tissu parmi ceux de la photo.',prix:null,img:'images/atelier/chouchou-grand.webp',tissus:['Bordeaux fleurs dorées','Moutarde fleuri','Éventails bleus','Éventails corail','Fleurs japonaises','Bleu et noir','Satin noir','Satin rose']},
+  {id:'p-moutarde',famille:'Petits chouchous',nom:'Petit chouchou moutarde',desc:'Petites fleurs blanches sur fond moutarde.',prix:null,img:'images/chouchous/p-moutarde.webp',carre:true},
+  {id:'p-eventails-corail',famille:'Petits chouchous',nom:'Petit chouchou éventails corail',desc:'Motif japonais corail.',prix:null,img:'images/chouchous/p-eventails-corail.webp',carre:true},
+  {id:'p-satin-rouge',famille:'Petits chouchous',nom:'Petit chouchou satin rouge',desc:'Satin uni.',prix:null,img:'images/chouchous/p-satin-rouge.webp',carre:true},
+  {id:'p-satin-ivoire',famille:'Petits chouchous',nom:'Petit chouchou satin ivoire',desc:'Satin uni.',prix:null,img:'images/chouchous/p-satin-ivoire.webp',carre:true},
+  {id:'p-satin-noir',famille:'Petits chouchous',nom:'Petit chouchou satin noir',desc:'Satin uni.',prix:null,img:'images/chouchous/p-satin-noir.webp',carre:true},
+  {id:'p-rouge-noir',famille:'Petits chouchous',nom:'Petit chouchou rouge et noir',desc:'Motif noir sur fond rouge.',prix:null,img:'images/chouchous/p-rouge-noir.webp',carre:true},
+  {id:'p-bleu-noir',famille:'Petits chouchous',nom:'Petit chouchou bleu et noir',desc:'Motif noir sur fond bleu.',prix:null,img:'images/chouchous/p-bleu-noir.webp',carre:true},
+  {id:'g-moutarde',famille:'Grands chouchous',nom:'Grand chouchou moutarde',desc:'Petites fleurs blanches sur fond moutarde.',prix:null,img:'images/chouchous/g-moutarde.webp',carre:true},
+  {id:'g-eventails-corail',famille:'Grands chouchous',nom:'Grand chouchou éventails corail',desc:'Motif japonais corail.',prix:null,img:'images/chouchous/g-eventails-corail.webp',carre:true},
+  {id:'g-eventails-bleus',famille:'Grands chouchous',nom:'Grand chouchou éventails bleus',desc:'Motif japonais bleu.',prix:null,img:'images/chouchous/g-eventails-bleus.webp',carre:true},
+  {id:'g-japonais',famille:'Grands chouchous',nom:'Grand chouchou japonais',desc:'Fleurs sur fond bleu nuit.',prix:null,img:'images/chouchous/g-japonais.webp',carre:true},
+  {id:'g-bordeaux',famille:'Grands chouchous',nom:'Grand chouchou rouge et or',desc:'Fleurs dorées sur fond rouge.',prix:null,img:'images/chouchous/g-bordeaux.webp',carre:true},
+  {id:'g-satin-rose',famille:'Grands chouchous',nom:'Grand chouchou satin rose',desc:'Satin uni.',prix:null,img:'images/chouchous/g-satin-rose.webp',carre:true},
+  {id:'g-satin-noir',famille:'Grands chouchous',nom:'Grand chouchou satin noir',desc:'Satin uni.',prix:null,img:'images/chouchous/g-satin-noir.webp',carre:true},
+  {id:'g-bleu-noir',famille:'Grands chouchous',nom:'Grand chouchou bleu et noir',desc:'Motif noir sur fond bleu.',prix:null,img:'images/chouchous/g-bleu-noir.webp',carre:true},
   {id:'pp-tourbillon',famille:'Pochettes',nom:'Petite pochette tourbillon',desc:'Bleu et jaune, fermée par une pression.',prix:null,img:'images/atelier/pochette-tourbillon.webp',carre:true},
   {id:'pp-moutarde',famille:'Pochettes',nom:'Petite pochette moutarde',desc:'Petites fleurs blanches, pression jaune.',prix:null,img:'images/atelier/pochette-moutarde.webp',carre:true},
   {id:'pp-eventails',famille:'Pochettes',nom:'Petite pochette éventails',desc:'Éventails corail, pression rouge.',prix:null,img:'images/atelier/pochette-eventails.webp',carre:true},
@@ -81,7 +94,7 @@ menu.addEventListener('click',e=>{if(e.target.closest('a'))basculer(false)});
 // Boutique
 const qte={},tabs=$('#tabs'),onglets=FAMILLES;
 const euros=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
-const lignes=()=>Object.keys(qte).filter(k=>qte[k]>0).map(k=>{const [id,t]=k.split('|'),p=CREATIONS.find(x=>x.id===id);return{p,n:qte[k],nom:p.nom+(t?' ('+t+')':'')}});
+const lignes=()=>CREATIONS.filter(p=>qte[p.id]>0).map(p=>({p,n:qte[p.id],nom:p.nom}));
 onglets.forEach((f,i)=>{
   const b=el('button','tab',f);b.type='button';b.id='tab'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','shop');
   b.addEventListener('click',()=>montrer(i));tabs.append(b)});
@@ -95,12 +108,10 @@ function carte(p){
   const a=el('li','prod'+(p.carre?' carre':'')),im=el('img');im.src=p.img;im.alt=p.nom;im.width=1152;im.height=p.carre?1152:1536;im.loading='lazy';
   const bas=el('div','bas'),q=el('div','qty'),m=el('button','','−'),n=el('output'),k=el('button','','+');
   m.type=k.type='button';m.setAttribute('aria-label','Retirer : '+p.nom);k.setAttribute('aria-label','Ajouter : '+p.nom);
-  let sel;const cle=()=>sel?p.id+'|'+sel.value:p.id;
-  const maj=()=>{const v=qte[cle()]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
-  const bouge=d=>{const c=cle();qte[c]=Math.min(99,Math.max(0,(qte[c]||0)+d));maj();panier()};
-  if(p.tissus){sel=el('select');sel.setAttribute('aria-label','Tissu : '+p.nom);p.tissus.forEach(t=>sel.append(new Option(t,t)));sel.addEventListener('change',maj)}
+  const maj=()=>{const v=qte[p.id]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
+  const bouge=d=>{qte[p.id]=Math.min(99,Math.max(0,(qte[p.id]||0)+d));maj();panier()};
   m.addEventListener('click',()=>bouge(-1));k.addEventListener('click',()=>bouge(1));maj();
-  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);a.append(im,el('h3','',p.nom),txt,bas);return a}
+  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);a.append(im,el('h3','',p.nom),el('p','',p.desc),bas);return a}
 const total=()=>lignes().reduce((s,l)=>s+l.n*(l.p.prix||0),0);
 const aDevis=()=>lignes().some(l=>l.p.prix==null);
 const resume=()=>{const t=total();return t?'Total : '+euros(t)+(aDevis()?' + pièces sur devis':''):''};
