@@ -1,5 +1,13 @@
 // ============ À COMPLÉTER ============
 // Tant qu'une valeur est vide, le bouton ou le lien correspondant reste masqué.
+// ====== STOCK : après une vente, notez ici le nombre vendu ======
+// ex : const VENDUS={'tournesols':1,'lot-paris':2};  (l’id de la pièce est dans le catalogue plus bas)
+const VENDUS={};
+// Quantité fabriquée par pièce. null = pas de limite.
+const STOCK_FAMILLE={'Fleurs séchées':1,'Barrettes':1,'Pochettes et trousses':2};
+const STOCK_LOT=3; // lots de lingettes (id commençant par « lot- »)
+const reste=p=>{const s=p.id.startsWith('lot-')?STOCK_LOT:STOCK_FAMILLE[p.famille];return s==null?null:Math.max(0,s-(VENDUS[p.id]||0))};
+
 const REGLAGES={
   whatsapp:'',   // format international sans + ni espaces, ex : 33612345678
   email:'',      // adresse qui reçoit les demandes du formulaire
@@ -116,11 +124,13 @@ function carte(p){
   const bas=el('div','bas'),q=el('div','qty'),m=el('button','','−'),n=el('output'),k=el('button','','+');
   m.type=k.type='button';m.setAttribute('aria-label','Retirer : '+p.nom);k.setAttribute('aria-label','Ajouter : '+p.nom);
   let sel;const cle=()=>sel?p.id+'|'+sel.value:p.id;
-  const maj=()=>{const v=qte[cle()]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
-  const bouge=d=>{const c=cle();qte[c]=Math.min(99,Math.max(0,(qte[c]||0)+d));maj();panier()};
+  const dispo=reste(p),max=dispo==null?99:dispo;
+  const maj=()=>{const v=qte[cle()]||0;n.textContent=v;m.disabled=!v;k.disabled=v>=max;a.classList.toggle('choisi',v>0)};
+  const bouge=d=>{const c=cle();qte[c]=Math.min(max,Math.max(0,(qte[c]||0)+d));maj();panier()};
   if(p.choix){sel=el('select');sel.setAttribute('aria-label',p.choix.label+' : '+p.nom);p.choix.valeurs.forEach(x=>sel.append(new Option(p.choix.label+' '+x,x)));sel.addEventListener('change',maj)}
   m.addEventListener('click',()=>bouge(-1));k.addEventListener('click',()=>bouge(1));maj();
-  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);a.append(im,el('h3','',p.nom),txt,bas);return a}
+  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);if(dispo!=null){txt.append(el('p','stock',dispo?dispo+(dispo>1?' disponibles':' disponible'):'Rupture de stock'));a.classList.toggle('rupture',!dispo)}
+  a.append(im,el('h3','',p.nom),txt,bas);return a}
 const total=()=>lignes().reduce((s,l)=>s+l.n*(l.p.prix||0),0);
 const aDevis=()=>lignes().some(l=>l.p.prix==null);
 const resume=()=>{const t=total();return t?'Total : '+euros(t)+(aDevis()?' + pièces sur devis':''):''};
