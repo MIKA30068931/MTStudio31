@@ -17,6 +17,7 @@ Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur 
 | H / V | hypnotiser celui qu'on regarde ; se dissoudre en brume quelques secondes |
 | C (à pied) | bondir, esquiver, franchir un vide |
 | E tenu | petites gorgées, volonté, traîner un corps, tourner une vanne, selon le défi |
+| K | couper les présentations des pièces, ou les revoir |
 | X | garder le pas (indispensable au bal) |
 | 1 à 3 | répondre dans un dialogue |
 | G / N / B | comparer sans l’étalonnage, sans le relief, sans les reflets |
@@ -64,7 +65,7 @@ La partie en cours est mise de côté pendant un défi, puis rendue telle quelle
 
 Rez-de-chaussée : Grande Salle (table du banquet, deux escaliers, balcon), crypte, cuisines, cachots, bibliothèque, chapelle,
 salle des gardes, cave, cour. Étage : salle du trône, chambre du Comte, bain de sang, fiancées, laboratoire, portraits,
-salon de musique, terrasse. Dehors : le village de Kilbrae, le camp des chasseurs, le pont en ruine, le loch, la cathédrale.
+salon de musique, terrasse. À la première visite, un court plan de cinéma présente chaque pièce avec le Comte (une touche pour passer). Dehors : le village de Kilbrae, le camp des chasseurs, le pont en ruine, le loch, la cathédrale.
 
 ## La forêt et le ciel
 
@@ -105,6 +106,7 @@ L'image de l'écran titre (`assets/images/titre.jpg`) a été générée avec Kl
 - `blender/grande_salle.py`, `blender/pieces.py` : la Grande Salle, l'étage et les pièces du château.
 - `src/defis.js` : moteur des seize défis (regards des gardes, pouvoirs, ouvertures, bilans). `src/epreuves1.js` et `src/epreuves2.js` : une entrée par défi. `src/livre.js` : Livre, jauges, dialogues.
 - `src/figurants.js` : villageois, soldats, nobles masqués et leurs costumes. `src/lieux.js` : village, camp, pont.
+- `src/presentations.js` : plans de présentation des pièces. Une vidéo `jeu/cinematiques/<pièce>.mp4`, déclarée dans `VIDEOS`, remplace le plan calculé.
 - `src/etages.js` : planchers, escaliers, collisions et pièces visibles. `src/decors.js` : portraits d’ancêtres, bain de sang, grand orgue.
 - `src/etalonnage.js` : étalonnage par lieu et par défi (`LOOKS`). `src/volumetrie.js` : brume et rayons. `src/relief.js` : normal mapping. `src/miroir.js` : reflets plans des dalles et du loch.
 - `src/demarche.js`, `src/habits.js` : démarche du Comte, cape et cheveux. Son visage vient de la photo fournie par MT Studio.

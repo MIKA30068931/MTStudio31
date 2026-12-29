@@ -27,7 +27,7 @@ const CSS = `
 .endefi #quetes,.endefi #sceau-compte,.endefi #lieu,.endefi #info{display:none}
 .cinema #vie,.cinema #outils,.cinema #carte,.cinema #sceau-compte,.cinema #quetes,.cinema #pouvoirs,.cinema #epreuve,.cinema .rond,.cinema #message{visibility:hidden}
 #carton{position:fixed;left:0;right:0;bottom:14vh;text-align:center;padding:0 20px;z-index:7;text-shadow:0 2px 12px #000,0 0 3px #000;pointer-events:none;opacity:0;transition:opacity .6s}
-#carton.vu{opacity:1}#carton h2{font-size:clamp(26px,5vw,46px);font-variant:small-caps;color:#fff;font-weight:normal}#carton i{color:var(--or)}#carton p{max-width:680px;margin:6px auto 0;font-size:15px}
+#carton.vu{opacity:1}.presentation #carton{text-align:left;left:4vw;right:auto;max-width:min(430px,80vw);padding:0 0 0 14px;border-left:3px solid #8f0c1f;bottom:13.5vh}.presentation #carton h2{font-size:clamp(22px,3.6vw,38px)}#carton h2{font-size:clamp(26px,5vw,46px);font-variant:small-caps;color:#fff;font-weight:normal}#carton i{color:var(--or)}#carton p{max-width:680px;margin:6px auto 0;font-size:15px}
 #choix,#bilan{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;width:min(520px,calc(100vw - 28px));background:rgba(14,8,16,.95);border:1px solid var(--or);border-radius:10px;padding:18px 20px;text-align:center}
 #choix{top:auto;bottom:76px;transform:translateX(-50%)}#choix b{color:var(--or)}#choix button{display:block;width:100%;margin-top:7px;text-align:left}
 #bilan h2{font-variant:small-caps;font-weight:normal;font-size:30px}#bilan .rangee{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}

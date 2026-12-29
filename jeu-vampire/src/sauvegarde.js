@@ -13,14 +13,14 @@ export const sauvegarde = {
       return {
         sceaux: p.sceaux.filter((s) => defis.includes(s)),
         sang: nombre(p.sang, 100, 40, 100), temps: nombre(p.temps, 0, 0, 1e7),
-        proies: nombre(p.proies, 0, 0, 1e6), chutes: nombre(p.chutes, 0, 0, 1e6), foretVue: !!p.foretVue,
+        proies: nombre(p.proies, 0, 0, 1e6), chutes: nombre(p.chutes, 0, 0, 1e6), foretVue: !!p.foretVue, vues: Array.isArray(p.vues) ? p.vues.filter((v) => typeof v === 'string').slice(0, 40) : [],
         x: nombre(p.x, 0, -112, 112), z: nombre(p.z, 15, -119, 105), y: nombre(p.y, 0, -20, 20), angle: nombre(p.angle, Math.PI, -10, 10),
       };
     } catch { return null; }
   },
   ecrire(J) {
-    const { sang, temps, proies, chutes, foretVue, angle, sol: [x, z, y = 0] } = J;
-    return ecrire(CLE, JSON.stringify({ v: 1, sceaux: [...J.sceaux], sang, temps, proies, chutes, foretVue, angle, x, z, y }));
+    const { sang, temps, proies, chutes, foretVue, angle, vues, sol: [x, z, y = 0] } = J;
+    return ecrire(CLE, JSON.stringify({ v: 1, sceaux: [...J.sceaux], sang, temps, proies, chutes, foretVue, vues: [...(vues || [])], angle, x, z, y }));
   },
   effacer() { try { localStorage.removeItem(CLE); } catch { /* rien à effacer */ } },
   get muet() { return lire(SON) === '1'; },

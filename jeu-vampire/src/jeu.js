@@ -14,6 +14,7 @@ import { creerDecors } from './decors.js';
 import { creerFigurants } from './figurants.js';
 import { creerLieux } from './lieux.js';
 import { creerDefis } from './defis.js';
+import { creerPresentations } from './presentations.js';
 import { basculerRelief, relieferParNom, relieferPerso } from './relief.js';
 import { creerFaune } from './faune.js';
 import { creerChasseurs, VUE, DEMI } from './chasseurs.js';
@@ -113,7 +114,7 @@ function vue(a, b, pied = 0) { // ligne de vue dégagée (murs et piliers)
 let modeles = {};
 let vampire, chauve, comte, foret, faune, chasseurs;
 const lustres = [], vis = creerVisibilite();
-let decors, figurants, lieux, defi; // defi : le Livre des seize défis
+let decors, figurants, lieux, defi, presentations; // defi : le Livre des seize défis
 const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 32),
   new THREE.MeshBasicMaterial({ color: 0xff2a3c, transparent: true, opacity: 0.28, depthWrite: false }));
 halo.rotation.x = -Math.PI / 2;
@@ -621,6 +622,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyL' || (e.code === 'Escape' && (defi?.livre.ouvert || defi?.E))) { if (defi?.livre.ouvert) defi.fermer(); else if (defi) defi.ouvrir(); return; }
   if (defi?.livre.dialogue) { if (/^(Digit|Numpad)[1-3]$/.test(e.code)) defi.livre.repondre(+e.code.slice(-1) - 1); return; }
   if (J.actif && defi?.E?.intro) { defi.passer(); return; }
+  if (presentations?.actif) { presentations.passer(); return; }
+  if (e.code === 'KeyK' && J.actif && !defi?.E && !J.chauve) { if (!presentations.basculer(salle)) message('Présentations des pièces coupées (K pour les revoir)', 3); return; }
   if (e.code === 'KeyH') defi?.hypnose();
   if (e.code === 'KeyV') defi?.brume();
   if (e.code === 'KeyC' && !J.chauve) defi?.bond();
@@ -686,6 +689,7 @@ function commencer(reprise) {
     const { sceaux, x, z, y: haut, ...reste } = reprise, y = appui(x, z, haut);
     Object.assign(J, reste);
     sceaux.forEach((id) => J.sceaux.add(id));
+    J.vues = new Set(reprise.vues);
     if (!bloque(x, z, 0.45, undefined, y) && !horsLimites(x, z) && !(y < 1 && dans({ x, z }, niveau.gouffre))) Object.assign(J, { x, z, y, sol: [x, z, y] });
     yaw = J.angle + Math.PI;
     cible.set(J.x, J.y + 1.6, J.z);
@@ -698,6 +702,7 @@ function commencer(reprise) {
   document.activeElement?.blur();
   message(reprise ? `Bon retour, Comte. Sceaux retrouvés : ${J.sceaux.size}/${ORDRE.length}.`
     : 'Cinq sceaux vous attendent dans le château. Derrière votre cercueil, une porte mène à la forêt. Le Livre des Défis (L) vous attend.', 7);
+  if (!reprise) presentations.entrer(salle);
 }
 $('jouer').addEventListener('click', () => {
   if (J.fini) location.reload();
@@ -815,6 +820,7 @@ function placerCamera(dt) {
   camera.position.y = Math.max(Math.min(camera.position.y, plafond(cx, cz, Math.max(J.y, base) + 0.5) - 0.62), base + 0.5);
   camera.lookAt(cible.x - sx * 1.2, cible.y + 0.25 - monte * 0.3, cible.z - sz * 1.2);
   defi?.cadrer(camera, dt);
+  presentations?.cadrer(camera);
   const sol = appui(J.x, J.z, J.y);
   halo.position.set(J.x, sol + (J.dehors ? 0.2 : 0.07), J.z);
   vis.maj(salle);
@@ -824,7 +830,8 @@ function placerCamera(dt) {
     g.o.visible = !defi?.E && dist(g.o.position, J) < 40 && vis.vues.has('gardes');
     if (!g.mort || defi?.E) g.cone.visible = g.o.visible;
   }
-  aura.position.set(J.x, J.y + 3, J.z + 0.5);
+  if (presentations?.actif) { aura.position.set(camera.position.x * 0.6 + J.x * 0.4, 0, camera.position.z * 0.6 + J.z * 0.4); aura.position.y = J.y + 2.5; aura.intensity = 4.5; }
+  else { aura.position.set(J.x, J.y + 3, J.z + 0.5); aura.intensity = 6; }
   tFeux -= dt;
   if (tFeux <= 0) {
     tFeux = 0.25;
@@ -956,7 +963,20 @@ function adapter(t) {
 }
 
 let dernier = performance.now(), tSauve = 5;
+/** Rappelle l'épreuve d'une pièce dont le sceau n'est pas encore pris. */
+function annoncer(s) {
+  const d = ORDRE.find((id) => DEFIS[id].salle === s);
+  if (d && !J.sceaux.has(d)) message(`${DEFIS[d].nom} — ${DEFIS[d].texte}`, 5);
+}
 function simuler(dt) {
+  if (presentations?.actif) { // la nuit retient son souffle : seuls le Comte et le décor bougent
+    J.temps += dt;
+    presentations.maj(dt);
+    animerPersonnage(0, dt);
+    decors.maj(dt);
+    sons.maj(dt, J, { vitesse: J.reelle, pas: comte.demarche.pas, yaw, feu: dFeu, poursuite: false });
+    return;
+  }
   if (J.actif && !J.pause) {
     J.temps += dt;
     const vitesse = deplacer(dt);
@@ -968,9 +988,8 @@ function simuler(dt) {
       majSceaux();
       $('lieu').textContent = (SALLES[s] || DEHORS[s]).nom;
       if (!defi.E && s === 'foret' && !J.foretVue) { J.foretVue = true; message(DEHORS.foret.texte, 7); }
-      const d = ORDRE.find((id) => DEFIS[id].salle === s);
-      if (defi.E) { /* le défi parle déjà */ } else if (d && !J.sceaux.has(d)) message(`${DEFIS[d].nom} — ${DEFIS[d].texte}`, 5);
-      else if (SALLES[s]?.texte && !(J.vues ||= new Set()).has(s)) { J.vues.add(s); message(SALLES[s].texte, 5); }
+      // le défi parle déjà ; en vol ou poursuivi, pas de cinéma
+      if (!defi.E && (J.chauve || J.peril || J.saut > 0 || J.chute > 0.3 || !presentations.entrer(s))) annoncer(s);
     }
     if (!defi.E) for (const d of defis) d.maj(dt);
     defi.maj(dt, vitesse);
@@ -1105,6 +1124,11 @@ async function demarrer() {
     scene, camera, J, figurants, sons, SONS, message, eclat, vue, touches, chasseurs, faune, blesser, transformer, sauver, recadrer, passage, solY, pieceDe, niveau, rat: () => comte.rat(),
     absents(oui) { faune.calme = chasseurs.calme = chasseurs.absent = oui; faune.oublier(); chasseurs.oublier(); faune.groupe.visible = chasseurs.groupe.visible = !oui; chapelle.rayons.forEach((r) => { r.g.visible = false; }); chapelle.relique.visible = false; ambiance3d.etalonnage.lieu = null; if (oui) cave.vider(); else { biblio.manche = 0; } user(J.usure || 0); },
   });
+  presentations = creerPresentations({
+    J, carton: (...a) => defi.livre.carton(...a),
+    avant: () => { touches.clear(); recadrer(); },
+    apres: (piece) => { touches.clear(); recadrer(); annoncer(piece); },
+  });
   ambiance3d.caches.sol.push(foret.groupe, faune.groupe, chasseurs.groupe);
   biblio.init();
   gardes.init();
@@ -1119,7 +1143,7 @@ async function demarrer() {
     $('nouvelle').hidden = false;
   } else $('jouer').textContent = 'Entrer dans le château';
   // accès pour les tests automatiques
-  window.__jeu = { THREE, get defi() { return defi; }, get yaw() { return yaw; }, figurants, lieux, animer: comte.animer, scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, appui, plafond, plein, vide, posable, pieceDe, vis, SALLES, lieu: () => salle, faune, chasseurs, sons, sauver, blesser, solY, avancer: (t) => { for (let i = 0; i < t * 30; i++) { simuler(1 / 30); defi.horloge(1 / 30); figurants.maj(1 / 30, camera); } }, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
+  window.__jeu = { THREE, presentations, SALLE: (n) => { const [a, b, c, d] = SALLES[n].r; return { x: (a + c) / 2 + (n === "cour" ? 0 : 0.4), z: n === "cour" ? d - 1.5 : (b + d) / 2 + 1, y: SALLES[n].y[0] > 4 ? ETAGE : 0 }; }, get defi() { return defi; }, get yaw() { return yaw; }, figurants, lieux, animer: comte.animer, scene, camera, rendu, ambiance3d, J, agir, transformer, gardes, cave, biblio, cour, niveau, bloque, appui, plafond, plein, vide, posable, pieceDe, vis, SALLES, lieu: () => salle, faune, chasseurs, sons, sauver, blesser, solY, avancer: (t) => { for (let i = 0; i < t * 30; i++) { simuler(1 / 30); defi.horloge(1 / 30); figurants.maj(1 / 30, camera); } }, tourner: (a, p) => { yaw = a; pitch = p ?? pitch; }, touches };
   requestAnimationFrame(boucle);
   // le pelage se prépare pendant que l'écran titre est affiché
   setTimeout(() => { for (const g of [faune.groupe, chasseurs.groupe]) rendu.compileAsync(g, camera, scene).catch(() => {}); }, 400);
