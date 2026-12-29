@@ -193,3 +193,4 @@ body:has(.panier[open]){overflow:hidden}
 .points button span{color:var(--doux)}.points button:hover{background:var(--beige)}
 .points button[aria-pressed=true]{background:var(--encre);color:#fff}.points button[aria-pressed=true] span{color:#fff}
 .cercle .inspi{margin:.6rem 0 0;font-size:.92rem;color:var(--doux)}
+.encadre{border:1px solid var(--encre);padding:1.2rem 1.4rem;margin:1rem 0}.encadre p+p{margin-top:.8rem}
