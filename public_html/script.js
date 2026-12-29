@@ -8,6 +8,13 @@ const STOCK_FAMILLE={'Fleurs séchées':1,'Barrettes':1,'Pochettes et trousses':
 const STOCK_LOT=3; // lots de lingettes (id commençant par « lot- »)
 const reste=p=>{const s=p.id.startsWith('lot-')?STOCK_LOT:STOCK_FAMILLE[p.famille];return s==null?null:Math.max(0,s-(VENDUS[p.id]||0))};
 
+// ====== FRAIS DE PORT (payés par l'acheteur) : à vérifier et mettre à jour ======
+// Envoi en point relais, France métropolitaine. petit : jusqu'à 500 g ; gros : jusqu'à 1 kg (dès qu'il y a un cercle).
+const PORT={
+  'Mondial Relay':{petit:4.15,gros:5.99},
+  'Chronopost':{petit:10.80,gros:10.80}
+};
+
 const REGLAGES={
   whatsapp:'',   // format international sans + ni espaces, ex : 33612345678
   email:'',      // adresse qui reçoit les demandes du formulaire
@@ -140,8 +147,10 @@ function carte(p){
   bas.append(add,deja);a.append(im,el('h3','',p.nom),txt,bas);return a}
 const total=()=>lignes().reduce((s,l)=>s+l.n*(l.p.prix||0),0);
 const aDevis=()=>lignes().some(l=>l.p.prix==null);
-const resume=()=>{const t=total();return t?'Total : '+euros(t)+(aDevis()?' + pièces sur devis':''):''};
-const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+(resume()?'\n'+resume():'')+'\n\n';
+const transporteur=()=>document.querySelector('[name=port]:checked').value;
+const fraisPort=(t=transporteur())=>PORT[t][lignes().some(l=>l.p.famille==='Fleurs séchées')?'gros':'petit'];
+const resume=()=>'Articles : '+euros(total())+(aDevis()?' + pièces sur devis':'')+'\nFrais de port ('+transporteur()+', point relais) : '+euros(fraisPort())+'\nTotal : '+euros(total()+fraisPort())+(aDevis()?' + pièces sur devis':'');
+const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\nPoint relais souhaité (ville ou code postal) : '+$('#relais').value.trim()+'\n\n';
 const boite=$('#panier');
 const annonce=t=>{$('#annonce').textContent=t};
 function panier(){
@@ -158,9 +167,13 @@ function panier(){
     q.append(m,n,plus);d.append(el('b','',l.nom),el('span','',l.p.prix==null?'Prix sur demande':euros(l.p.prix*l.n)),q,x);
     if(plus.disabled&&reste(l.p)!=null)d.append(el('small','','Stock maximum atteint'));
     li.append(im,d);return li}));
-  $('#panier-total').textContent=resume();
+  document.querySelectorAll('[data-port]').forEach(s=>s.textContent=euros(fraisPort(s.dataset.port)));
+  $('#panier-total').textContent='Total : '+euros(total()+fraisPort())+(aDevis()?' + pièces sur devis':'');
+  $('#panier-detail').textContent='Articles '+euros(total())+' + port '+euros(fraisPort());
   $('#cart-quote').textContent=aDevis()?'Demander un devis':'Commander';
   const w=$('#cart-wa');w.hidden=!t||!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
+document.querySelectorAll('[name=port]').forEach(r=>r.addEventListener('change',panier));
+$('#relais').addEventListener('input',panier);
 $('#ouvrir-panier').addEventListener('click',()=>boite.showModal());
 $('#panier-fermer').addEventListener('click',()=>boite.close());
 $('#panier-continuer').addEventListener('click',()=>{boite.close();$('#boutique').scrollIntoView()});
