@@ -12,11 +12,11 @@ const CREATIONS=[
   {id:'liege-lettre',famille:'Lettres en liège',nom:'Lettre au choix',desc:'Composée en bouchons de liège. Choisissez votre lettre ; la photo montre un B.',prix:null,img:'images/liege/lettre.webp',carre:true,choix:{label:'Lettre',valeurs:[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']}},
   {id:'liege-esperluette',famille:'Lettres en liège',nom:'Esperluette &',desc:'Pour relier deux initiales, en bouchons de liège.',prix:null,img:'images/liege/esperluette.webp',carre:true},
   {id:'liege-coeurs',famille:'Lettres en liège',nom:'Double cœur',desc:'Deux cœurs entrelacés, en bouchons de liège.',prix:null,img:'images/liege/double-coeur.webp',carre:true},
-  {id:'grand-noel',famille:'Fleurs séchées',nom:'Grand cercle Noël',desc:'Mot « Noël » tricoté en rouge, fleurs séchées, baies et pommes de pin.',prix:28,img:'images/cercle-noel.webp'},
-  {id:'grand-rouge-vert',famille:'Fleurs séchées',nom:'Grand cercle rouge et vert',desc:'Deux bouquets de verdure, baies rouges, lagurus et pommes de pin argentées.',prix:25,img:'images/cercle-rouge-vert.webp'},
-  {id:'blanc-rouge',famille:'Fleurs séchées',nom:'Cercle blanc et rouge',desc:'Fougères blanches, lagurus, pommes de pin et ruban de dentelle.',prix:20,img:'images/cercle-blanc-rouge.webp'},
-  {id:'kraft',famille:'Fleurs séchées',nom:'Cercle kraft',desc:'Tubes en papier kraft, lagurus crème et rouges, touches de jaune.',prix:20,img:'images/cercle-kraft.webp'},
-  {id:'noir',famille:'Fleurs séchées',nom:'Cercle noir',desc:'Tubes noirs, fleurs corail, fuchsia et mauves.',prix:20,img:'images/cercle-noir.webp'},
+  {id:'grand-noel',famille:'Fleurs séchées',groupe:'Grands cercles',nom:'Grand cercle Noël',desc:'Mot « Noël » tricoté en rouge, fleurs séchées, baies et pommes de pin.',prix:28,img:'images/cercle-noel.webp'},
+  {id:'grand-rouge-vert',famille:'Fleurs séchées',groupe:'Grands cercles',nom:'Grand cercle rouge et vert',desc:'Deux bouquets de verdure, baies rouges, lagurus et pommes de pin argentées.',prix:25,img:'images/cercle-rouge-vert.webp'},
+  {id:'blanc-rouge',famille:'Fleurs séchées',groupe:'Petits cercles',nom:'Cercle blanc et rouge',desc:'Fougères blanches, lagurus, pommes de pin et ruban de dentelle.',prix:20,img:'images/cercle-blanc-rouge.webp'},
+  {id:'kraft',famille:'Fleurs séchées',groupe:'Petits cercles',nom:'Cercle kraft',desc:'Tubes en papier kraft, lagurus crème et rouges, touches de jaune.',prix:20,img:'images/cercle-kraft.webp'},
+  {id:'noir',famille:'Fleurs séchées',groupe:'Petits cercles',nom:'Cercle noir',desc:'Tubes noirs, fleurs corail, fuchsia et mauves.',prix:20,img:'images/cercle-noir.webp'},
   {id:'tournesols',famille:'Barrettes',nom:'Tournesols',desc:'Deux barrettes vertes, fleurs de tournesol.',prix:3,img:'images/barrettes/tournesols.webp',carre:true},
   {id:'fleurs-bleues',famille:'Barrettes',nom:'Fleurs menthe',desc:'Deux barrettes bleu marine, fleurs vert menthe.',prix:3,img:'images/barrettes/fleurs-bleues.webp',carre:true},
   {id:'arc-en-ciel-citron',famille:'Barrettes',nom:'Arc-en-ciel citron',desc:'Deux barrettes jaune pâle, arcs-en-ciel et nuages.',prix:3,img:'images/barrettes/arc-en-ciel-citron.webp',carre:true},
@@ -107,7 +107,10 @@ tabs.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];i
 function montrer(i){
   [...tabs.children].forEach((b,j)=>{b.setAttribute('aria-selected',i===j);b.tabIndex=i===j?0:-1});
   $('#shop').setAttribute('aria-labelledby','tab'+i);
-  $('#shop').replaceChildren(...CREATIONS.filter(p=>p.famille===onglets[i]).map(carte))}
+  let groupe;
+  $('#shop').replaceChildren(...CREATIONS.filter(p=>p.famille===onglets[i]).flatMap(p=>{
+    const c=carte(p);if(p.groupe)c.classList.add(p.groupe==='Grands cercles'?'grand':'petit');
+    if(p.groupe===groupe)return[c];groupe=p.groupe;return[el('li','groupe',groupe),c]}))}
 function carte(p){
   const a=el('li','prod'+(p.carre?' carre':'')),im=el('img');im.src=p.img;im.alt=p.nom;im.width=1152;im.height=p.carre?1152:1536;im.loading='lazy';
   const bas=el('div','bas'),q=el('div','qty'),m=el('button','','−'),n=el('output'),k=el('button','','+');
