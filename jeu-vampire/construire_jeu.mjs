@@ -16,7 +16,8 @@ const r = await build({
   plugins: [gz], loader: { '.jpg': 'dataurl', '.mp3': 'binary' }, write: false, legalComments: 'inline',
 });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const page = readFileSync('src/page.html', 'utf8').replace('/*JEU*/', () => js);
+const page = readFileSync('src/page.html', 'utf8')
+  .replace('/*TITRE*/', () => `data:image/jpeg;base64,${readFileSync('assets/images/titre.jpg').toString('base64')}`).replace('/*JEU*/', () => js);
 mkdirSync('jeu', { recursive: true });
 writeFileSync('jeu/index.html', page);
 if (page.length > 16 * 1024 * 1024) throw new Error('page trop lourde pour un artifact (16 Mio)');

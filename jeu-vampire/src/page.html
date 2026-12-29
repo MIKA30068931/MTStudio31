@@ -96,7 +96,11 @@
     .envol #message { bottom: 184px; }
   }
   @media (max-width: 700px) { #portrait { width: 62px; height: 62px; } #sceau-compte { top: 82px; } #carte { top: 122px; } #outils button { width: 34px; height: 34px; padding: 6px; } #stats { font-size: 12px; } #barre { width: 30vw; } }
-  #ecran { background: linear-gradient(transparent 36%, rgba(6, 3, 12, .93) 76%); }
+  #ecran { background: #06030c; isolation: isolate; }
+  #ecran::before { content: ''; position: fixed; inset: 0; z-index: -2; background: url(/*TITRE*/) 50% 30% / cover no-repeat; transform-origin: 56% 38%; animation: approche 40s ease-out both; }
+  #ecran::after { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(transparent 45%, rgba(6, 3, 12, .82) 82%); }
+  @keyframes approche { to { transform: scale(1.09); } }
+  @media (prefers-reduced-motion: reduce) { #ecran::before { animation: none; } }
   #panneau { margin: auto auto 0; }
   h1 { font-variant: small-caps; color: #f1e6ea; border-top: 3px solid #8f0c1f; padding-top: 6px; }
   #aide { display: none; }

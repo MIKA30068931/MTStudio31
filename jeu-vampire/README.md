@@ -93,6 +93,8 @@ En chauve-souris, on survole librement les murs, la forêt et la cathédrale.
 | Bruitages (pas, vent, feu, loups, chouettes…) | [Kenney](https://kenney.nl), auteurs d'OpenGameArt et de Freesound (FSD50K), via [`game-sound-effects`](https://www.npmjs.com/package/game-sound-effects) | CC0 |
 | Musique, cor et notes du grimoire | composition originale, `outils/composer_musique.py`, jouée avec les instruments enregistrés [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) | échantillons CC0 |
 
+L'image de l'écran titre (`assets/images/titre.jpg`) a été générée avec Kling AI.
+
 - `personnages/*.json` : apparence du comte et du chasseur (`npm run persos` pour les reconstruire).
 - `outils/telecharger_polyhaven.py <dossier> <noms…>` puis `outils/optimiser.mjs` : ajouter un meuble.
 
