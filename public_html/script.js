@@ -25,6 +25,7 @@ const poids=p=>p.id.startsWith('lot-')?100:p.groupe==='Grands cercles'?500:p.gro
 const colisSeulement=p=>p.famille==='Fleurs séchées'||p.famille==='Lettres en liège';
 
 const REGLAGES={
+  mondialrelay:'BDTEST  ', // code enseigne Mondial Relay (8 caractères). BDTEST = code de démonstration
   whatsapp:'',   // format international sans + ni espaces, ex : 33612345678
   email:'',      // adresse qui reçoit les demandes du formulaire
   instagram:'',  // adresse complète du compte
@@ -161,8 +162,31 @@ const fraisPort=(t=transporteur())=>{const g=lignes().reduce((s,l)=>s+l.n*poids(
 const prixPort=f=>f==null?'à confirmer':euros(f);
 const totalTexte=()=>{const f=fraisPort();return 'Total : '+euros(total()+(f||0))+(f==null?' + frais de port':'')+(aDevis()?' + pièces sur devis':'')};
 const resume=()=>'Articles : '+euros(total())+(aDevis()?' + pièces sur devis':'')+'\nFrais de port ('+transporteur()+') : '+prixPort(fraisPort())+'\n'+totalTexte();
-const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\n'+(PORT[transporteur()].relais?'Point relais souhaité':'Adresse de livraison')+' : '+$('#relais').value.trim()+'\n\n';
+const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\n'+(estMondial()&&point?'Point retrait choisi : '+point:(PORT[transporteur()].relais?'Point relais souhaité':'Adresse de livraison')+' : '+$('#relais').value.trim())+'\n\n';
 const boite=$('#panier');
+// Choix du point retrait : module officiel Mondial Relay, chargé seulement à la demande
+let point='';
+const estMondial=()=>transporteur().startsWith('Mondial');
+const charge=(src,sri)=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;if(sri){s.integrity=sri;s.crossOrigin='anonymous'}s.onload=ok;s.onerror=()=>{s.remove();ko()};document.head.append(s)});
+let module;
+const chargeModule=()=>module||(module=(window.jQuery?Promise.resolve():charge('https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js','sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs'))
+  .then(()=>charge('https://widget.mondialrelay.com/parcelshop-picker/jquery.plugin.mondialrelay.parcelshoppicker.min.js'))
+  .then(()=>{if(!window.jQuery.fn.MR_ParcelShopPicker)throw 0}).catch(e=>{module=null;throw e}));
+async function cherche(){
+  const saisie=$('#relais').value.trim(),etat=$('#mr-etat');let cp=(saisie.match(/\b\d{5}\b/)||[''])[0],autour='';
+  if(!saisie){etat.textContent='Indiquez d’abord votre ville ou votre code postal.';$('#relais').focus();return}
+  etat.textContent='Recherche des points retrait…';point='';
+  try{await chargeModule()}catch(e){etat.textContent='La carte n’est pas disponible. Indiquez le point retrait souhaité dans le champ ci-dessus.';return}
+  // La carte n'accepte qu'un code postal : on le trouve à partir du nom de la ville
+  if(!cp)try{const r=await fetch('https://geo.api.gouv.fr/communes?fields=nom,codesPostaux&boost=population&limit=1&nom='+encodeURIComponent(saisie)),[v]=await r.json();cp=v.codesPostaux.sort()[0];autour='Points autour de '+cp+' '+v.nom+'. Pour un autre quartier, saisissez son code postal. '}
+    catch(e){etat.textContent='Ville introuvable. Essayez avec le code postal.';return}
+  const zone=el('div');zone.id='mr-zone';const cible=el('input');cible.type='hidden';cible.id='mr-id';$('#mr-carte').replaceChildren(zone,cible);
+  window.jQuery(zone).MR_ParcelShopPicker({Target:'#mr-id',Brand:REGLAGES.mondialrelay,Country:'FR',PostCode:cp,ColLivMod:'24R',NbResults:'7',Responsive:true,ShowResultsOnMap:true,
+    OnParcelShopSelected:d=>{point=[d.Nom,d.Adresse1,d.Adresse2,d.CP+' '+d.Ville].map(x=>(x||'').trim()).filter(Boolean).join(', ')+' (n° '+d.ID+')';etat.textContent='Point retrait choisi : '+point;panier()}});
+  etat.textContent=autour+'Touchez un point retrait pour le choisir.'}
+$('#mr-chercher').addEventListener('click',cherche);
+$('#relais').addEventListener('keydown',e=>{if(e.key==='Enter'&&estMondial()){e.preventDefault();cherche()}});
+$('#relais').addEventListener('input',()=>{if(point){point='';$('#mr-etat').textContent=''}});
 const annonce=t=>{$('#annonce').textContent=t};
 function panier(){
   const c=lignes(),t=c.reduce((s,l)=>s+l.n,0);
@@ -183,6 +207,7 @@ function panier(){
   $('#note-lettre').hidden=!lettre.disabled;
   document.querySelectorAll('[data-port]').forEach(s=>s.textContent=s.dataset.port==='Lettre suivie'&&lettre.disabled?'indisponible':prixPort(fraisPort(s.dataset.port)));
   $('#relais-label').textContent=PORT[transporteur()].relais?'Ville ou code postal du point relais':'Adresse de livraison';
+  $('#mr').hidden=!estMondial();
   $('#panier-total').textContent=totalTexte();
   $('#panier-detail').textContent='Articles '+euros(total())+' + port '+prixPort(fraisPort());
   $('#cart-quote').textContent=aDevis()?'Demander un devis':'Commander';

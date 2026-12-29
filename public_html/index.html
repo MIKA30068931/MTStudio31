@@ -17,7 +17,7 @@
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=39">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Au Grès des Envies","url":"https://augresdesenvies.com/","image":"https://augresdesenvies.com/images/og.jpg","description":"Compositions de fleurs séchées et lingettes lavables, faites main."}</script>
 </head>
 <body>
@@ -166,6 +166,11 @@
       <label class="relais" id="relais-label" for="relais">Ville ou code postal du point relais</label>
       <input id="relais" maxlength="160">
     </fieldset>
+    <div id="mr">
+      <button class="btn creux" type="button" id="mr-chercher">Voir les points retrait Mondial Relay</button>
+      <p id="mr-etat" role="status"></p>
+      <div id="mr-carte"></div>
+    </div>
     <span id="panier-detail"></span>
     <b id="panier-total"></b>
     <button class="btn" type="button" id="cart-quote">Commander</button>
@@ -179,6 +184,6 @@
 <button class="bulle" type="button" data-chat aria-label="Discuter de votre projet">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 5h16v11H10l-5 4v-4H4z"/></svg>
 </button>
-<script src="script.js?v=37"></script>
+<script src="script.js?v=39"></script>
 </body>
 </html>
