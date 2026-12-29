@@ -205,7 +205,7 @@ function panier(){
   try{localStorage.setItem('agde_panier',JSON.stringify(qte))}catch(e){}
   $('#compteur').textContent=t;$('#compteur').hidden=!t;$('#ouvrir-panier').setAttribute('aria-label','Panier : '+t+' article'+(t>1?'s':''));
   majCartes.forEach(f=>f());
-  $('#panier-vide').hidden=!!t;$('#panier-pied').hidden=!t;
+  $('#panier-vide').hidden=!!t;$('#panier-pied').hidden=!t;if(t)$('#panier-merci').hidden=true;
   $('#panier-lignes').replaceChildren(...Object.keys(qte).map((k,i)=>{const l=c[i],li=el('li'),im=el('img'),d=el('div'),q=el('div','qty'),m=el('button','','−'),n=el('output','',l.n),plus=el('button','','+'),x=el('button','lien','Retirer');
     im.src=l.p.img;im.alt='';m.type=plus.type=x.type='button';m.setAttribute('aria-label','Diminuer : '+l.nom);plus.setAttribute('aria-label','Augmenter : '+l.nom);x.setAttribute('aria-label','Retirer : '+l.nom);
     plus.disabled=l.n>=maxi(l.p);
@@ -231,7 +231,23 @@ $('#ouvrir-panier').addEventListener('click',()=>boite.showModal());
 $('#panier-fermer').addEventListener('click',()=>boite.close());
 $('#panier-continuer').addEventListener('click',()=>{boite.close();$('#boutique').scrollIntoView()});
 boite.addEventListener('click',e=>{if(e.target===boite)boite.close()});
-$('#cart-quote').addEventListener('click',()=>{boite.close();const m=$('#message');m.value=demande();$('#contact').scrollIntoView();m.focus({preventScroll:true})});
+// La commande est enregistrée sur le serveur, où la créatrice la retrouve dans son espace de gestion
+$('#cart-quote').addEventListener('click',async()=>{
+  const b=$('#cart-quote'),etat=$('#c-etat'),relais=PORT[transporteur()].relais;
+  const d={nom:$('#c-nom').value.trim(),email:$('#c-email').value.trim(),telephone:$('#c-tel').value.trim(),site:$('#c-site').value,
+    adresse:(relais&&point)||$('#relais').value.trim(),transport:transporteur(),port:fraisPort(),
+    lignes:Object.keys(qte).map(cle=>({cle,n:qte[cle]}))};
+  const manque=!d.adresse?$('#relais'):!d.nom?$('#c-nom'):!d.email&&!d.telephone?$('#c-email'):null;
+  if(manque){etat.textContent=manque.id==='relais'?'Indiquez votre adresse ou votre point retrait.':manque.id==='c-nom'?'Indiquez votre nom.':'Indiquez un email ou un téléphone.';manque.focus();return}
+  b.disabled=true;etat.textContent='Envoi de la commande…';
+  try{
+    const r=await fetch('/api/commande',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();
+    if(!r.ok)throw new Error(j.erreur);
+    Object.keys(qte).forEach(k=>delete qte[k]);etat.textContent='';panier();
+    $('#panier-vide').hidden=true;const m=$('#panier-merci');m.textContent='Merci ! Votre commande n° '+j.numero+' est enregistrée. La créatrice vous contacte pour la confirmer. Aucun paiement n’a été effectué.';m.hidden=false;
+  }catch(x){etat.textContent=(x instanceof TypeError||x instanceof SyntaxError||!x.message)?'La commande n’a pas pu être envoyée. Réessayez dans un instant.':x.message}
+  b.disabled=false;
+});
 // Le panier est gardé dans le navigateur du visiteur, et recadré sur le stock actuel
 try{Object.entries(JSON.parse(localStorage.getItem('agde_panier'))||{}).forEach(([k,n])=>borne(k,n))}catch(e){}
 montrer(0);panier();

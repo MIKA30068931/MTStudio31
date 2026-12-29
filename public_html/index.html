@@ -17,7 +17,7 @@
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=44">
+<link rel="stylesheet" href="style.css?v=45">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Au Grès des Envies","url":"https://augresdesenvies.com/","image":"https://augresdesenvies.com/images/og.jpg","description":"Compositions de fleurs séchées et lingettes lavables, faites main."}</script>
 </head>
 <body>
@@ -152,6 +152,7 @@
 
 <dialog class="panier" id="panier" aria-labelledby="panier-titre">
   <div class="panier-tete"><h2 id="panier-titre">Votre panier</h2><button type="button" id="panier-fermer" aria-label="Fermer le panier">&times;</button></div>
+  <p id="panier-merci" role="status" hidden></p>
   <p id="panier-vide">Votre panier est vide.</p>
   <ul id="panier-lignes"></ul>
   <div id="panier-pied">
@@ -170,8 +171,17 @@
       <p id="mr-etat" role="status"></p>
       <div id="mr-carte"></div>
     </div>
+    <fieldset class="coordonnees">
+      <legend>Vos coordonnées</legend>
+      <label for="c-nom">Nom et prénom</label><input id="c-nom" autocomplete="name" maxlength="80">
+      <label for="c-email">Email</label><input id="c-email" type="email" autocomplete="email" maxlength="120">
+      <label for="c-tel">Téléphone (si pas d’email)</label><input id="c-tel" type="tel" autocomplete="tel" maxlength="30">
+      <input id="c-site" tabindex="-1" autocomplete="off" aria-hidden="true" class="sr">
+      <small>Ces informations servent à traiter votre commande. <a href="confidentialite.html">Confidentialité</a></small>
+    </fieldset>
     <span id="panier-detail"></span>
     <b id="panier-total"></b>
+    <p id="c-etat" role="alert"></p>
     <button class="btn" type="button" id="cart-quote">Commander</button>
     <a class="btn creux" id="cart-wa" href="#" target="_blank" rel="noopener" hidden>Commander par WhatsApp</a>
     <button class="lien" type="button" id="panier-continuer">Continuer mes achats</button>
@@ -183,6 +193,6 @@
 <button class="bulle" type="button" data-chat aria-label="Discuter de votre projet">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 5h16v11H10l-5 4v-4H4z"/></svg>
 </button>
-<script src="script.js?v=44"></script>
+<script src="script.js?v=45"></script>
 </body>
 </html>
