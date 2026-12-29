@@ -7,8 +7,11 @@ const REGLAGES={
   facebook:''
 };
 // Créations proposées. "prix" en euros (ex : 4.5), ou null pour « Sur devis ». "carre" : photo carrée.
-const FAMILLES=['Fleurs séchées','Barrettes','Élastiques','Petits chouchous','Grands chouchous','Pochettes','Lingettes lavables'];
+const FAMILLES=['Fleurs séchées','Lettres en liège','Barrettes','Élastiques','Petits chouchous','Grands chouchous','Pochettes','Lingettes lavables'];
 const CREATIONS=[
+  {id:'liege-lettre',famille:'Lettres en liège',nom:'Lettre au choix',desc:'Composée en bouchons de liège. Choisissez votre lettre ; la photo montre un B.',prix:null,img:'images/liege/lettre.webp',carre:true,choix:{label:'Lettre',valeurs:[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']}},
+  {id:'liege-esperluette',famille:'Lettres en liège',nom:'Esperluette &',desc:'Pour relier deux initiales, en bouchons de liège.',prix:null,img:'images/liege/esperluette.webp',carre:true},
+  {id:'liege-coeurs',famille:'Lettres en liège',nom:'Double cœur',desc:'Deux cœurs entrelacés, en bouchons de liège.',prix:null,img:'images/liege/double-coeur.webp',carre:true},
   {id:'grand-noel',famille:'Fleurs séchées',nom:'Grand cercle Noël',desc:'Mot « Noël » tricoté en rouge, fleurs séchées, baies et pommes de pin.',prix:28,img:'images/cercle-noel.webp'},
   {id:'grand-rouge-vert',famille:'Fleurs séchées',nom:'Grand cercle rouge et vert',desc:'Deux bouquets de verdure, baies rouges, lagurus et pommes de pin argentées.',prix:25,img:'images/cercle-rouge-vert.webp'},
   {id:'blanc-rouge',famille:'Fleurs séchées',nom:'Cercle blanc et rouge',desc:'Fougères blanches, lagurus, pommes de pin et ruban de dentelle.',prix:20,img:'images/cercle-blanc-rouge.webp'},
@@ -94,7 +97,8 @@ menu.addEventListener('click',e=>{if(e.target.closest('a'))basculer(false)});
 // Boutique
 const qte={},tabs=$('#tabs'),onglets=FAMILLES;
 const euros=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
-const lignes=()=>CREATIONS.filter(p=>qte[p.id]>0).map(p=>({p,n:qte[p.id],nom:p.nom}));
+// clé du panier : id, ou id|valeur choisie (ex : la lettre)
+const lignes=()=>Object.keys(qte).filter(k=>qte[k]>0).map(k=>{const [id,v]=k.split('|'),p=CREATIONS.find(x=>x.id===id);return{p,n:qte[k],nom:p.nom+(v?' « '+v+' »':'')}});
 onglets.forEach((f,i)=>{
   const b=el('button','tab',f);b.type='button';b.id='tab'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','shop');
   b.addEventListener('click',()=>montrer(i));tabs.append(b)});
@@ -108,10 +112,12 @@ function carte(p){
   const a=el('li','prod'+(p.carre?' carre':'')),im=el('img');im.src=p.img;im.alt=p.nom;im.width=1152;im.height=p.carre?1152:1536;im.loading='lazy';
   const bas=el('div','bas'),q=el('div','qty'),m=el('button','','−'),n=el('output'),k=el('button','','+');
   m.type=k.type='button';m.setAttribute('aria-label','Retirer : '+p.nom);k.setAttribute('aria-label','Ajouter : '+p.nom);
-  const maj=()=>{const v=qte[p.id]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
-  const bouge=d=>{qte[p.id]=Math.min(99,Math.max(0,(qte[p.id]||0)+d));maj();panier()};
+  let sel;const cle=()=>sel?p.id+'|'+sel.value:p.id;
+  const maj=()=>{const v=qte[cle()]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
+  const bouge=d=>{const c=cle();qte[c]=Math.min(99,Math.max(0,(qte[c]||0)+d));maj();panier()};
+  if(p.choix){sel=el('select');sel.setAttribute('aria-label',p.choix.label+' : '+p.nom);p.choix.valeurs.forEach(x=>sel.append(new Option(p.choix.label+' '+x,x)));sel.addEventListener('change',maj)}
   m.addEventListener('click',()=>bouge(-1));k.addEventListener('click',()=>bouge(1));maj();
-  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);a.append(im,el('h3','',p.nom),el('p','',p.desc),bas);return a}
+  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);a.append(im,el('h3','',p.nom),txt,bas);return a}
 const total=()=>lignes().reduce((s,l)=>s+l.n*(l.p.prix||0),0);
 const aDevis=()=>lignes().some(l=>l.p.prix==null);
 const resume=()=>{const t=total();return t?'Total : '+euros(t)+(aDevis()?' + pièces sur devis':''):''};
