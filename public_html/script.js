@@ -7,7 +7,7 @@ const REGLAGES={
   facebook:''
 };
 // Créations proposées. "prix" en euros (ex : 4.5), ou null pour « Sur devis ». "carre" : photo carrée.
-const FAMILLES=['Fleurs séchées','Barrettes','Élastiques','Lingettes lavables'];
+const FAMILLES=['Fleurs séchées','Barrettes','Élastiques','Chouchous','Pochettes','Lingettes lavables'];
 const CREATIONS=[
   {id:'blanc-rouge',famille:'Fleurs séchées',nom:'Cercle blanc et rouge',desc:'Fougères blanches, lagurus, pommes de pin et ruban de dentelle.',prix:null,img:'images/cercle-blanc-rouge.webp'},
   {id:'kraft',famille:'Fleurs séchées',nom:'Cercle kraft',desc:'Tubes en papier kraft, lagurus crème et rouges, touches de jaune.',prix:null,img:'images/cercle-kraft.webp'},
@@ -43,7 +43,21 @@ const CREATIONS=[
   {id:'organza-degrade',famille:'Barrettes',nom:'Organza dégradé',desc:'Nœud transparent, du rose vif au blanc.',prix:4.5,img:'images/barrettes/organza-degrade.webp',carre:true},
   {id:'elastique-fuchsia',famille:'Élastiques',nom:'Élastiques fuchsia',desc:'Deux élastiques, nœuds fuchsia et roses dorées.',prix:3,img:'images/barrettes/elastique-fuchsia.webp',carre:true},
   {id:'elastique-noir',famille:'Élastiques',nom:'Élastiques noirs',desc:'Deux élastiques, nœuds noirs pailletés et roses dorées.',prix:3,img:'images/barrettes/elastique-noir.webp',carre:true},
-  {id:'arc-en-ciel',famille:'Lingettes lavables',nom:'Lingette arc-en-ciel',desc:'Une face en tissu imprimé, une face blanche toute douce.',prix:null,img:'images/lingette-arc-en-ciel.webp'}
+  {id:'chouchou-petit',famille:'Chouchous',nom:'Petit chouchou',desc:'Choisissez le tissu parmi ceux de la photo.',prix:null,img:'images/atelier/chouchou-petit.webp',tissus:['Éventails rouges','Satin rouge','Satin ivoire','Satin noir','Bleu et noir','Rouge et noir','Moutarde fleuri']},
+  {id:'chouchou-grand',famille:'Chouchous',nom:'Grand chouchou',desc:'Choisissez le tissu parmi ceux de la photo.',prix:null,img:'images/atelier/chouchou-grand.webp',tissus:['Bordeaux fleurs dorées','Moutarde fleuri','Éventails bleus','Éventails corail','Fleurs japonaises','Bleu et noir','Satin noir','Satin rose']},
+  {id:'pp-tourbillon',famille:'Pochettes',nom:'Petite pochette tourbillon',desc:'Bleu et jaune, fermée par une pression.',prix:null,img:'images/atelier/pochette-tourbillon.webp',carre:true},
+  {id:'pp-moutarde',famille:'Pochettes',nom:'Petite pochette moutarde',desc:'Petites fleurs blanches, pression jaune.',prix:null,img:'images/atelier/pochette-moutarde.webp',carre:true},
+  {id:'pp-eventails',famille:'Pochettes',nom:'Petite pochette éventails',desc:'Éventails corail, pression rouge.',prix:null,img:'images/atelier/pochette-eventails.webp',carre:true},
+  {id:'pp-sakura',famille:'Pochettes',nom:'Petite pochette japonaise',desc:'Fleurs sur fond bleu nuit, pression rose.',prix:null,img:'images/atelier/pochette-sakura.webp',carre:true},
+  {id:'gp-eventails',famille:'Pochettes',nom:'Grande pochette éventails',desc:'Fermeture à glissière rouge.',prix:null,img:'images/atelier/grande-eventails.webp',carre:true},
+  {id:'gp-sakura',famille:'Pochettes',nom:'Grande pochette japonaise',desc:'Fleurs sur fond bleu nuit, fermeture à glissière.',prix:null,img:'images/atelier/grande-sakura.webp',carre:true},
+  {id:'lot-paris',famille:'Lingettes lavables',nom:'Lot de lingettes Paris',desc:'Lot noué d’un ruban, motifs de Paris.',prix:null,img:'images/atelier/lot-paris.webp',carre:true},
+  {id:'lot-poneys',famille:'Lingettes lavables',nom:'Lot de lingettes poneys n°1',desc:'Lot noué d’un ruban, tissu gris à poneys.',prix:null,img:'images/atelier/lot-poneys.webp',carre:true},
+  {id:'lot-poneys-2',famille:'Lingettes lavables',nom:'Lot de lingettes poneys n°2',desc:'Second lot noué d’un ruban, envers tout doux.',prix:null,img:'images/atelier/lot-poneys-2.webp',carre:true},
+  {id:'ling-eventails',famille:'Lingettes lavables',nom:'Lingette éventails',desc:'À l’unité, une face imprimée et une face toute douce.',prix:null,img:'images/atelier/lingette-eventails.webp',carre:true},
+  {id:'ling-paris',famille:'Lingettes lavables',nom:'Lingette Paris',desc:'À l’unité, envers rouge tout doux.',prix:null,img:'images/atelier/lingette-paris.webp',carre:true},
+  {id:'ling-moutarde',famille:'Lingettes lavables',nom:'Lingette moutarde',desc:'À l’unité, petites fleurs blanches.',prix:null,img:'images/atelier/lingette-moutarde.webp',carre:true},
+  {id:'arc-en-ciel',famille:'Lingettes lavables',nom:'Lingette arc-en-ciel',desc:'À l’unité, une face imprimée et une face toute douce.',prix:null,img:'images/lingette-arc-en-ciel.webp'}
 ];
 // =====================================
 
@@ -65,7 +79,7 @@ menu.addEventListener('click',e=>{if(e.target.closest('a'))basculer(false)});
 // Boutique
 const qte={},tabs=$('#tabs'),onglets=FAMILLES;
 const euros=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
-const choisies=()=>CREATIONS.filter(p=>qte[p.id]>0);
+const lignes=()=>Object.keys(qte).filter(k=>qte[k]>0).map(k=>{const [id,t]=k.split('|'),p=CREATIONS.find(x=>x.id===id);return{p,n:qte[k],nom:p.nom+(t?' ('+t+')':'')}});
 onglets.forEach((f,i)=>{
   const b=el('button','tab',f);b.type='button';b.id='tab'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','shop');
   b.addEventListener('click',()=>montrer(i));tabs.append(b)});
@@ -79,19 +93,21 @@ function carte(p){
   const a=el('li','prod'+(p.carre?' carre':'')),im=el('img');im.src=p.img;im.alt=p.nom;im.width=1152;im.height=p.carre?1152:1536;im.loading='lazy';
   const bas=el('div','bas'),q=el('div','qty'),m=el('button','','−'),n=el('output'),k=el('button','','+');
   m.type=k.type='button';m.setAttribute('aria-label','Retirer : '+p.nom);k.setAttribute('aria-label','Ajouter : '+p.nom);
-  const maj=()=>{const v=qte[p.id]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
-  const bouge=d=>{qte[p.id]=Math.min(99,Math.max(0,(qte[p.id]||0)+d));maj();panier()};
+  let sel;const cle=()=>sel?p.id+'|'+sel.value:p.id;
+  const maj=()=>{const v=qte[cle()]||0;n.textContent=v;m.disabled=!v;a.classList.toggle('choisi',v>0)};
+  const bouge=d=>{const c=cle();qte[c]=Math.min(99,Math.max(0,(qte[c]||0)+d));maj();panier()};
+  if(p.tissus){sel=el('select');sel.setAttribute('aria-label','Tissu : '+p.nom);p.tissus.forEach(t=>sel.append(new Option(t,t)));sel.addEventListener('change',maj)}
   m.addEventListener('click',()=>bouge(-1));k.addEventListener('click',()=>bouge(1));maj();
-  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Sur devis':euros(p.prix)),q);a.append(im,el('h3','',p.nom),el('p','',p.desc),bas);return a}
-const total=()=>choisies().reduce((s,p)=>s+qte[p.id]*(p.prix||0),0);
-const aDevis=()=>choisies().some(p=>p.prix==null);
+  q.append(m,n,k);bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)),q);const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);a.append(im,el('h3','',p.nom),txt,bas);return a}
+const total=()=>lignes().reduce((s,l)=>s+l.n*(l.p.prix||0),0);
+const aDevis=()=>lignes().some(l=>l.p.prix==null);
 const resume=()=>{const t=total();return t?'Total : '+euros(t)+(aDevis()?' + pièces sur devis':''):''};
-const demande=()=>'Bonjour, je souhaite commander :\n'+choisies().map(p=>'- '+qte[p.id]+' × '+p.nom+' ('+p.famille+', '+(p.prix==null?'sur devis':euros(p.prix)+' pièce')+')').join('\n')+(resume()?'\n'+resume():'')+'\n\n';
+const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+(resume()?'\n'+resume():'')+'\n\n';
 function panier(){
-  const c=choisies(),t=c.reduce((s,p)=>s+qte[p.id],0),s=t>1?'s':'';
+  const c=lignes(),t=c.reduce((s,l)=>s+l.n,0),s=t>1?'s':'';
   $('#cart').hidden=!t;document.body.classList.toggle('a-panier',t>0);if(!t)return;
   $('#cart-count').textContent=t+' article'+s+(resume()?', '+resume().replace('Total : ','total '):'');
-  $('#cart-list').textContent=c.map(p=>qte[p.id]+' × '+p.nom).join(', ');
+  $('#cart-list').textContent=c.map(l=>l.n+' × '+l.nom).join(', ');
   $('#cart-quote').textContent=aDevis()?'Demander un devis':'Commander';
   const w=$('#cart-wa');w.hidden=!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
 $('#cart-quote').addEventListener('click',()=>{const m=$('#message');m.value=demande();$('#contact').scrollIntoView();m.focus({preventScroll:true})});

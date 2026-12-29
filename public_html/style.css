@@ -50,6 +50,7 @@ p{text-wrap:pretty}a{color:inherit;text-underline-offset:.3em;text-decoration-th
 .prod img{width:100%;aspect-ratio:3/4;object-fit:cover;margin-bottom:.8rem}
 .prod.carre img{aspect-ratio:1}
 .prod p{color:var(--doux);line-height:1.5}
+select{width:100%;margin-top:.6rem;min-height:44px;padding:.4rem .6rem;border:1px solid #b9ab97;background:#fff;color:inherit;font:400 16px var(--texte)}
 .bas{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}.prix{color:var(--doux)}
 .qty{display:flex;align-items:center;border:1px solid #b9ab97;background:var(--blanc)}
 .qty button{width:44px;height:44px;border:0;background:none;font:400 1.3rem/1 var(--texte);cursor:pointer;color:var(--encre)}
