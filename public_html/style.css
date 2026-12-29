@@ -183,3 +183,5 @@ body:has(.panier[open]){overflow:hidden}
 .livraison label.relais{min-height:0;margin:.4rem 0 .3rem;font-size:.95rem;color:var(--doux)}
 .livraison #relais{width:100%;min-height:44px;padding:0 .7rem;border:1px solid #b9ab97;font:400 1rem var(--texte)}
 #panier-detail{color:var(--doux);font-size:.95rem}
+.livraison label span{white-space:nowrap}.livraison input:disabled~span{color:var(--doux)}.livraison label:has(input:disabled){opacity:.5;cursor:default}
+.livraison small{display:block;color:var(--doux);margin:.2rem 0 .4rem}.livraison small[hidden]{display:none}
