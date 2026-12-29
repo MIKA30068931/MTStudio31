@@ -12,6 +12,7 @@ UTILISATEUR = 'beatrice'
 PARIS = ZoneInfo('Europe/Paris')
 MODES = ['Virement', 'Carte bancaire', 'Espèces', 'Chèque', 'PayPal', 'Autre']
 STATUTS = {'nouvelle': 'Nouvelle', 'confirmee': 'Confirmée', 'payee': 'Payée', 'annulee': 'Annulée'}
+SUIVI = {'preparation': 'En préparation', 'a_envoyer': 'À envoyer', 'envoye': 'Envoyé', 'recu': 'Reçu'}
 MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
 maintenant = lambda: datetime.now(PARIS)
@@ -55,6 +56,12 @@ def initialiser():
           detail TEXT NOT NULL, articles INTEGER NOT NULL, port INTEGER NOT NULL, sur_devis INTEGER NOT NULL DEFAULT 0,
           statut TEXT NOT NULL, paye_le TEXT, mode TEXT);
         CREATE TABLE IF NOT EXISTS reglages(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);''')
+    with base() as b:
+        deja = {c[1] for c in b.execute('PRAGMA table_info(ventes)')}
+        if 'suivi' not in deja:
+            b.execute("ALTER TABLE ventes ADD COLUMN suivi TEXT NOT NULL DEFAULT 'preparation'")
+            b.execute("ALTER TABLE ventes ADD COLUMN colis TEXT NOT NULL DEFAULT ''")
+            b.execute("UPDATE ventes SET suivi='recu' WHERE source='manuel'")
     os.chmod(os.path.join(DATA, 'compta.db'), 0o600)
     # Commandes jamais payées : supprimées au bout de 3 ans (voir la politique de confidentialité)
     with base() as b:
@@ -150,11 +157,37 @@ h1,h2{font-family:Georgia,serif;font-weight:500}section,article{background:#fff;
 table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid #e4d9c9;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
 input,select,textarea{font:inherit;padding:8px;border:1px solid #b9ab97;box-sizing:border-box;max-width:100%}label{display:inline-block;margin:0 8px 8px 0;vertical-align:top}label>*{display:block}
 button,.b{font:inherit;background:#3a332c;color:#fff;border:0;padding:10px 16px;text-decoration:none;cursor:pointer;display:inline-block}.s{color:#695e52}pre{white-space:pre-wrap;font:inherit;margin:6px 0}
-.defile{overflow-x:auto}'''
+.defile{overflow-x:auto}
+.colonnes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px}.colonnes h3{font-size:1rem;margin:0 0 8px}
+.carte{background:#fff;border:1px solid #e4d9c9;padding:10px;margin-bottom:8px;overflow-wrap:anywhere}.carte button,.carte input{display:block;width:100%;margin-top:6px}
+.carte .retour{background:none;color:#695e52;text-decoration:underline;padding:4px}'''
 
 
 def options(valeurs, choisi):
     return ''.join(f'<option value="{e(k)}"{" selected" if k == choisi else ""}>{e(v)}</option>' for k, v in valeurs)
+
+
+def tableau_suivi(ventes):
+    """Une colonne par étape ; le bouton fait passer la commande à l'étape suivante."""
+    en_cours = [v for v in reversed(ventes) if v['source'] == 'site' and v['statut'] != 'annulee']
+    cles = list(SUIVI)
+    colonnes = ''
+    for i, (cle, nom) in enumerate(SUIVI.items()):
+        ici = [v for v in en_cours if v['suivi'] == cle]
+        if cle == 'recu':
+            ici = ici[::-1][:10]
+        cartes = ''
+        for v in ici:
+            boutons = ''
+            if i < len(cles) - 1:
+                colis = f'<input name="colis" placeholder="N° de colis" maxlength="40" value="{e(v["colis"])}">' if cle == 'a_envoyer' else ''
+                boutons += f'{colis}<button name="suivi" value="{cles[i + 1]}">→ {SUIVI[cles[i + 1]]}</button>'
+            if i:
+                boutons += f'<button class="retour" name="suivi" value="{cles[i - 1]}">← retour</button>'
+            cartes += f'''<form class="carte" method="post" action="/gestion/suivi"><input type="hidden" name="id" value="{v['id']}">
+<b>N° {v['id']} · {e(v['client'])}</b><pre>{e(v['detail'])}</pre><small>{e(v['transport'])}<br>{e(v['adresse'])}{'<br>Colis : ' + e(v['colis']) if v['colis'] else ''}<br>Paiement : {STATUTS[v['statut']]}</small>{boutons}</form>'''
+        colonnes += f'<div><h3>{nom} ({len(ici)})</h3>{cartes}</div>'
+    return f'<h2>Suivi des colis</h2><div class="colonnes">{colonnes}</div>'
 
 
 def fiche(v):
@@ -192,7 +225,8 @@ def page_gestion(annee, message):
 <tr><th>Année</th><th>{len(payees)}</th><th>{euros(a)}</th><th>{euros(p)}</th><th>{euros(a + p)}</th></tr></table></div>
 <p class="s">Seules les ventes « Payées » comptent, au mois de la date de paiement.</p>
 <a class="b" href="/gestion/export.csv?annee={annee}">Télécharger le livre des recettes {annee}</a></section>
-<h2>À traiter ({len(attente)})</h2>{''.join(map(fiche, attente)) or '<section>Aucune commande en attente.</section>'}
+{tableau_suivi(ventes)}
+<h2>Paiements à traiter ({len(attente)})</h2>{''.join(map(fiche, attente)) or '<section>Aucune commande en attente.</section>'}
 <section><h2>Ajouter une vente faite hors du site</h2><form method="post" action="/gestion/ajout">
 <label>Date<input type="date" name="paye_le" required value="{maintenant().date()}"></label><label>Client<input name="client" required maxlength="80"></label>
 <label>Ce qui a été vendu<input name="detail" required maxlength="300"></label><label>Montant (€)<input name="articles" required inputmode="decimal" size="8"></label>
@@ -301,7 +335,13 @@ class Appli(BaseHTTPRequestHandler):
             if not self.autorise():
                 return
             f = {k: v[0].strip() for k, v in parse_qs(self.corps()).items()}
-            if chemin == '/gestion/mot-de-passe':
+            if chemin == '/gestion/suivi':
+                if f['suivi'] not in SUIVI:
+                    raise ValueError('Étape inconnue.')
+                with base() as b:
+                    b.execute('UPDATE ventes SET suivi=?,colis=COALESCE(?,colis) WHERE id=?',
+                              (f['suivi'], f['colis'][:40] if 'colis' in f else None, int(f['id'])))
+            elif chemin == '/gestion/mot-de-passe':
                 if len(f.get('mdp', '')) < 10:
                     raise ValueError('10 caractères minimum.')
                 enregistrer_mdp(f['mdp'])
@@ -314,7 +354,7 @@ class Appli(BaseHTTPRequestHandler):
                 mode = f['mode'] if f.get('mode') in MODES else 'Autre'
                 if chemin == '/gestion/ajout':
                     with base() as b:
-                        b.execute("INSERT INTO ventes(cree,source,client,detail,articles,port,statut,paye_le,mode) VALUES(?,'manuel',?,?,?,0,'payee',?,?)",
+                        b.execute("INSERT INTO ventes(cree,source,client,detail,articles,port,statut,paye_le,mode,suivi) VALUES(?,'manuel',?,?,?,0,'payee',?,?,'recu')",
                                   (maintenant().isoformat(timespec='minutes'), f['client'][:80], f['detail'][:300],
                                    centimes(f['articles']), jour or maintenant().date().isoformat(), mode))
                 else:
