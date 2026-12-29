@@ -156,7 +156,7 @@ function carte(p){
   add.addEventListener('click',()=>{borne(cle(),(qte[cle()]||0)+1);panier();annonce(p.nom+' ajouté au panier')});
   maj();majCartes.push(maj);
   bas.append(el('span','prix',p.prix==null?'Prix sur demande':euros(p.prix)));const txt=el('div');txt.append(el('p','',p.desc));if(sel)txt.append(sel);
-  if(dispo!=null){txt.append(el('p','stock',dispo?dispo+(dispo>1?' disponibles':' disponible'):'Rupture de stock'));a.classList.toggle('rupture',!dispo)}
+  if(dispo!=null){txt.append(el('p','stock',dispo?'Disponible':'Rupture de stock'));a.classList.toggle('rupture',!dispo)}
   bas.append(add,deja);a.append(im,el('h3','',p.nom),txt,bas);return a}
 const total=()=>lignes().reduce((s,l)=>s+l.n*(l.p.prix||0),0);
 const aDevis=()=>lignes().some(l=>l.p.prix==null);

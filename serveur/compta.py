@@ -178,7 +178,7 @@ def commander(d):
         stock = etat_stock(b)
         for i, n in voulu.items():
             if i in stock and n > stock[i][0]:
-                raise Rupture(f'« {pieces[i][0]} » : ' + (f'il n’en reste que {stock[i][0]}.' if stock[i][0] else 'rupture de stock.'))
+                raise Rupture(f'« {pieces[i][0]} » : ' + ('quantité demandée non disponible.' if stock[i][0] else 'rupture de stock.'))
         numero = b.execute('INSERT INTO ventes(cree,source,client,email,telephone,adresse,transport,detail,articles,port,sur_devis,statut)'
                          " VALUES(?,'site',?,?,?,?,?,?,?,?,?,'nouvelle')",
                          (maintenant().isoformat(timespec='minutes'), client, email, tel, adresse, transport,
