@@ -74,7 +74,7 @@ export const EPREUVES = [
       if (E.cle && !E.porte.ouvert) { E.porte.ouvrir(); E.sortie.o.visible = true; E.objectif('La porte est ouverte. Quittez le quartier, les mains propres.'); }
       E.porte.maj(dt);
       E.jauges.push(['Soupçon de la milice', Math.max(...[...E.gardes, E.portier].map((f) => f.soupcon)), '#ffb040']);
-      if (E.cle && E.sur(E.sortie, 2.4)) { E.sons.jouer('cloche', { vitesse: 0.8, vol: 0.6 }); E.reussir('L’allée est déserte, la cloche sonne doucement. Aucun mort cette nuit : seulement quelques hommes un peu pâles.'); }
+      if (E.cle && E.sur(E.sortie, 2.4)) { E.sons.jouer('glas', { vitesse: 0.95, vol: 0.7 }); E.reussir('L’allée est déserte, la cloche sonne doucement. Aucun mort cette nuit : seulement quelques hommes un peu pâles.'); }
     },
   },
   // ------------------------------------------------------------------ 2

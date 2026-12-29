@@ -27,6 +27,7 @@ import bois from '../assets/sons/bois.mp3';
 import coup0 from '../assets/sons/coup0.mp3';
 import coup1 from '../assets/sons/coup1.mp3';
 import cloche from '../assets/sons/cloche.mp3';
+import glas from '../assets/sons/glas.mp3';
 import lame from '../assets/sons/lame.mp3';
 import souffle0 from '../assets/sons/souffle0.mp3';
 import souffle1 from '../assets/sons/souffle1.mp3';
@@ -47,14 +48,14 @@ import note3 from '../assets/sons/note3.mp3';
 
 const FICHIERS = {
   nuit, traque, cor, vent, grillons, feu, loup0, loup1, grogne0, grogne1, aboie0, aboie1, chouette0, chouette1, corbeau, tonnerre,
-  coeur, ailes, envol, morsure0, morsure1, boire, brule, siffle, bois, coup0, coup1, cloche, lame, souffle0, souffle1, branche, grille,
+  coeur, ailes, envol, morsure0, morsure1, boire, brule, siffle, bois, coup0, coup1, cloche, glas, lame, souffle0, souffle1, branche, grille,
   pierre0, pierre1, pierre2, pierre3, herbe0, herbe1, herbe2, herbe3, note0, note1, note2, note3,
 };
 /** [variantes, volume, portée en mètres quand le son est placé] */
 const REGLAGES = {
   cor: [1, 0.55, 70], loup: [2, 0.35, 120], grogne: [2, 0.7, 26], aboie: [2, 0.7, 26], chouette: [2, 0.28, 90], corbeau: [1, 0.25, 60],
   tonnerre: [1, 0.4, 0], coeur: [1, 0.7, 0], ailes: [1, 0.35, 0], envol: [1, 0.5, 0], morsure: [2, 0.7, 20], boire: [1, 0.8, 20],
-  brule: [1, 0.4, 0], siffle: [1, 0.6, 30], bois: [1, 0.5, 30], coup: [2, 0.8, 25], cloche: [1, 0.6, 0], lame: [1, 0.5, 20],
+  brule: [1, 0.4, 0], siffle: [1, 0.6, 30], bois: [1, 0.5, 30], coup: [2, 0.8, 25], cloche: [1, 0.6, 0], glas: [1, 0.45, 0], lame: [1, 0.5, 20],
   souffle: [2, 0.6, 25], branche: [1, 0.35, 20], grille: [1, 0.35, 0], pierre: [4, 0.22, 15], herbe: [4, 0.3, 15], note: [4, 0.8, 0],
 };
 const hasard = (a, b) => a + Math.random() * (b - a);

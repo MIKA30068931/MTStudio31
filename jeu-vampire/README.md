@@ -92,6 +92,7 @@ En chauve-souris, on survole librement les murs, la forêt et la cathédrale.
 | Cerf, biche, renard, loup | [Quaternius](https://quaternius.com) (Ultimate Animated Animals), via `@netforge/asset-library-files` | CC0 |
 | Mobilier, statues, rats, fougères, rochers, souches | [Poly Haven](https://polyhaven.com) | CC0 |
 | Bruitages (pas, vent, feu, loups, chouettes…) | [Kenney](https://kenney.nl), auteurs d'OpenGameArt et de Freesound (FSD50K), via [`game-sound-effects`](https://www.npmjs.com/package/game-sound-effects) | CC0 |
+| Cloche (`glas.mp3`) | Fabriquée avec [earshot](https://github.com/Leonxlnx/earshot) (MIT) | Libre d'usage |
 | Musique, cor et notes du grimoire | composition originale, `outils/composer_musique.py`, jouée avec les instruments enregistrés [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) | échantillons CC0 |
 
 L'image de l'écran titre (`assets/images/titre.jpg`) a été générée avec Kling AI.

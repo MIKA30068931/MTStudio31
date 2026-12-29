@@ -60,7 +60,7 @@ const SONS = {
   morsure: () => { J.eclair = 1; sons.jouer('morsure'); sons.jouer('boire', { delai: 0.22 }); },
   gain: () => sons.jouer('cloche', { vol: 0.5, vitesse: 1.7 }),
   boire: () => sons.jouer('boire', { vitesse: 0.85 }),
-  sceau: () => { sons.jouer('cloche', { vitesse: 0.62 }); [0, 1, 2, 3].forEach((i) => sons.jouer('note', { i, vitesse: 1, delai: 0.15 + i * 0.16 })); },
+  sceau: () => { sons.jouer('glas', { vitesse: 0.9, vol: 0.8 }); [0, 1, 2, 3].forEach((i) => sons.jouer('note', { i, vitesse: 1, delai: 0.15 + i * 0.16 })); },
   mal: () => { sons.jouer('coup'); sons.jouer('souffle', { vol: 0.7, vitesse: 0.85, delai: 0.05 }); },
   brule: () => sons.jouer('brule'),
   chauve: () => { sons.jouer('envol'); sons.jouer('siffle', { vol: 0.5, vitesse: 0.7 }); },

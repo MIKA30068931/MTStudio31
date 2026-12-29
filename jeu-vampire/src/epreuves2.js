@@ -317,7 +317,7 @@ export const EPREUVES = [
     refuse(E, f) { return f !== E.bailli; },
     tue(E, f) {
       if (E.loin(f, PUITS) > 9) E.dire('Trop loin de la place, mais soit.', 2);
-      f.marque = null; E.chrono = 30; E.J.eclair = 1; E.sons.orchestre(null); E.sons.jouer('cloche', { vitesse: 1.6 }); E.J.look = 'foret';
+      f.marque = null; E.chrono = 30; E.J.eclair = 1; E.sons.orchestre(null); E.sons.jouer('glas', { vitesse: 1.1 }); E.J.look = 'foret';
       for (const g of E.gens) { g.temoin = true; g.marque = 0xffe060; g.sortie = [...E.issues].sort((a, b) => Math.hypot(a[0] - g.x, a[1] - g.z) + alea(0, 9) - Math.hypot(b[0] - g.x, b[1] - g.z))[0]; g.peur = alea(0.4, 2.2); }
       E.caches.forEach((c) => { c.o.visible = true; }); E.dire('La foule hurle ! H : onde d’oubli. E : traîner le corps.', 3.5);
     },
