@@ -158,6 +158,22 @@
   <button id="nouvelle" hidden>Nouvelle partie</button>
   <p id="note">Avec le son, c’est mieux. La partie est gardée automatiquement sur cet appareil.</p>
 </div></div>
-<script>/*JEU*/</script>
+<script>
+// Charge les paquets de données puis le moteur : téléchargés ensemble, exécutés dans l'ordre.
+(() => {
+  self.__P = {};
+  self.__O = (cle) => { const t = atob(self.__P[cle]), o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); return o; };
+  const fichiers = /*FICHIERS*/, total = fichiers.reduce((s, f) => s + f[1], 0);
+  const bouton = document.getElementById('jouer');
+  let recu = 0, manque = false;
+  for (const [chemin, taille] of fichiers) {
+    const s = document.createElement('script');
+    s.src = chemin; s.async = false;
+    s.onload = () => { recu += taille; if (bouton.disabled && !manque) bouton.textContent = recu < total ? `Chargement… ${Math.round(recu / total * 90)} %` : 'Le château s’éveille…'; };
+    s.onerror = () => { manque = true; bouton.textContent = 'Chargement impossible'; document.getElementById('texte-ecran').textContent = `Un fichier du jeu manque (${chemin}). Rechargez la page.`; };
+    document.body.appendChild(s);
+  }
+})();
+</script>
 </body>
 </html>

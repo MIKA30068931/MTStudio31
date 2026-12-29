@@ -5,7 +5,7 @@ avant de regagner son cercueil, et ouvre quand il veut le Livre des Défis : sei
 
 ## Jouer
 
-Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur ni connexion requis.
+Ouvrir `jeu/index.html` dans un navigateur récent (double-clic). Aucun serveur ni connexion requis : garder le dossier `jeu/` entier, la page charge les fichiers placés à côté d'elle.
 
 | Commande | Action |
 |---|---|
@@ -128,5 +128,7 @@ Textures de pierre, de dalles et de bois : [Poly Haven](https://polyhaven.com) (
 ```sh
 pip install bpy==5.3.1          # Python 3.13, ou Blender installé
 python blender/construire_chateau.py --rendu
-npm install && npm run build    # recrée jeu/index.html
+npm install && npm run build    # recrée jeu/ : index.html, jeu.<empreinte>.js, titre.<empreinte>.jpg et paquets/*.js
 ```
+
+Le dossier `jeu/` contient une page légère, le moteur et six paquets de données (château, objets, personnages, forêt, images, sons). Chaque nom porte l'empreinte de son contenu : un paquet qui n'a pas changé garde son nom et reste dans le cache du navigateur. Limites d'un artifact : 32 Mio par fichier, 64 Mio par envoi.
