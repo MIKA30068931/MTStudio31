@@ -86,7 +86,7 @@ doux = op(fumee, 'Multiply', relier(face, noeud(fumee, 'Saturate', -750, -100)),
 monte = op(fumee, 'Multiply', noeud(fumee, 'Time', -1300, 300), noeud(fumee, 'Constant3Vector', -1300, 400, constant=unreal.LinearColor(0.0, 0.0, -1.1, 0.0)), -1100, 300)
 place = op(fumee, 'Add', op(fumee, 'Multiply', noeud(fumee, 'WorldPosition', -1300, 200), constante(fumee, 0.045, -1300, 250), -1100, 200), monte, -900, 250)
 bruit_m = noeud(fumee, 'Noise', -700, 250, scale=1.0, levels=2, output_min=0.0, output_max=1.0, turbulence=False, quality=1)
-relier(place, bruit_m, 'Position')
+relier(place, bruit_m)  # la première entrée du bruit est la position
 ronge = relier(op(fumee, 'Subtract', op(fumee, 'Multiply', bruit_m, constante(fumee, 2.2, -500, 350), -400, 250), constante(fumee, 0.45, -400, 350), -250, 250),
                noeud(fumee, 'Saturate', -100, 250))
 force = noeud(fumee, 'ScalarParameter', -300, 100, parameter_name='Force', default_value=0.0)
