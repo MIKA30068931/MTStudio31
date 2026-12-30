@@ -87,7 +87,19 @@
 (`LightComponent.SetIntensity` (`self.ForceDouce`) :`self` (`self.Douce`))
 (`Actor.SetActorHiddenInGame` false :`self` self)
 (`PlayerController.SetViewTargetWithBlend` :`self` (`self.PC`) :`NewViewTarget` self :`BlendTime` 0.0)
-(`GameplayStatics.SpawnSound2D` :`Sound` (`self.Bruit`)))
+(`GameplayStatics.SpawnSound2D` :`Sound` (`self.Bruit`))
+(`self.Degager`))
+
+(event `Degager`
+(`KismetArrayLibrary.Array_Clear` (`self.Caches`))
+(set `self.Tous` (`GameplayStatics.GetAllActorsOfClass` :`ActorClass` "/Script/Engine.SkeletalMeshActor"))
+(bind oeil (`SceneComponent.K2_GetComponentLocation` :`self` (`self.Vue`)))
+(for i (range 40)
+  (if (< i (`KismetArrayLibrary.Array_Length` (`self.Tous`)))
+    (bind autre (`|GetArrayItem` (`self.Tous`) i))
+    (if (and (!= autre (`self.Proie`)) (or (< (`KismetMathLibrary.Vector_Distance2D` (`Actor.K2_GetActorLocation` :`self` autre) oeil) 200.0) (< (`KismetMathLibrary.Vector_Distance2D` (`Actor.K2_GetActorLocation` :`self` autre) (`Actor.K2_GetActorLocation` :`self` self)) 240.0)))
+      (`Actor.SetActorHiddenInGame` true :`self` autre)
+      (`KismetArrayLibrary.Array_Add` (`self.Caches`) autre)))))
 
 (event `Animer`
 (bind a (`KismetMathLibrary.FClamp` (/ (`self.T`) 7.0) 0.0 1.0))
@@ -105,6 +117,9 @@
   (`LightComponent.SetIntensity` 0.0 :`self` (`self.Contre`))
   (`LightComponent.SetIntensity` 0.0 :`self` (`self.Douce`))
   (`Actor.SetActorHiddenInGame` false :`self` (`self.Proie`))
+  (for i (range 40)
+    (if (< i (`KismetArrayLibrary.Array_Length` (`self.Caches`)))
+      (`Actor.SetActorHiddenInGame` false :`self` (`|GetArrayItem` (`self.Caches`) i))))
   (`SceneComponent.SetVisibility` true false :`self` (`Character.Mesh` (`self.Joueur`)))
   (`Actor.SetActorEnableCollision` true :`self` (`self.Joueur`))
   (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` (`Character.CharacterMovement` (`self.Joueur`)))

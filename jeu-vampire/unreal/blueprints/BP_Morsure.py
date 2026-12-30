@@ -73,7 +73,19 @@ ev('Commencer', f'''{mettre("Joue", "true")}
 {force("Douce", "$ForceDouce")}
 (`Actor.SetActorHiddenInGame` false :`self` self)
 (`PlayerController.SetViewTargetWithBlend` :`self` $PC :`NewViewTarget` self :`BlendTime` 0.0)
-(`GameplayStatics.SpawnSound2D` :`Sound` $Bruit)''')
+(`GameplayStatics.SpawnSound2D` :`Sound` $Bruit)
+(`self.Degager`)''')
+
+# les voisins qui masqueraient la scène s'effacent le temps de la morsure
+ev('Degager', f'''(%clear $Caches)
+{mettre("Tous", '(`GameplayStatics.GetAllActorsOfClass` :`ActorClass` "/Script/Engine.SkeletalMeshActor")')}
+(bind oeil (`SceneComponent.K2_GetComponentLocation` :`self` $Vue))
+(for i (range 40)
+  (if (< i (%len $Tous))
+    (bind autre $Tous[i])
+    (if (and (!= autre $Proie) (or (< (%d2 (%pos autre) oeil) 200.0) (< (%d2 (%pos autre) (%pos self)) 240.0)))
+      (%cacher autre true)
+      (%add $Caches autre))))''')
 
 ev('Animer', f'''(bind a (%clamp (/ $T 7.0) 0.0 1.0))
 (bind doux (* a (* a (- 3.0 (* 2.0 a)))))
@@ -89,6 +101,9 @@ ev('Finir', f'''(if $Joue
   {force("Contre", "0.0")}
   {force("Douce", "0.0")}
   (%cacher $Proie false)
+  (for i (range 40)
+    (if (< i (%len $Caches))
+      (%cacher $Caches[i] false)))
   {visible(CORPS, "true")}
   (`Actor.SetActorEnableCollision` true :`self` $Joueur)
   (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` {MOUV})

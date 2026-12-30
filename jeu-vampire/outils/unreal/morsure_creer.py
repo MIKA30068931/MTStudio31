@@ -68,7 +68,8 @@ reglages = {'Titre': T('string'), 'Victimes': BEL.get_array_type(ref(unreal.Acto
             'CoulCle': C, 'CoulContre': C, 'CoulDouce': C, 'ForceCle': T('real'), 'ForceContre': T('real'), 'ForceDouce': T('real')}
 rates += ajouter(bp, dict(reglages, Joueur=ref(unreal.Character), PC=ref(unreal.PlayerController), Maitre=ref(jeu.generated_class()),
                           Joue=T('bool'), Pique=T('bool'), DeGarde=T('bool'), T=T('real'), Lacet=T('real'), Attente=T('real'),
-                          Proie=ref(unreal.Actor), Rien=ref(unreal.Actor)))
+                          Proie=ref(unreal.Actor), Rien=ref(unreal.Actor),
+                          Tous=BEL.get_array_type(ref(unreal.Actor)), Caches=BEL.get_array_type(ref(unreal.Actor))))
 for nom in reglages:
     BEL.set_blueprint_variable_instance_editable(bp, nom, True)
 BEL.compile_blueprint(bp)

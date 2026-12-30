@@ -311,15 +311,15 @@ def comte(c, s, t, cou, m, nom):
     cote = s['cote']
     vient = doux(0.0, 1.6, t)
     mord = doux(4.5, 5.0, t)
-    cap = -cote * {'corvin': 1.02, 'chasseur': 1.02, 'dame': 0.95, 'noble': 1.0}[nom]
+    cap = -cote * {'corvin': 0.82, 'chasseur': 0.82, 'dame': 0.78, 'noble': 0.8}[nom]
     c.placer(V(0, 0, 0), cap)
     c.buste(avant=0.16 + 0.14 * vient + 0.07 * mord, cote=-cote * 0.06, vrille=-cote * 0.05)
     roule = {'corvin': 0.42, 'chasseur': 0.38, 'dame': 0.45, 'noble': 0.36}[nom]
-    c.tete(baisse=0.02 + 0.08 * mord, incline=-cote * roule * vient, tourne_=cote * 0.06)
-    c.machoire(0.06 + 0.3 * vient - 0.2 * mord + 0.012 * np.sin(t * 6.0))
+    c.tete(baisse=-0.02 + 0.12 * mord, incline=-cote * roule * 0.7 * vient, tourne_=cote * 0.06)
+    c.machoire(0.06 + 0.46 * vient - 0.3 * mord + 0.012 * np.sin(t * 6.0))
     # tout le corps se place pour que la bouche arrive au cou (les pieds sont hors champ)
-    ecart = 0.28 * (1 - vient) + (0.05 - 0.012 * doux(1.6, 4.5, t)) * (1 - mord)
-    loin = unite(V(cote * 1.0, 0.25, 0.35))
+    ecart = 0.28 * (1 - vient) + (0.085 - 0.012 * doux(1.6, 4.5, t)) * (1 - mord)
+    loin = unite(V(cote * 0.75, 0.05, 0.85))
     cible = cou + loin * ecart
     delta = cible - c.pt('Head', m['bouche'])
     c.lieu = c.lieu + delta
