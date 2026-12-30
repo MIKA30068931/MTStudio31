@@ -58,7 +58,7 @@
 (bind elev (+ 4.0 (* arc (select `bool` jour :`false` 40.0 :`true` (`|GetArrayItem` (`self.Hauteurs`) (`self.Saison`))))))
 (`Actor.K2_SetActorRotation` (`KismetMathLibrary.MakeRotator` :`Pitch` (- 0.0 elev) :`Yaw` (- (* t 180.0) 150.0)) :`self` (`self.Astre`))
 (bind blanc (`KismetMathLibrary.FClamp` (* arc 2.0) 0.0 1.0))
-(`LightComponent.SetIntensity` (select `bool` jour :`false` (* 4.8 (`KismetMathLibrary.FClamp` (* arc 5.0) 0.3 1.0)) :`true` (* 6.5 force ciel)) :`self` (`self.AstreC`))
+(`LightComponent.SetIntensity` (select `bool` jour :`false` (* 4.8 (`KismetMathLibrary.FClamp` (* arc 5.0) 0.3 1.0)) :`true` (* ciel (+ 1.5 (* 5.0 force)))) :`self` (`self.AstreC`))
 (bind teinte (select `bool` jour :`false` (`KismetMathLibrary.MakeColor` 0.45 0.58 1.0 1.0) :`true` (`KismetMathLibrary.MakeColor` 1.0 (+ 0.55 (* 0.4 blanc)) (+ 0.28 (* 0.6 blanc)) 1.0)))
 (`LightComponent.SetLightColor` teinte :`self` (`self.AstreC`))
 (`SkyLightComponent.SetIntensity` (select `bool` jour :`false` 3.8 :`true` (- 3.8 (* 2.8 force))) :`self` (`self.AmbianceC`))
