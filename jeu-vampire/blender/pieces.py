@@ -103,10 +103,10 @@ poutres(-29.6, -8.6, -12.4, 8.6, 5.0, 2.9, "z"); clore("biblio2")
 poutres(-29.6, -26.6, -12.4, -9.4, 5.0, 2.9, "z"); clore("cave2")
 poutres(-11.6, -26.6, 11.6, -9.4, 5.0, 2.9); clore("gardes2")
 for x in (14.6, 17.6, 20.6, 23.6, 26.6):  # nervures de la chapelle, en arc brisé
-    arc, _ = arc_brise(8.6, 2.6, 10)
+    arc = [(8.6 * math.cos(i * math.pi / 20), 2.6 * math.sin(i * math.pi / 20)) for i in range(11)]  # surbaissé : reste sous le plancher de l'étage
     for s in (-1, 1):
         for (u0, v0), (u1, v1) in zip(arc, arc[1:]):
-            prisme([(s * u0, 2.35 + v0), (s * u1, 2.35 + v1), (s * u1, 2.75 + v1 if v1 < 2.2 else 5.0), (s * u0, 2.75 + v0 if v0 < 2.2 else 5.0)],
+            prisme([(s * u0, 2.35 + v0), (s * u1, 2.35 + v1), (s * u1, min(2.75 + v1, 5.0)), (s * u0, min(2.75 + v0, 5.0))],
                    lambda u, v, d, x=x: (x + d, v, u), -0.16, 0.16, PIERRES[2])
         boite(x, 2.2, s * 8.4, 0.5, 0.36, 0.5, PIERRES[1], biseau=0.1)
 clore("chapelle2")

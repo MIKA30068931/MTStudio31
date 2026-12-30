@@ -16,8 +16,10 @@
 (set `self.AvantCtrl` (`Controller.GetControlRotation` :`self` (`self.PC`)))
 (set `self.AvantSang` (`/Game/Glencairn/Jeu/BP_Jeu.Sang` (`self.Maitre`)))
 (set `self.AvantVitesse` (`CharacterMovementComponent.MaxWalkSpeed` (`Character.CharacterMovement` (`self.Joueur`))))
+(set `self.EnCours` true)
 (set `/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`) true)
 (set `/Game/Glencairn/Jeu/BP_Jeu.Voile` (`self.Maitre`) 0.0)
+(set `/Game/Glencairn/Jeu/BP_Jeu.CarteAide` (`self.Maitre`) "Clic ou Entrée : passer     K : ne plus afficher")
 (set `/Game/Glencairn/Jeu/BP_Jeu.CarteNom` (`self.Maitre`) (`|GetArrayItem` (`self.Noms`) (`self.Piece`)))
 (set `/Game/Glencairn/Jeu/BP_Jeu.CarteSous` (`self.Maitre`) (`|GetArrayItem` (`self.Sous`) (`self.Piece`)))
 (set `/Game/Glencairn/Jeu/BP_Jeu.CarteTexte` (`self.Maitre`) (`|GetArrayItem` (`self.Textes`) (`self.Piece`)))
@@ -54,7 +56,8 @@
   (`self.Finir`)))
 
 (event `Finir`
-(if (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))
+(if (`self.EnCours`)
+  (set `self.EnCours` false)
   (set `/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`) false)
   (`MovementComponent.StopMovementImmediately` :`self` (`Character.CharacterMovement` (`self.Joueur`)))
   (set `CharacterMovementComponent.MaxWalkSpeed` (`Character.CharacterMovement` (`self.Joueur`)) (`self.AvantVitesse`))
@@ -67,11 +70,11 @@
   (set `/Game/Glencairn/Jeu/BP_Jeu.Piece` (`self.Maitre`) 0)))
 
 (event `Passer`
-(if (and (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)) (> (`self.T`) 0.5))
+(if (and (`self.EnCours`) (> (`self.T`) 0.5))
   (`self.Finir`)))
 
 (event `Basculer`
-(if (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))
+(if (`self.EnCours`)
   (set `self.Actif` false)
   (`self.Finir`)
   (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "Présentations des pièces coupées (K pour les revoir)" 3.0 :`self` (`self.Maitre`))
@@ -90,6 +93,7 @@
   (set `self.Maitre` (cast `/Game/Glencairn/Jeu/BP_Jeu` (`GameplayStatics.GetActorOfClass` :`ActorClass` "/Game/Glencairn/Jeu/BP_Jeu.BP_Jeu_C")))
   (set `self.Ciel` (cast `/Game/Glencairn/Jeu/BP_Ciel` (`GameplayStatics.GetActorOfClass` :`ActorClass` "/Game/Glencairn/Jeu/BP_Ciel.BP_Ciel_C")))
   (set `self.Actif` true)
+  (set `self.EnCours` false)
   (set `self.Attente` 1.5)
   (`KismetArrayLibrary.Array_Clear` (`self.Vu`))
   (for i (range 17)
@@ -97,7 +101,7 @@
 
 (event `self.ReceiveTick` (params (DeltaSeconds))
   (if (and (`KismetSystemLibrary.IsValid` (`self.Joueur`)) (`KismetSystemLibrary.IsValid` (`self.Maitre`)) (`KismetSystemLibrary.IsValid` (`self.Ciel`)))
-    (if (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))
+    (if (`self.EnCours`)
       (`self.Jouer` DeltaSeconds)
       (else
         (set `self.Attente` (- (`self.Attente`) DeltaSeconds))

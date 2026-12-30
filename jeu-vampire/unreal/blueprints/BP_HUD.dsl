@@ -10,7 +10,7 @@
     (`HUD.DrawText` :`Text` (`/Game/Glencairn/Jeu/BP_Jeu.CarteNom` jeu) :`TextColor` (struct :`R` 1.0 :`G` 0.93 :`B` 0.82 :`A` 1.0) :`ScreenX` (+ (* 0.04 larg) 18.0) :`ScreenY` (- (* 0.89 haut) 140.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 2.8)
     (`HUD.DrawText` :`Text` (`/Game/Glencairn/Jeu/BP_Jeu.CarteSous` jeu) :`TextColor` (struct :`R` 0.95 :`G` 0.72 :`B` 0.35 :`A` 1.0) :`ScreenX` (+ (* 0.04 larg) 18.0) :`ScreenY` (- (* 0.89 haut) 86.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 1.5)
     (`HUD.DrawText` :`Text` (`/Game/Glencairn/Jeu/BP_Jeu.CarteTexte` jeu) :`TextColor` (struct :`R` 0.88 :`G` 0.88 :`B` 0.9 :`A` 1.0) :`ScreenX` (+ (* 0.04 larg) 18.0) :`ScreenY` (- (* 0.89 haut) 50.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 1.15)
-    (`HUD.DrawText` :`Text` "Clic ou Entrée : passer     K : ne plus afficher" :`TextColor` (struct :`R` 0.55 :`G` 0.55 :`B` 0.55 :`A` 1.0) :`ScreenX` (- larg 420.0) :`ScreenY` (- haut 34.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 1.0)
+    (`HUD.DrawText` :`Text` (`/Game/Glencairn/Jeu/BP_Jeu.CarteAide` jeu) :`TextColor` (struct :`R` 0.55 :`G` 0.55 :`B` 0.55 :`A` 1.0) :`ScreenX` (- larg 420.0) :`ScreenY` (- haut 34.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 1.0)
     (else
   (if (> (`/Game/Glencairn/Jeu/BP_Jeu.Voile` jeu) 0.0)
     (`HUD.DrawRect` :`RectColor` (`KismetMathLibrary.MakeColor` 0.6 0.0 0.0 (`KismetMathLibrary.FMin` (`/Game/Glencairn/Jeu/BP_Jeu.Voile` jeu) 0.28)) :`ScreenX` 0.0 :`ScreenY` 0.0 :`ScreenW` larg :`ScreenH` haut))

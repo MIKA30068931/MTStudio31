@@ -38,8 +38,10 @@ ev('Lancer', f'''(%set $Vu $Piece true)
 {mettre("AvantCtrl", "(`Controller.GetControlRotation` :`self` $PC)")}
 {mettre("AvantSang", lire("Sang"))}
 {mettre("AvantVitesse", f"(`CharacterMovementComponent.MaxWalkSpeed` {MOUV})")}
+{mettre("EnCours", "true")}
 {poser("Presentation", "true")}
 {poser("Voile", "0.0")}
+{poser("CarteAide", '"Clic ou Entrée : passer     K : ne plus afficher"')}
 {poser("CarteNom", "$Noms[$Piece]")}
 {poser("CarteSous", "$Sous[$Piece]")}
 {poser("CarteTexte", "$Textes[$Piece]")}
@@ -73,7 +75,8 @@ ev('Jouer', f'''{mettre("T", "(+ $T dt)")}
 (if (> $T {DUREE})
   (`self.Finir`))''', '(dt :type Float)')
 
-ev('Finir', f'''(if {PRES}
+ev('Finir', f'''(if $EnCours
+  {mettre("EnCours", "false")}
   {poser("Presentation", "false")}
   (`MovementComponent.StopMovementImmediately` :`self` {MOUV})
   (set `CharacterMovementComponent.MaxWalkSpeed` {MOUV} $AvantVitesse)
@@ -85,10 +88,10 @@ ev('Finir', f'''(if {PRES}
   {poser("Sang", "$AvantSang")}
   {poser("Piece", "0")})''')
 
-ev('Passer', f'''(if (and {PRES} (> $T 0.5))
+ev('Passer', f'''(if (and $EnCours (> $T 0.5))
   (`self.Finir`))''')
 
-ev('Basculer', f'''(if {PRES}
+ev('Basculer', f'''(if $EnCours
   {mettre("Actif", "false")}
   (`self.Finir`)
   {dire('"Présentations des pièces coupées (K pour les revoir)"', 3.0)}
@@ -107,13 +110,14 @@ entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   {mettre("Maitre", f'(cast `{JEU}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{JEU}.BP_Jeu_C"))')}
   {mettre("Ciel", f'(cast `{CIEL}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{CIEL}.BP_Ciel_C"))')}
   {mettre("Actif", "true")}
+  {mettre("EnCours", "false")}
   {mettre("Attente", "1.5")}
   (%clear $Vu)
   (for i (range 17)
     (%add $Vu false)))'''))
 entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
   (if (and (`KismetSystemLibrary.IsValid` $Joueur) (`KismetSystemLibrary.IsValid` $Maitre) (`KismetSystemLibrary.IsValid` $Ciel))
-    (if {PRES}
+    (if $EnCours
       (`self.Jouer` DeltaSeconds)
       (else
         {mettre("Attente", "(- $Attente DeltaSeconds)")}
