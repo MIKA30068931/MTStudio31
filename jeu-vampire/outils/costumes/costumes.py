@@ -733,6 +733,153 @@ def meches(im):
     return np.dstack([np.clip(rgb, 0, 1), alpha])
 
 
+def fente_des_levres(v, peau, repere, x0):
+    """La hauteur, à la distance x0 du milieu, où un regard droit s'enfonce le plus entre les deux lèvres."""
+    ys = np.linspace(repere - 0.009, repere + 0.003, 121)
+    fond = np.full(len(ys), -1e9)
+    q = v[:, 0] - x0
+    coupes = peau[(q[peau] > 0).any(axis=1) & (q[peau] <= 0).any(axis=1)]
+    coupes = coupes[(np.abs(v[coupes, 1] - repere) < 0.03).any(axis=1)]
+    for t in coupes:
+        bouts = [v[t[a]] + (v[t[b]] - v[t[a]]) * (q[t[a]] / (q[t[a]] - q[t[b]]))
+                 for a, b in ((0, 1), (1, 2), (2, 0)) if (q[t[a]] > 0) != (q[t[b]] > 0)]
+        (y0, z0), (y1, z1) = bouts[0][1:], bouts[1][1:]
+        entre = (ys - y0) * (ys - y1) <= 0
+        if y1 != y0:
+            fond[entre] = np.maximum(fond[entre], z0 + (z1 - z0) * (ys[entre] - y0) / (y1 - y0))
+    return float(np.median(ys[fond < fond.min() + 0.001]))
+
+
+def bouche_mobile(v, w, peau, bouche, machoire):
+    """Rattache la lèvre du bas et le plancher de la bouche à la mâchoire : le corps détaillé les confie au crâne,
+    la bouche ne pouvait pas s'ouvrir. Rend la hauteur de la fente des lèvres."""
+    ib = np.unique(bouche[:, 0])
+    milieu = ib[np.abs(v[ib, 0]) < 0.004]
+    repere = v[milieu, 1].max() + 0.002
+    abscisses = (0.001, 0.007, 0.013, 0.019)
+    hauteurs = [(fente_des_levres(v, peau, repere, x0) + fente_des_levres(v, peau, repere, -x0)) / 2 for x0 in abscisses]
+    fente = hauteurs[0]
+    seuil = np.interp(np.abs(v[:, 0]), abscisses, hauteurs)  # la fente, qui s'arque d'une commissure à l'autre
+    # les sommets confondus (coutures de texture) ne font qu'un
+    _, un = np.unique(np.round(v, 5), axis=0, return_inverse=True)
+    un = un.reshape(-1)
+    aretes = np.concatenate([peau[:, [0, 1]], peau[:, [1, 2]], peau[:, [2, 0]]])
+    a, b = un[aretes[:, 0]], un[aretes[:, 1]]
+
+    def gagner(large, haut):
+        """Les sommets reliés au menton sans passer au-dessus de `haut` ni par les commissures."""
+        permis = np.zeros(un.max() + 1, bool)
+        permis[un[(np.abs(v[:, 0]) < large) & (v[:, 1] < haut) & (v[:, 1] > fente - 0.035) & (v[:, 2] > v[milieu, 2].max() - 0.045)]] = True
+        vus = np.zeros_like(permis)
+        vus[un[(w[:, machoire] > 0.6) & (v[:, 1] < fente - 0.018)]] = True
+        vus &= permis
+        while True:
+            neuf = np.zeros_like(vus)
+            neuf[b[vus[a]]] = True
+            neuf[a[vus[b]]] = True
+            neuf &= permis & ~vus
+            if not neuf.any():
+                return vus[un]
+            vus |= neuf
+
+    x = np.abs(v[:, 0])
+    voulu = np.zeros(len(v))
+    centre = gagner(0.022, seuil)
+    voulu[centre] = np.interp(x[centre], (0.012, 0.022), (1.0, 0.5))
+    coins = gagner(0.033, seuil - 0.003) & ~centre
+    voulu[coins] = np.interp(x[coins], (0.018, 0.033), (0.6, 0.0))
+    dedans = ib[v[ib, 1] < seuil[ib] - 0.0008]
+    voulu[dedans] = np.maximum(voulu[dedans], np.interp(x[dedans], (0.012, 0.03), (1.0, 0.3)) * doux(v[milieu, 2].max() - 0.08, v[milieu, 2].max() - 0.03, v[dedans, 2]))
+    change = voulu > w[:, machoire]
+    autres = w[change].copy()
+    autres[:, machoire] = 0
+    autres *= ((1 - voulu[change]) / np.maximum(autres.sum(axis=1), 1e-9))[:, None]
+    autres[:, machoire] = voulu[change]
+    w[change] = autres
+    # les lèvres ne se touchaient pas tout à fait : on voyait les dents par la fente, bouche fermée
+    devant = v[:, 2] > v[milieu, 2].max() - 0.02
+    ecarts = []
+    for x0, h in zip(abscisses, hauteurs):
+        tranche = devant & (np.abs(x - x0) < 0.003) & (np.abs(v[:, 1] - h) < 0.004)
+        dessus, dessous = tranche & ~centre & (v[:, 1] > h), tranche & centre
+        ecarts.append(float(np.clip(v[dessus, 1].min() - v[dessous, 1].max() + 0.0004, 0.0, 0.004)) if dessus.any() and dessous.any() else 0.0)
+    monte = np.interp(x, abscisses, ecarts) * np.interp(x, (0.019, 0.024), (1.0, 0.0))
+    v[centre, 1] += (monte * doux(seuil - 0.008, seuil - 0.001, v[:, 1]))[centre]
+    return fente
+
+
+def barbe_mobile(g, p, Q, fente, machoire, n_os):
+    """Le bas de la barbe suit la mâchoire, pour que la bouche s'ouvre aussi à travers elle."""
+    a = p['attributes']
+    pos = g.lire(a['POSITION']) * Q[0, 0] + Q[:3, 3]
+    ji, wi = g.lire(a['JOINTS_0']).astype(int), g.lire(a['WEIGHTS_0']).astype(float)
+    if wi.max() > 1.5:
+        wi = wi / 255 if wi.max() <= 255 else wi / 65535
+    w = np.zeros((len(pos), n_os))
+    np.add.at(w, (np.arange(len(pos))[:, None], ji), wi)
+    w /= np.maximum(w.sum(axis=1, keepdims=True), 1e-9)
+    t = 0.92 * (1 - doux(fente - 0.007, fente + 0.002, pos[:, 1])) * np.interp(np.abs(pos[:, 0]), (0.03, 0.065), (1.0, 0.15))
+    w *= (1 - t)[:, None]
+    w[:, machoire] += t
+    quatre = np.argsort(-w, axis=1)[:, :4]
+    wq = np.take_along_axis(w, quatre, axis=1)
+    wq /= wq.sum(axis=1, keepdims=True)
+    a['JOINTS_0'] = g.ajouter(np.where(wq > 0, quatre, 0).astype(np.uint8), 5121, 'VEC4')
+    a['WEIGHTS_0'] = g.ajouter(wq.astype(np.float32), 5126, 'VEC4')
+
+
+def interieur_bouche(v, faces, fente, jaw):
+    """Les triangles de peau qui tapissent le dedans de la bouche : près de la fente, derrière les lèvres,
+    et soit tournés vers le creux, soit étirés quand la mâchoire descend."""
+    t = v[faces]
+    c = t.mean(axis=1)
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    pres = (np.abs(v[:, 0]) < 0.004) & (v[:, 1] > fente) & (v[:, 1] < fente + 0.008)
+    z = v[pres, 2].max()
+    creux = np.array((0.0, fente + 0.003, z - 0.028))
+    vers = creux - c
+    cos = (n * vers).sum(axis=1) / np.maximum(np.linalg.norm(n, axis=1) * np.linalg.norm(vers, axis=1), 1e-12)
+    etire = np.ptp(jaw[faces], axis=1) > 0.2
+    levres = z - 0.0045 - 0.015 * (np.abs(c[:, 0]) / 0.025) ** 2  # la peau des lèvres reste dehors
+    return ((np.abs(c[:, 0]) < 0.027) & (c[:, 1] > fente - 0.008) & (c[:, 1] < fente + 0.015)
+            & (c[:, 2] < levres) & (c[:, 2] > z - 0.055) & ((cos > 0.25) | etire))
+
+
+def dents(v, fente, crocs):
+    """Deux rangées de dents derrière les lèvres (et les crocs du Comte) : (sommets, triangles, sur la mâchoire)."""
+    def devant(x, y0, y1):
+        sel = (np.abs(v[:, 0] - x) < 0.004) & (v[:, 1] > y0) & (v[:, 1] < y1)
+        return v[sel, 2].max()
+
+    z = devant(0.0, fente, fente + 0.008)
+    pts, faces, bas = [], [], []
+
+    def ruban(y0, y1, recul, sur_machoire, n=13, demi=0.021):
+        d = len(pts)
+        for k in range(n):
+            t = k / (n - 1) * 2 - 1
+            x, zz = t * demi, z - recul - 0.014 * t * t
+            creux = 0.0007 * (k % 2)  # un léger feston sépare les dents
+            pts.extend([(x, y0 + (creux if not sur_machoire else 0), zz), (x, y1 - (creux if sur_machoire else 0), zz)])
+            bas.extend([sur_machoire, sur_machoire])
+        for k in range(n - 1):
+            a = d + 2 * k
+            faces.extend([(a, a + 2, a + 3), (a, a + 3, a + 1)])
+
+    ruban(fente - 0.0048, fente + 0.004, 0.0108, False, demi=0.019)
+    ruban(fente - 0.011, fente - 0.0022, 0.0128, True, demi=0.017)
+    if crocs:
+        for cote in (-1, 1):
+            cx, cz, d, n = cote * 0.0112, z - 0.0108, len(pts), 8
+            for k in range(n):
+                ang = 2 * np.pi * k / n
+                pts.append((cx + 0.0024 * np.cos(ang), fente + 0.0015, cz + 0.0022 * np.sin(ang)))
+            pts.append((cx - cote * 0.0004, fente - 0.0103, cz + 0.0014))
+            bas.extend([False] * (n + 1))
+            faces.extend([(d + k, d + (k + 1) % n, d + n) for k in range(n)])
+    return np.array(pts, np.float64), np.array(faces, int), np.array(bas, bool)
+
+
 def greffer_tete(g, j, cible, dossiers, habit, nom, recaler, texture, rang):
     """La peau, les yeux, les cils, la bouche et les cheveux viennent du corps détaillé, à la forme du visage."""
     nus, tetes = dossiers
@@ -750,6 +897,9 @@ def greffer_tete(g, j, cible, dossiers, habit, nom, recaler, texture, rang):
     v = deformer(v0, forme)
     iy = np.unique(h.lire(prims['Eyes']['indices'])[:, 0].astype(int))
     v[iy] = deformer_yeux(v0[iy], forme)
+    machoire, crane = habit.c.os.index('Jaw'), habit.c.os.index('Head')
+    fente = bouche_mobile(v, w, h.lire(prims['Skin']['indices']).reshape(-1, 3).astype(int),
+                          h.lire(prims['Mouth']['indices']).reshape(-1, 3).astype(int), machoire)
 
     def image(chemin):
         b = io.BytesIO()
@@ -776,8 +926,8 @@ def greffer_tete(g, j, cible, dossiers, habit, nom, recaler, texture, rang):
         j['materials'].append(m)
         return len(j['materials']) - 1
 
-    def poser(origine, matiere_, sous=None):
-        f = h.lire(prims[origine]['indices']).reshape(-1, 3).astype(int)
+    def poser(origine, matiere_, sous=None, faces=None):
+        f = h.lire(prims[origine]['indices']).reshape(-1, 3).astype(int) if faces is None else faces
         if sous is not None:  # sous la casquette, seuls les cheveux des côtés et de la nuque dépassent
             f = f[(v[f, 1] < sous).all(axis=1)]
         utiles, f = np.unique(f, return_inverse=True)
@@ -795,10 +945,13 @@ def greffer_tete(g, j, cible, dossiers, habit, nom, recaler, texture, rang):
         indices = g.ajouter(f.reshape(-1).astype(np.uint32), 5125, 'SCALAR', 34963)
         j['meshes'][cible['mesh']]['primitives'].append({'attributes': attributs, 'indices': indices, 'material': matiere_})
 
-    poser('Skin', matiere('Peau', image(f'{tetes}/{nom}_peau.webp'), 0.55, relief=image(f'{tetes}/{nom}_relief.webp')))
+    peau = h.lire(prims['Skin']['indices']).reshape(-1, 3).astype(int)
+    dedans = interieur_bouche(v, peau, fente, w[:, machoire])  # le palais prenait la peau peinte des lèvres, étirée
+    poser('Skin', matiere('Peau', image(f'{tetes}/{nom}_peau.webp'), 0.55, relief=image(f'{tetes}/{nom}_relief.webp')), faces=peau[~dedans])
     poser('Eyes', matiere('Iris', image(f'{tetes}/{nom}_yeux.webp'), 0.18))
-    bouche = mats['Mouth']['pbrMetallicRoughness']
-    poser('Mouth', matiere('Bouche', None, 0.6, bouche.get('baseColorFactor', (0.08, 0.045, 0.05, 1))))
+    fond = matiere('Bouche', None, 0.6, (0.06, 0.012, 0.014, 1), doubleSided=True)
+    poser('Mouth', fond)
+    poser('Skin', fond, faces=peau[dedans])
     poser('Eyelashes', matiere('Cils', image_nue(mats['Eyelashes']), 0.7, alphaMode='BLEND', doubleSided=True))
     teinte = mats['Hair']['pbrMetallicRoughness'].get('baseColorFactor', (1, 1, 1, 1))
     cheveux = image_nue(mats['Hair'])
@@ -812,6 +965,21 @@ def greffer_tete(g, j, cible, dossiers, habit, nom, recaler, texture, rang):
         cheveux, teinte = image_png(im), (1, 1, 1, 1)
     bord = v[iy, 1].mean() + 0.028 if nom == 'chasseur' else None
     poser('Hair', matiere('Cheveux', cheveux, 0.62, teinte, alphaMode='MASK', alphaCutoff=0.25, doubleSided=True), bord)
+
+    p, f, bas = dents(v, fente, nom == 'comte')
+    poids = np.zeros((len(p), len(habit.c.os)))
+    poids[~bas, crane] = 1
+    poids[bas, machoire] = 1
+    quatre = np.argsort(-poids, axis=1)[:, :4]
+    wq = np.take_along_axis(poids, quatre, axis=1)
+    attributs = {'POSITION': g.ajouter(recaler(p, poids), 5126, 'VEC3', bornes=True),
+                 'NORMAL': g.ajouter(Maille(p, poids, f).souder_normales().astype(np.float32), 5126, 'VEC3'),
+                 'TEXCOORD_0': g.ajouter(np.zeros((len(p), 2), np.float32), 5126, 'VEC2'),
+                 'JOINTS_0': g.ajouter(np.where(wq > 0, rang[quatre], 0).astype(np.uint8), 5121, 'VEC4'),
+                 'WEIGHTS_0': g.ajouter(wq.astype(np.float32), 5126, 'VEC4')}
+    j['meshes'][cible['mesh']]['primitives'].append({'attributes': attributs, 'indices': g.ajouter(f.reshape(-1).astype(np.uint32), 5125, 'SCALAR', 34963),
+                                                    'material': matiere('Dents', None, 0.32, (0.55, 0.48, 0.38, 1), doubleSided=True)})
+    return fente
 
 
 def exporter(habit, origine, sortie, garde, nom, tete=None):
@@ -907,7 +1075,11 @@ def exporter(habit, origine, sortie, garde, nom, tete=None):
         indices = g.ajouter(rang_s.ravel().astype(np.uint32), 5125, 'SCALAR', 34963)
         j['meshes'][cible['mesh']]['primitives'].append({'attributes': attributs, 'indices': indices, 'material': len(j['materials']) - 1})
     if tete:
-        greffer_tete(g, j, cible, tete, habit, nom, recaler, texture, rang)
+        fente = greffer_tete(g, j, cible, tete, habit, nom, recaler, texture, rang)
+        fente += ecart[habit.c.os.index('Head'), 1]  # à la hauteur du modèle chaussé
+        for p in j['meshes'][cible['mesh']]['primitives']:
+            if j['materials'][p['material']]['name'] == 'Beard':
+                barbe_mobile(g, p, Q, fente, ordre.index('Jaw'), len(ordre))
     decouvrir_le_moins(g, j, cible, np.concatenate(etoffes).reshape(-1, 3, 3), Q, habit)
     for f in [] if tete else habit.peaux:
         v, uv, w, _ = habit.c.peau
