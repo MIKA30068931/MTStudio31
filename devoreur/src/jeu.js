@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fabriquer, gloup } from './modeles.js';
 import { NIVEAUX, PALIERS, RAYON_FINAL, formaterTaille } from './niveaux.js';
+import { habiller, halosprite, creerEclats } from './decor.js';
 
 const DEMI = 75; // demi-largeur du terrain
 const $ = (id) => document.getElementById(id);
@@ -10,10 +11,16 @@ rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(rendu.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
-scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x3a2a4a, 1.7));
+rendu.shadowMap.enabled = true;
+rendu.shadowMap.type = THREE.PCFSoftShadowMap;
+const ambiance = new THREE.HemisphereLight(0xdfe6ff, 0x3a2a4a, 1.7);
 const soleil = new THREE.DirectionalLight(0xfff1d6, 1.6);
-soleil.position.set(30, 60, 20);
-scene.add(soleil);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(1024, 1024);
+soleil.shadow.bias = -0.002;
+soleil.shadow.camera.far = 400;
+scene.add(ambiance, soleil, soleil.target);
+const eclats = creerEclats(scene);
 
 function redimensionner() {
   rendu.setSize(innerWidth, innerHeight, false);
@@ -24,8 +31,30 @@ addEventListener('resize', redimensionner);
 redimensionner();
 
 const heros = gloup();
+heros.traverse((n) => { if (n.isMesh) n.castShadow = !n.material.isMeshBasicMaterial; });
 scene.add(heros);
 
+// Anneaux verts sous tout ce que Gloup peut avaler.
+const anneaux = new THREE.InstancedMesh(
+  new THREE.RingGeometry(0.86, 1.08, 28).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x6dffb0, transparent: true, opacity: 0.6, depthWrite: false }), 200);
+anneaux.frustumCulled = false;
+scene.add(anneaux);
+const pose = new THREE.Object3D();
+function marquer() {
+  let n = 0;
+  for (const o of etat.objets) {
+    if (!o.vivant || !mangeable(o) || n >= 200) continue;
+    pose.position.set(o.x, 0.12, o.z);
+    pose.scale.setScalar(o.r * (1 + Math.sin(etat.temps * 4) * 0.06));
+    pose.updateMatrix();
+    anneaux.setMatrixAt(n++, pose.matrix);
+  }
+  anneaux.count = n;
+  anneaux.instanceMatrix.needsUpdate = true;
+}
+
+let zoom = 1;
 const etat = { mode: 'titre', niveau: 0, rayon: 1, x: 0, z: 0, avales: 0, objets: [], invincible: 0, temps: 0 };
 let decor = null;
 
@@ -70,48 +99,43 @@ function ajouter(nom, r, palier, extra = {}, position) {
   mesh.scale.setScalar(r);
   mesh.position.set(x, 0, z);
   mesh.rotation.y = Math.random() * Math.PI * 2;
+  // Halo autour de ce qui brille.
+  const eclat = { etoile: 0xffc870, galaxie: 0x9fb8ff, nebuleuse: 0xb05cff, univers: 0x6affff, amas: 0x8a9cff, lampadaire: 0xffd070, chandelle: 0xffa030 }[nom];
+  if (eclat) {
+    const h = halosprite(eclat, 3, 0.5);
+    h.position.y = nom === 'lampadaire' ? 1.9 : nom === 'chandelle' ? 1.6 : 1;
+    mesh.add(h);
+  }
   decor.add(mesh);
   const o = { nom, r, palier, x, z, mesh, vivant: true, retour: 0, cap: Math.random() * 6.28, ...extra };
   etat.objets.push(o);
   return o;
 }
 
-function fondEtoile() {
-  const pts = [];
-  for (let i = 0; i < 900; i++) pts.push((Math.random() - 0.5) * 500, -20 - Math.random() * 80, (Math.random() - 0.5) * 500);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  return new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.9 }));
-}
-
+let habillage = null;
 function charger(i) {
   if (decor) {
-    scene.remove(decor);
-    decor.traverse((n) => { if (n.userData.jetable) { n.geometry.dispose(); n.material.dispose(); } });
+    scene.remove(decor, habillage.groupe);
+    decor.traverse((n) => {
+      if (n.isMesh) n.geometry.dispose();
+      if (n.isSprite) n.material.dispose();
+    });
+    habillage.liberer();
   }
   decor = new THREE.Group();
-  scene.add(decor);
+  habillage = habiller(i, DEMI);
+  scene.add(decor, habillage.groupe);
   const niv = NIVEAUX[i];
   Object.assign(etat, { niveau: i, rayon: 1, x: 0, z: 0, objets: [], invincible: 0 });
-  scene.background = new THREE.Color(niv.ciel);
-  scene.fog = new THREE.Fog(niv.ciel, 120, 420);
-  const jetable = (m) => { m.userData.jetable = true; decor.add(m); return m; };
-  if (niv.sol === null) {
-    jetable(fondEtoile());
-  } else {
-    const sol = jetable(new THREE.Mesh(new THREE.PlaneGeometry(DEMI * 2, DEMI * 2), new THREE.MeshLambertMaterial({ color: niv.sol })));
-    sol.rotation.x = -Math.PI / 2;
-    const grille = jetable(new THREE.GridHelper(DEMI * 2, 30, 0x000000, 0x000000));
-    grille.material.opacity = 0.18;
-    grille.material.transparent = true;
-    grille.position.y = 0.02;
-  }
-  if (niv.murs) {
-    for (const [x, z, l, p] of [[0, -DEMI, DEMI * 2, 2], [0, DEMI, DEMI * 2, 2], [-DEMI, 0, 2, DEMI * 2], [DEMI, 0, 2, DEMI * 2]]) {
-      const mur = jetable(new THREE.Mesh(new THREE.BoxGeometry(l, 5, p), new THREE.MeshLambertMaterial({ color: 0x4d4560 })));
-      mur.position.set(x, 2.5, z);
-    }
-  }
+  zoom = 1;
+  scene.background = habillage.fond;
+  scene.fog = habillage.brume === null ? null : new THREE.Fog(habillage.brume, 100, 400);
+  const l = habillage.lumiere;
+  ambiance.color.set(l.ciel);
+  ambiance.groundColor.set(l.sol);
+  ambiance.intensity = l.amb;
+  soleil.color.set(l.sun);
+  soleil.intensity = l.fort;
   // Le mets final d'abord (au fond), puis du plus gros au plus petit.
   ajouter(niv.final[0], RAYON_FINAL, 4, {}, { x: 0, z: -DEMI + RAYON_FINAL + 3 });
   for (let p = PALIERS.length - 1; p >= 0; p--) {
@@ -212,6 +236,7 @@ function avaler(o) {
   o.vivant = false;
   o.mesh.visible = false;
   etat.avales++;
+  eclats.lancer(o.x, o.z, o.r, o.mesh.children.filter((c) => c.isMesh).map((c) => c.material.color.getHex()));
   // La surface de Gloup augmente avec celle de l'objet avalé.
   etat.rayon = Math.sqrt(etat.rayon ** 2 + o.r ** 2 * 0.8);
   son(Math.max(90, 500 - o.r * 40));
@@ -256,7 +281,7 @@ $('jouer').addEventListener('click', jouer);
 
 // ---------- affichage ----------
 const vue = new THREE.Vector3();
-let zoom = 1;
+const bouchePos = new THREE.Vector3();
 function dessiner(dt) {
   zoom += (etat.rayon - zoom) * Math.min(1, dt * 3);
   const recul = (camera.aspect < 1 ? 1.45 : 1) * (18 + zoom * 4.2);
@@ -273,6 +298,20 @@ function dessiner(dt) {
   $('score').textContent = `${etat.avales} avalés`;
   $('jauge').style.width = `${Math.min(100, ((etat.rayon - 1) / (besoin - 1)) * 100)}%`;
   $('cible').textContent = etat.rayon >= besoin ? `Avale ${niv.final[1]} !` : `Objectif : ${niv.final[1]}`;
+  const d = camera.position.distanceTo(heros.position);
+  if (scene.fog) { scene.fog.near = d * 1.15; scene.fog.far = d * 1.15 + 230; }
+  // Les ombres suivent Gloup et s'élargissent avec la caméra.
+  const cadre = 25 + zoom * 5;
+  const oc = soleil.shadow.camera;
+  oc.left = oc.bottom = -cadre;
+  oc.right = oc.top = cadre;
+  oc.updateProjectionMatrix();
+  soleil.target.position.set(etat.x, 0, etat.z);
+  soleil.position.set(etat.x + 45, 90, etat.z + 30);
+  habillage.animer(etat.temps);
+  marquer();
+  bouchePos.set(etat.x, etat.rayon * 0.8, etat.z);
+  eclats.avancer(dt, bouchePos);
   rendu.render(scene, camera);
 }
 

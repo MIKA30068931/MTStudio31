@@ -1,6 +1,7 @@
 // Tous les objets du jeu, fabriqués avec des formes simples.
 // Convention : un modèle tient dans un rayon de 1, posé sur y = 0.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const geos = {
   boite: new THREE.BoxGeometry(1, 1, 1),
@@ -35,7 +36,7 @@ function vampire(g, cape = 0x2b0b3a, doublure = 0xb3122e) {
   p(g, 'boule', 0xe9e2f2, [0, 1.55, 0], [0.42, 0.45, 0.42]);
   p(g, 'boule', 0x14101c, [0, 1.75, -0.06], [0.45, 0.32, 0.45]);
   for (const x of [-0.16, 0.16]) p(g, 'boule', 0xff2a2a, [x, 1.6, 0.39], [0.07, 0.07, 0.05], true);
-  for (const x of [-0.08, 0.08]) p(g, 'cone', 0xffffff, [x, 1.36, 0.38], [0.04, -0.14, 0.04]);
+  for (const x of [-0.08, 0.08]) p(g, 'cone', 0xffffff, [x, 1.36, 0.38], [0.04, 0.14, 0.04]).rotation.x = Math.PI;
 }
 
 export const MODELES = {
@@ -220,7 +221,29 @@ export const MODELES = {
 export function fabriquer(nom) {
   const g = new THREE.Group();
   MODELES[nom](g);
-  return g;
+  return fusionner(g);
+}
+
+// Fusionne les pièces de même matière : bien moins d'appels de dessin.
+function fusionner(g) {
+  g.updateMatrixWorld(true);
+  const parMatiere = new Map();
+  g.traverse((n) => {
+    if (!n.isMesh) return;
+    const geo = n.geometry.index ? n.geometry.toNonIndexed() : n.geometry.clone();
+    geo.applyMatrix4(n.matrixWorld);
+    if (!parMatiere.has(n.material)) parMatiere.set(n.material, []);
+    parMatiere.get(n.material).push(geo);
+  });
+  const resultat = new THREE.Group();
+  for (const [matiere, geos] of parMatiere) {
+    const m = new THREE.Mesh(mergeGeometries(geos), matiere);
+    geos.forEach((x) => x.dispose());
+    m.castShadow = !matiere.isMeshBasicMaterial;
+    m.receiveShadow = true;
+    resultat.add(m);
+  }
+  return resultat;
 }
 
 // Gloup : boule de poils verte à cornes, personnage original du jeu.
@@ -239,7 +262,7 @@ export function gloup() {
   const bouche = new THREE.Group();
   bouche.position.set(0, 0.74, 0.88);
   p(bouche, 'boule', 0x3a0716, [0, 0, 0], [0.55, 0.3, 0.16], true);
-  for (const x of [-0.3, -0.1, 0.1, 0.3]) p(bouche, 'cone', 0xffffff, [x, 0.17, 0.13], [0.08, -0.17, 0.06], true);
+  for (const x of [-0.3, -0.1, 0.1, 0.3]) p(bouche, 'cone', 0xffffff, [x, 0.17, 0.13], [0.08, 0.17, 0.06], true).rotation.x = Math.PI;
   g.add(bouche);
   g.userData.bouche = bouche;
   return g;

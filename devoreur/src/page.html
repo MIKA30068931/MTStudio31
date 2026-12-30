@@ -10,6 +10,7 @@
 html,body{height:100%;overflow:hidden;background:#07050f;color:#f4eefc;font:16px/1.4 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0);padding:10px 14px;display:flex;gap:10px;justify-content:space-between;pointer-events:none;text-shadow:0 1px 4px #000}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 55%,#05020a99 100%)}
 #hud b{display:block;font-size:20px}
 #hud small{opacity:.75}
 #barre{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));height:12px;border-radius:9px;background:#0008;overflow:hidden;pointer-events:none}
@@ -25,6 +26,7 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
 </style>
 </head>
 <body>
+<div id="vignette"></div>
 <div id="hud">
   <div><small id="niveau">Niveau 1/7</small><b id="lieu">La crypte</b><small id="cible"></small></div>
   <div style="text-align:right"><small>Ta taille</small><b id="taille">1 m</b><small id="score">0 avalés</small></div>
@@ -35,7 +37,7 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
 <div id="ecran">
   <h1 id="titre">Gloup, le dévoreur<br>d'univers</h1>
   <p id="texte">Tu te réveilles dans un château de vampires avec une faim terrible. Avale plus petit que toi pour grossir : les vampires, les meubles, le château, la ville… jusqu'à l'univers entier.</p>
-  <p><small>Flèches, ZQSD ou souris maintenue. Sur téléphone : glisse le doigt. Évite les gros ennemis rouges.</small></p>
+  <p><small>Flèches, ZQSD ou souris maintenue. Sur téléphone : glisse le doigt. Un anneau vert marque ce que tu peux avaler. Évite les gros ennemis rouges.</small></p>
   <button id="jouer">Jouer</button>
 </div>
 <script>/*JEU*/</script>
