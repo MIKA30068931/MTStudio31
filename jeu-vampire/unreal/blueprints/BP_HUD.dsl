@@ -4,7 +4,7 @@
   (bind haut (`KismetMathLibrary.Conv_IntToDouble` SizeY))
   (bind sang (`/Game/Glencairn/Jeu/BP_Jeu.Sang` jeu))
   (if (> (`/Game/Glencairn/Jeu/BP_Jeu.Voile` jeu) 0.0)
-    (`HUD.DrawRect` :`RectColor` (struct :`R` 0.6 :`A` (`KismetMathLibrary.FMin` (`/Game/Glencairn/Jeu/BP_Jeu.Voile` jeu) 0.28)) :`ScreenX` 0.0 :`ScreenY` 0.0 :`ScreenW` larg :`ScreenH` haut))
+    (`HUD.DrawRect` :`RectColor` (`KismetMathLibrary.MakeColor` 0.6 0.0 0.0 (`KismetMathLibrary.FMin` (`/Game/Glencairn/Jeu/BP_Jeu.Voile` jeu) 0.28)) :`ScreenX` 0.0 :`ScreenY` 0.0 :`ScreenW` larg :`ScreenH` haut))
   (`HUD.DrawRect` :`RectColor` (struct :`A` 0.55) :`ScreenX` 16.0 :`ScreenY` 14.0 :`ScreenW` 268.0 :`ScreenH` 22.0)
   (`HUD.DrawRect` :`RectColor` (struct :`R` 0.55 :`G` 0.02 :`B` 0.03 :`A` 1.0) :`ScreenX` 20.0 :`ScreenY` 18.0 :`ScreenW` (* 2.6 (`KismetMathLibrary.FClamp` sang 0.0 100.0)) :`ScreenH` 14.0)
   (`HUD.DrawText` :`Text` "SANG" :`TextColor` (struct :`R` 0.95 :`G` 0.85 :`B` 0.7 :`A` 1.0) :`ScreenX` 294.0 :`ScreenY` 14.0 :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 1.3)
