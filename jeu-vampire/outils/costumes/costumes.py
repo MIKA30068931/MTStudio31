@@ -1,9 +1,13 @@
 """Habille les cinq personnages d'après le rendu fourni par le joueur.
     python3 costumes.py <dossier des corps nus> <dossier des modèles du jeu> <dossier de sortie> [noms…]
 Les corps nus viennent de `ara3d export` avec les réglages de personnages/*.json, sans vêtements."""
+import io
+import os
 import sys
 import numpy as np
-from atelier import Glb, Maille, Corps, fondre, coque, rayons, nappe, boule, pave
+from PIL import Image
+from atelier import Glb, Maille, Corps, fondre, coque, rayons, nappe, boule, pave, image_png
+from forme import deformer, deformer_yeux
 import tissus
 
 HAUT = np.array((0.0, 1.0, 0.0))
@@ -667,7 +671,7 @@ def decouvrir_le_moins(g, j, cible, tris, Q, habit, portee=0.07):
         return (ok & (u >= -0.02) & (w >= -0.02) & (u + w <= 1.02) & (t > 0) & (t < portee)).any()
 
     for p in j['meshes'][cible['mesh']]['primitives']:
-        if j['materials'][p['material']]['name'] != 'Skin' or 'indices' not in p:
+        if j['materials'][p['material']]['name'] not in ('Skin', 'Peau') or 'indices' not in p:
             continue
         v = g.lire(p['attributes']['POSITION']) * Q[0, 0] + Q[:3, 3]
         f = g.lire(p['indices']).reshape(-1, 3).astype(np.uint32)
@@ -676,13 +680,20 @@ def decouvrir_le_moins(g, j, cible, tris, Q, habit, portee=0.07):
         nm /= np.maximum(np.linalg.norm(nm, axis=1, keepdims=True), 1e-12)
         x, y = np.abs(milieux[:, 0] - habit.cx), milieux[:, 1]
         visible = (y > cou - 0.04) | ((x > coude) & (y > habit.y['Hips'] - 0.25))
+        if j['materials'][p['material']]['name'] == 'Peau':  # la peau détaillée a des épaules qui perceraient
+            visible &= ~((x > 0.085) & (x <= coude) & (y < cou + 0.02))
+        decollete = np.zeros(len(f), bool)
+        for patch in habit.peaux:  # la peau du décolleté, là où la robe ne la couvre pas
+            coins = habit.c.peau[0][patch.ravel()]
+            decollete |= ((milieux > coins.min(axis=0) - 0.008) & (milieux < coins.max(axis=0) + 0.008)).all(axis=1)
+        visible |= decollete
         if habit.nu:
             visible |= (y > habit.nu[0]) & (y < habit.nu[1])
         garde_ = []
         for k in np.flatnonzero(visible):
             tri = f[k]
             # sous une manche ou des gants : le milieu et deux coins couverts
-            if y[k] < cou - 0.01 and x[k] > coude and couvert(milieux[k], nm[k]) \
+            if y[k] < cou - 0.01 and (x[k] > coude or decollete[k]) and couvert(milieux[k], nm[k]) \
                     and sum(couvert(v[i], nrm[i]) for i in tri) >= 2:
                 continue
             garde_.append(tri)
@@ -700,7 +711,110 @@ def blanchir(g, prims):
         p['attributes']['COLOR_0'] = i
 
 
-def exporter(habit, origine, sortie, garde, nom):
+# ce que la tête détaillée remplace dans le modèle du jeu (la barbe, elle, reste)
+REMPLACEES = ('Skin', 'Mouth', 'Skin details', 'Eyes', 'Eyebrows', 'Eyelashes', 'Hair')
+# la teinte des cheveux vus sur l'image, quand celle du personnage s'en écarte
+CHEVEUX = {'comte': (20, 17, 18), 'dame': (50, 32, 22)}
+BARBES = {'corvin': (158, 154, 148), 'chasseur': (126, 62, 30)}
+
+
+def meches(im):
+    """Des mèches dans une texture de cheveux unie (les cheveux y sont verticaux)."""
+    h, l = im.shape[:2]
+    alea = np.random.default_rng(7)
+    fils = lambda pas: np.interp(np.arange(l), np.arange(0, l + pas, pas), alea.random(len(range(0, l + pas, pas))))
+    onde = (6 * np.sin(np.arange(h) / 55.0)).astype(int)
+    colonnes = (np.arange(l)[None, :] + onde[:, None]) % l
+    force = (0.45 * fils(2) + 0.35 * fils(5) + 0.2 * fils(19))[colonnes]
+    lum = im[..., :3] @ [0.3, 0.59, 0.11]
+    rgb = im[..., :3] * (0.25 + 2.6 * force[..., None] ** 2.2) * (lum > -1)[..., None]
+    pointes = np.clip((np.arange(h) / h - 0.55) / 0.45, 0, 1)[:, None]
+    alpha = im[..., 3] * np.where(force < 0.34 * pointes + 0.02, 0, 1)
+    return np.dstack([np.clip(rgb, 0, 1), alpha])
+
+
+def greffer_tete(g, j, cible, dossiers, habit, nom, recaler, texture, rang):
+    """La peau, les yeux, les cils, la bouche et les cheveux viennent du corps détaillé, à la forme du visage."""
+    nus, tetes = dossiers
+    h = Glb(f'{nus}/{nom}_nu.glb')
+    prims = {h.j['materials'][p['material']]['name']: p for m in h.j['meshes'] for p in m['primitives']}
+    mats = {m['name']: m for m in h.j['materials']}
+    os_ = [h.j['nodes'][i]['name'] for i in h.j['skins'][0]['joints']]
+    colonne = np.array([habit.c.os.index(n) for n in os_])
+    a = prims['Skin']['attributes']
+    v0, uv = h.lire(a['POSITION']), h.lire(a['TEXCOORD_0'])
+    ji, wi = h.lire(a['JOINTS_0']).astype(int), h.lire(a['WEIGHTS_0']).astype(float)
+    w = np.zeros((len(v0), len(habit.c.os)))
+    np.add.at(w, (np.arange(len(v0))[:, None], colonne[ji]), wi)
+    forme = dict(np.load(f'{tetes}/{nom}.npz'))
+    v = deformer(v0, forme)
+    iy = np.unique(h.lire(prims['Eyes']['indices'])[:, 0].astype(int))
+    v[iy] = deformer_yeux(v0[iy], forme)
+
+    def image(chemin):
+        b = io.BytesIO()
+        Image.open(chemin).convert('RGB').save(b, 'JPEG', quality=93)
+        return b.getvalue()
+
+    def image_nue(materiau):
+        t = h.j['textures'][materiau['pbrMetallicRoughness']['baseColorTexture']['index']]
+        s = t['source'] if 'source' in t else t['extensions']['EXT_texture_webp']['source']
+        vue = h.j['bufferViews'][h.j['images'][s]['bufferView']]
+        debut = vue.get('byteOffset', 0)
+        im = Image.open(io.BytesIO(bytes(h.bin[debut:debut + vue['byteLength']]))).convert('RGBA')
+        b = io.BytesIO()
+        im.save(b, 'PNG', optimize=True)
+        return b.getvalue()
+
+    def matiere(nom_, tex, rugosite, facteur=(1, 1, 1, 1), relief=None, **autre):
+        pbr = {'baseColorFactor': [float(x) for x in facteur], 'metallicFactor': 0.0, 'roughnessFactor': rugosite}
+        if tex:
+            pbr['baseColorTexture'] = texture(tex, f'{nom}_{nom_}', 'image/jpeg' if tex[:2] == b'\xff\xd8' else 'image/png')
+        m = {'name': nom_, 'pbrMetallicRoughness': pbr, **autre}
+        if relief:
+            m['normalTexture'] = texture(relief, f'{nom}_{nom_}_relief', 'image/jpeg')
+        j['materials'].append(m)
+        return len(j['materials']) - 1
+
+    def poser(origine, matiere_, sous=None):
+        f = h.lire(prims[origine]['indices']).reshape(-1, 3).astype(int)
+        if sous is not None:  # sous la casquette, seuls les cheveux des côtés et de la nuque dépassent
+            f = f[(v[f, 1] < sous).all(axis=1)]
+        utiles, f = np.unique(f, return_inverse=True)
+        f = f.reshape(-1, 3)
+        p, poids = v[utiles], w[utiles]
+        normales = Maille(p, poids, f).souder_normales()
+        quatre = np.argsort(-poids, axis=1)[:, :4]
+        wq = np.take_along_axis(poids, quatre, axis=1)
+        wq = wq / np.maximum(wq.sum(axis=1, keepdims=True), 1e-9)
+        attributs = {'POSITION': g.ajouter(recaler(p, poids), 5126, 'VEC3', bornes=True),
+                     'NORMAL': g.ajouter(normales.astype(np.float32), 5126, 'VEC3'),
+                     'TEXCOORD_0': g.ajouter(uv[utiles].astype(np.float32), 5126, 'VEC2'),
+                     'JOINTS_0': g.ajouter(np.where(wq > 0, rang[quatre], 0).astype(np.uint8), 5121, 'VEC4'),
+                     'WEIGHTS_0': g.ajouter(wq.astype(np.float32), 5126, 'VEC4')}
+        indices = g.ajouter(f.reshape(-1).astype(np.uint32), 5125, 'SCALAR', 34963)
+        j['meshes'][cible['mesh']]['primitives'].append({'attributes': attributs, 'indices': indices, 'material': matiere_})
+
+    poser('Skin', matiere('Peau', image(f'{tetes}/{nom}_peau.webp'), 0.55, relief=image(f'{tetes}/{nom}_relief.webp')))
+    poser('Eyes', matiere('Iris', image(f'{tetes}/{nom}_yeux.webp'), 0.18))
+    bouche = mats['Mouth']['pbrMetallicRoughness']
+    poser('Mouth', matiere('Bouche', None, 0.6, bouche.get('baseColorFactor', (0.08, 0.045, 0.05, 1))))
+    poser('Eyelashes', matiere('Cils', image_nue(mats['Eyelashes']), 0.7, alphaMode='BLEND', doubleSided=True))
+    teinte = mats['Hair']['pbrMetallicRoughness'].get('baseColorFactor', (1, 1, 1, 1))
+    cheveux = image_nue(mats['Hair'])
+    if nom in CHEVEUX:  # la texture est ramenée à la teinte voulue
+        im = np.asarray(Image.open(io.BytesIO(cheveux)), np.float64) / 255
+        if nom == 'comte':  # noirs et unis, ses cheveux avaient l'air d'une capuche : des mèches
+            im = meches(im)
+        lum = im[..., :3] @ [0.3, 0.59, 0.11]
+        lum = lum / max(np.average(lum, weights=im[..., 3] + 1e-6), 1e-3)
+        im = np.dstack([np.clip(np.array(CHEVEUX[nom]) / 255 * lum[..., None] ** 1.3, 0, 1), im[..., 3]])
+        cheveux, teinte = image_png(im), (1, 1, 1, 1)
+    bord = v[iy, 1].mean() + 0.028 if nom == 'chasseur' else None
+    poser('Hair', matiere('Cheveux', cheveux, 0.62, teinte, alphaMode='MASK', alphaCutoff=0.25, doubleSided=True), bord)
+
+
+def exporter(habit, origine, sortie, garde, nom, tete=None):
     g = Glb(origine)
     j = g.j
     ordre = [j['nodes'][i]['name'] for i in j['skins'][0]['joints']]
@@ -708,7 +822,9 @@ def exporter(habit, origine, sortie, garde, nom):
     noeuds = [n for n in j['nodes'] if 'mesh' in n and 'skin' in n]
     for n in noeuds:
         prim = j['meshes'][n['mesh']]['primitives']
-        prim[:] = [p for p in prim if j['materials'][p['material']]['name'] in garde]
+        remplacees = REMPLACEES
+        prim[:] = [p for p in prim if j['materials'][p['material']]['name'] in garde
+                   and not (tete and j['materials'][p['material']]['name'] in remplacees)]
     cible = max(noeuds, key=lambda n: len(j['meshes'][n['mesh']]['primitives']))
     if nom == 'dame':  # de l'ancienne tenue, seuls le collier et les boucles d'oreilles restent
         Q0 = liaison(g)
@@ -724,8 +840,8 @@ def exporter(habit, origine, sortie, garde, nom):
     j['samplers'].append({'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497})
     echantillon = len(j['samplers']) - 1
 
-    def texture(octets, nom_):
-        j['images'].append({'mimeType': 'image/png', 'bufferView': g.ajouter_vue(octets), 'name': nom_})
+    def texture(octets, nom_, genre='image/png'):
+        j['images'].append({'mimeType': genre, 'bufferView': g.ajouter_vue(octets), 'name': nom_})
         j['textures'].append({'source': len(j['images']) - 1, 'sampler': echantillon})
         return {'index': len(j['textures']) - 1}
 
@@ -790,8 +906,10 @@ def exporter(habit, origine, sortie, garde, nom):
                      'WEIGHTS_0': g.ajouter(wq[un].astype(np.float32), 5126, 'VEC4')}
         indices = g.ajouter(rang_s.ravel().astype(np.uint32), 5125, 'SCALAR', 34963)
         j['meshes'][cible['mesh']]['primitives'].append({'attributes': attributs, 'indices': indices, 'material': len(j['materials']) - 1})
+    if tete:
+        greffer_tete(g, j, cible, tete, habit, nom, recaler, texture, rang)
     decouvrir_le_moins(g, j, cible, np.concatenate(etoffes).reshape(-1, 3, 3), Q, habit)
-    for f in habit.peaux:
+    for f in [] if tete else habit.peaux:
         v, uv, w, _ = habit.c.peau
         coins = f.ravel()
         normales = Maille(v, w, habit.c.peau[3]).normales()
@@ -810,6 +928,9 @@ def exporter(habit, origine, sortie, garde, nom):
             m.setdefault('pbrMetallicRoughness', {}).pop('baseColorTexture', None)
             m['pbrMetallicRoughness']['baseColorFactor'] = [float(v) for v in lin((62, 60, 46))] + [1.0]
             m['pbrMetallicRoughness']['roughnessFactor'] = 0.85
+        if m['name'] == 'Beard' and nom in BARBES:
+            m['name'] = 'Barbe'
+            m['pbrMetallicRoughness']['baseColorFactor'] = [float(v) for v in lin(BARBES[nom])] + [1.0]
     blanchir(g, j['meshes'][cible['mesh']]['primitives'])
     g.nettoyer()
     g.ecrire(sortie)
@@ -817,10 +938,11 @@ def exporter(habit, origine, sortie, garde, nom):
 
 
 if __name__ == '__main__':
-    nus, jeu, sortie, *noms = sys.argv[1:]
+    nus, hauts, jeu, sortie, *noms = sys.argv[1:]
+    tetes = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tetes')
     for nom in noms or PERSOS:
         tailleur, garde = PERSOS[nom]
         habit = Habit(Corps(f'{nus}/{nom}_nu.glb'))
         tailleur(habit)
-        n = exporter(habit, f'{jeu}/{nom}.glb', f'{sortie}/{nom}.glb', garde, nom)
+        n = exporter(habit, f'{jeu}/{nom}.glb', f'{sortie}/{nom}.glb', garde, nom, (hauts, tetes))
         print(nom, n, 'triangles de costume,', len(habit.pieces), 'matières', flush=True)

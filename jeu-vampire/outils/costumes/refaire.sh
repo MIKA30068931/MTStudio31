@@ -1,8 +1,9 @@
 #!/bin/sh
-# Rhabille les cinq personnages : corps nus exportés par ara3d, puis costumes taillés dessus.
+# Rhabille les cinq personnages : corps nus exportés par ara3d, costumes taillés dessus, têtes détaillées greffées.
 set -e
 cd "$(dirname "$0")/../.."
 nus=$(mktemp -d)
+mkdir "$nus/haut"
 python3 - "$nus" <<'PY'
 import json, sys
 for n in ('comte', 'corvin', 'chasseur', 'dame', 'noble'):
@@ -15,11 +16,14 @@ for n in ('comte', 'corvin', 'chasseur', 'dame', 'noble'):
     p['garmentStyles'] = {}
     p['name'] = n + '_nu'
     json.dump(d, open(f'{sys.argv[1]}/{n}_nu.json', 'w'))
+    p['detail'] = 'high'  # pour la tête et les mains
+    json.dump(d, open(f'{sys.argv[1]}/haut/{n}_nu.json', 'w'))
 PY
 ara3d="$PWD/node_modules/.bin/ara3d"
 for n in comte corvin chasseur dame noble; do
   (cd "$nus" && ARA3D_TELEMETRY=0 "$ara3d" export --params ${n}_nu.json --animations idle --out . >/dev/null)
+  (cd "$nus/haut" && ARA3D_TELEMETRY=0 "$ara3d" export --params ${n}_nu.json --detail high --animations idle --out . >/dev/null)
 done
 mkdir -p unreal/export/costumes
-PYTHONDONTWRITEBYTECODE=1 python3 outils/costumes/costumes.py "$nus" unreal/export/persos unreal/export/costumes
-rm -r "$nus"
+PYTHONDONTWRITEBYTECODE=1 python3 outils/costumes/costumes.py "$nus" "$nus/haut" unreal/export/persos unreal/export/costumes
+rm -r "$nus"  # les visages (outils/costumes/tetes) se refont à part : voir tete.py
