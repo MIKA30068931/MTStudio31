@@ -209,7 +209,7 @@
             (else
               (`self.Toucher` i)))))))))
 
-(event `Jouer` (params (g :type Integer) (anim :type "Anim Sequence Object Reference") (boucle :type Boolean))
+(event `Jouer` (params (g :type Integer) (anim :type "AnimSequence Object Reference") (boucle :type Boolean))
 (bind perso (cast `SkeletalMeshActor` (`|GetArrayItem` (`self.Gardes`) g)))
 (`SkeletalMeshComponent.PlayAnimation` (`SkeletalMeshActor.SkeletalMeshComponent` perso) anim boucle))
 
@@ -414,10 +414,31 @@
 (if (and (== (`self.Piece`) 5) (not (`|GetArrayItem` (`self.Sceaux`) 4)))
   (set `self.HudInfo` (`KismetStringLibrary.Concat_StrStr` "Anneaux " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.AnneauxPris`)) "/7   (en chauve-souris, F)")))))
 
+(event `Initialiser`
+(set `self.Sceaux` (`|MakeArray` false false false false false))
+(set `self.RatCap` (`|MakeArray` 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0))
+(set `self.RatT` (`|MakeArray` 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1))
+(set `self.Eclats` (`|MakeArray` 0.0 0.0 0.0 0.0))
+(set `self.GCible` (`|MakeArray` 1 1 1))
+(set `self.GPause` (`|MakeArray` 0.0 0.0 0.0))
+(set `self.GCap` (`|MakeArray` 0.0 0.0 0.0))
+(set `self.GAlerte` (`|MakeArray` 0.0 0.0 0.0))
+(set `self.GMort` (`|MakeArray` false false false))
+(set `self.GMarche` (`|MakeArray` false false false))
+(set `self.Ronde` (`|MakeArray` (-900 -2400 0) (-900 -1200 0) (900 -1200 0) (900 -2400 0) (350 -2400 0) (350 -1200 0) (-300 -2050 0) (300 -2050 0) (300 -1600 0) (-300 -1600 0)))
+(set `self.RondeDebut` (`|MakeArray` 0 2 6))
+(set `self.RondeNb` (`|MakeArray` 2 4 4))
+(set `self.RayonAmp` (`|MakeArray` 4.5 6.5 6.5 6.0 3.2))
+(set `self.RayonVit` (`|MakeArray` 1.1 1.5 1.9 2.3 1.6))
+(set `self.AnneauOk` (`|MakeArray` false false false false false false false))
+(set `self.CoupeT` (`|MakeArray` 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0))
+(set `self.TextesPieces` (`|MakeArray` "La Soif : attrapez les rats de la cave." "Le Grimoire : approchez du lutrin et appuyez sur E." "La Chasse : surprenez les trois chasseurs par derrière." "Les Rayons de l’aube : traversez la lumière jusqu’à la relique." "Les Ailes de la nuit : transformez-vous (F) et passez dans les sept anneaux.")))
+
 (event `self.ReceiveBeginPlay`
   (bind perso (cast `Character` (`GameplayStatics.GetPlayerCharacter` 0)))
   (set `self.Joueur` perso)
   (set `self.PC` (`GameplayStatics.GetPlayerController` 0))
+  (`self.Initialiser`)
   (`self.CacherRats`)
   (`self.ResetGardes`)
   (set `self.HudAide` "E : agir     F : chauve-souris     Espace / C : monter / descendre")

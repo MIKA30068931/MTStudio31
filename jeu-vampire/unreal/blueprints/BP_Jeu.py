@@ -222,7 +222,7 @@ ev('ActionBiblio', f'''(if (and (== $Piece 2) (not $Sceaux[1]) (not $Fait))
 
 # ---------------------------------------------------------------- La Chasse (salle des gardes)
 ev('Jouer', '''(bind perso (cast `SkeletalMeshActor` $Gardes[g]))
-(`SkeletalMeshComponent.PlayAnimation` (`SkeletalMeshActor.SkeletalMeshComponent` perso) anim boucle)''', '(g :type Integer) (anim :type "Anim Sequence Object Reference") (boucle :type Boolean)')
+(`SkeletalMeshComponent.PlayAnimation` (`SkeletalMeshActor.SkeletalMeshComponent` perso) anim boucle)''', '(g :type Integer) (anim :type "AnimSequence Object Reference") (boucle :type Boolean)')
 ev('Allure', f'''(if (!= $GMarche[g] marche)
   (%set $GMarche g marche)
   (`self.Jouer` g (select `bool` marche :`false` $AnimIdle :`true` $AnimWalk) true))''', '(g :type Integer) (marche :type Boolean)')
@@ -410,11 +410,27 @@ ev('MajHud', f'''{mettre("HudSceaux", cat('"Sceaux "', '(%str $NbSceaux)', '"/5 
 (if (and (== $Piece 5) (not $Sceaux[4]))
   {mettre("HudInfo", cat('"Anneaux "', '(%str $AnneauxPris)', '"/7   (en chauve-souris, F)"'))})''')
 
+# ---------------------------------------------------------------- valeurs de départ
+def tableau(var, vals):
+    return mettre(var, '(`|MakeArray` ' + ' '.join(vals) + ')')
+ronde = [(-900, -2400), (-900, -1200), (900, -1200), (900, -2400), (350, -2400), (350, -1200), (-300, -2050), (300, -2050), (300, -1600), (-300, -1600)]
+ev('Initialiser', '\n'.join([
+    tableau('Sceaux', ['false'] * 5), tableau('RatCap', ['0.0'] * 8), tableau('RatT', ['0.1'] * 8), tableau('Eclats', ['0.0'] * 4),
+    tableau('GCible', ['1'] * 3), tableau('GPause', ['0.0'] * 3), tableau('GCap', ['0.0'] * 3), tableau('GAlerte', ['0.0'] * 3),
+    tableau('GMort', ['false'] * 3), tableau('GMarche', ['false'] * 3),
+    tableau('Ronde', ['(%d %d 0)' % p for p in ronde]), tableau('RondeDebut', ['0', '2', '6']), tableau('RondeNb', ['2', '4', '4']),
+    tableau('RayonAmp', ['4.5', '6.5', '6.5', '6.0', '3.2']), tableau('RayonVit', ['1.1', '1.5', '1.9', '2.3', '1.6']),
+    tableau('AnneauOk', ['false'] * 7), tableau('CoupeT', ['0.0'] * 9),
+    tableau('TextesPieces', ['"La Soif : attrapez les rats de la cave."', '"Le Grimoire : approchez du lutrin et appuyez sur E."',
+                             '"La Chasse : surprenez les trois chasseurs par derrière."', '"Les Rayons de l’aube : traversez la lumière jusqu’à la relique."',
+                             '"Les Ailes de la nuit : transformez-vous (F) et passez dans les sept anneaux."'])]))
+
 entrees = []
 entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   (bind perso (cast `Character` (`GameplayStatics.GetPlayerCharacter` 0)))
   {mettre("Joueur", "perso")}
   {mettre("PC", "(`GameplayStatics.GetPlayerController` 0)")}
+  (`self.Initialiser`)
   (`self.CacherRats`)
   (`self.ResetGardes`)
   {mettre("HudAide", '"E : agir     F : chauve-souris     Espace / C : monter / descendre"')}
