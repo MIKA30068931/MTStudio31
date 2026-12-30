@@ -32,6 +32,54 @@ for nom in ('corvin', 'chasseur', 'dame', 'noble', 'comte'):
     await asyncio.sleep(0)
 
 
+# Unreal importe les découpes des cheveux et des barbes en transparence (trous, aspect lisse), et sa matière glTF
+# ne sait pas les découper : ces deux-là reçoivent une matière « masquée » à nous, avec les mêmes paramètres.
+M_POILS = '/Game/Glencairn/Persos/M_Poils'
+if lib.does_asset_exist(M_POILS):
+    mere = unreal.load_asset(M_POILS)
+else:
+    mere = unreal.AssetToolsHelpers.get_asset_tools().create_asset('M_Poils', '/Game/Glencairn/Persos', unreal.Material, unreal.MaterialFactoryNew())
+    mere.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+    mere.set_editor_property('two_sided', True)
+    mere.set_editor_property('used_with_skeletal_mesh', True)
+
+    def noeud(classe, y, nom=None, defaut=None):
+        n = mel.create_material_expression(mere, classe, -500, y)
+        if nom:
+            n.set_editor_property('parameter_name', nom)
+        if defaut is not None:
+            n.set_editor_property('default_value', defaut)
+        return n
+
+    tex = noeud(unreal.MaterialExpressionTextureSampleParameter2D, -200, 'BaseColorTexture')
+    teinte = noeud(unreal.MaterialExpressionVectorParameter, 100, 'BaseColorFactor', unreal.LinearColor(1, 1, 1, 1))
+    produit = noeud(unreal.MaterialExpressionMultiply, -100)
+    rugosite = noeud(unreal.MaterialExpressionScalarParameter, 300, 'RoughnessFactor', 0.65)
+    mel.connect_material_expressions(tex, 'RGB', produit, 'A')
+    mel.connect_material_expressions(teinte, '', produit, 'B')
+    mel.connect_material_property(produit, '', unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(tex, 'A', unreal.MaterialProperty.MP_OPACITY_MASK)
+    mel.connect_material_property(rugosite, '', unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(mere)
+    lib.save_loaded_asset(mere, False)
+
+for nom in ('corvin', 'chasseur', 'dame', 'noble', 'comte'):
+    m = unreal.load_asset(f'{DESTINATIONS.get(nom, "/Game/Glencairn/Persos/" + nom)}/{nom}/SkeletalMeshes/{nom}')
+    for s in m.get_editor_property('materials'):
+        seuil = {'Cheveux': 0.25, 'Barbe': 0.5}.get(str(s.material_slot_name))
+        if seuil is None:
+            continue
+        mi = s.material_interface
+        mi.set_editor_property('parent', mere)
+        o = mi.get_editor_property('base_property_overrides')
+        for k, v in (('override_blend_mode', False), ('override_two_sided', False), ('override_shading_model', False),
+                     ('override_opacity_mask_clip_value', True), ('opacity_mask_clip_value', seuil)):
+            o.set_editor_property(k, v)
+        mi.set_editor_property('base_property_overrides', o)
+        mel.update_material_instance(mi)
+        lib.save_loaded_asset(mi, False)
+
+
 def lin(rvb):
     return [v / 255 / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in rvb]
 
