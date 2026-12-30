@@ -128,6 +128,7 @@ class Perso:
                 fort = ji[np.arange(len(ji)), wi.argmax(axis=1)]
                 self.maillage.setdefault(j['materials'][p['material']]['name'], []).append((pos, fort))
         self.q_monde_repos, self.p_monde_repos = {}, {}
+        self.branches = {}
         self.placer(V(0, 0, 0), 0.0)
         for o in self.os:
             self.q_monde_repos[o], self.p_monde_repos[o] = self.q[o], self.p[o]
@@ -151,9 +152,19 @@ class Perso:
         self.local = {o: (q.copy(), p.copy()) for o, (q, p) in self.repos.items()}
         self.calculer()
 
-    def calculer(self):
-        self.q, self.p = {}, {}
-        for o in self.ordre:
+    def branche(self, racine):
+        if racine not in self.branches:
+            dedans = {racine}
+            for o in self.ordre:
+                if self.pere[o] in dedans:
+                    dedans.add(o)
+            self.branches[racine] = [o for o in self.ordre if o in dedans]
+        return self.branches[racine]
+
+    def calculer(self, depuis=None):
+        if depuis is None:
+            self.q, self.p = {}, {}
+        for o in (self.ordre if depuis is None else self.branche(depuis)):
             q, p = self.local[o]
             pq, pp = (self.q[self.pere[o]], self.p[self.pere[o]]) if self.pere[o] else (self.cap, self.lieu)
             self.q[o], self.p[o] = mul(pq, q), pp + tourne(pq, p)
@@ -161,7 +172,7 @@ class Perso:
     def orienter(self, o, q_monde):
         pq = self.q[self.pere[o]] if self.pere[o] else self.cap
         self.local[o] = (unite(mul(inv(pq), q_monde)), self.local[o][1])
-        self.calculer()
+        self.calculer(o)
 
     def tourner(self, o, axe, angle):
         """Tourne l'os autour d'un axe pris dans le repère du personnage (X sa gauche, Y le haut, Z devant)."""
@@ -379,6 +390,51 @@ def scene(nom, persos, mes, t):
                        v.v(FACE), v.v(V(np.sign(x), -1.0, -0.2)), courbe=0.22, pouce=0.1, ecart=0.14)
 
 
+DUREE_ENVOL = 4.5
+
+
+def envol(c, t):
+    """Le Comte, debout, avant de devenir chauve-souris (le geste de la vidéo fournie)."""
+    joint = doux(0.1, 1.15, t)
+    serre = doux(1.2, 2.1, t)
+    leve = doux(1.7, 2.6, t)
+    c.placer(V(0, 0, 0), 0.0)
+    souffle = np.sin(t * 4.0) * 0.012
+    c.buste(avant=0.05 * joint - 0.14 * leve + souffle)
+    c.tete(baisse=0.2 * joint - 0.42 * leve)
+    c.machoire(0.04 + 0.12 * leve)
+    for main, s in (('Left', 1.0), ('Right', -1.0)):
+        repos_ = c.p[main + 'Arm'] + V(s * 0.09, -0.5, 0.04)
+        poitrine = V(s * (0.035 - 0.05 * serre), c.p['Neck'][1] - 0.27 + 0.02 * s * serre, 0.24 - 0.02 * serre)
+        cible = repos_ + (poitrine - repos_) * joint + V(s * 0.05, 0.0, 0.1) * np.sin(np.pi * joint)
+        doigts = V(0, -1.0, 0.1) * (1 - joint) + V(-s, 0.25, 0.2) * joint
+        paume = V(-s, 0.0, 0.0) * (1 - joint) + V(-s * 0.3, -0.2 * s, -1.0) * joint
+        c.main(main, cible, doigts, paume, V(s * (0.4 + 0.6 * joint), -1.0, -0.25), courbe=0.25 + 0.4 * serre, pouce=0.3)
+
+
+def enregistrer(persos, acteurs, poser, images):
+    """Les pistes de chaque os, image par image ; une piste immobile est réduite à une seule valeur."""
+    pistes = {a: {o: {'q': [], 'p': []} for o in persos[a].os} for a in acteurs}
+    for i in range(images):
+        poser(i)
+        for a in acteurs:
+            c = persos[a]
+            for o in c.os:
+                q, p = c.local[o]
+                if c.pere[o] is None:
+                    # la racine emporte la place et le cap de l'acteur
+                    p = c.lieu + tourne(c.cap, p)
+                    q = mul(c.cap, q)
+                pq = pistes[a][o]
+                if pq['q'] and np.dot(pq['q'][-1], q) < 0:
+                    q = -q
+                pq['q'].append(q)
+                pq['p'].append(p)
+    return {a: {o: {k: (np.round(x[k], 5).tolist() if np.ptp(np.array(x[k]), axis=0).max() > 2e-5
+                        else [np.round(x[k][0], 5).tolist()]) for k in ('q', 'p')} for o, x in d.items()}
+            for a, d in pistes.items()}
+
+
 def camera(nom, persos, t):
     """Plan à mi-corps, comme sur l'image ; la caméra avance lentement."""
     v, k = persos[nom], persos['comte']
@@ -401,26 +457,12 @@ def calculer(dossier, ips):
         data = {'titre': s['titre'], 'camera': {'vise': vise.round(4).tolist(), 'debut': (vise + V(0, 0.05, 2.12)).round(4).tolist(),
                                                 'fin': (vise + V(0, 0.05, 1.88)).round(4).tolist(), 'fov': 30.0},
                 'acteurs': {}}
-        pistes = {a: {'lieu': [], 'os': {o: {'q': [], 'p': []} for o in persos[a].os}} for a in ('comte', nom)}
-        for i in range(images):
-            scene(nom, persos, mes, i / ips)
-            for a in ('comte', nom):
-                c = persos[a]
-                for o in c.os:
-                    q, p = c.local[o]
-                    if c.pere[o] is None:
-                        # la racine emporte la place et le cap de l'acteur
-                        p = c.lieu + tourne(c.cap, p)
-                        q = mul(c.cap, q)
-                    pq = pistes[a]['os'][o]
-                    if pq['q'] and np.dot(pq['q'][-1], q) < 0:
-                        q = -q
-                    pq['q'].append(q)
-                    pq['p'].append(p)
-        for a, d in pistes.items():
-            data['acteurs'][a] = {o: {k: (np.round(x[k], 5).tolist() if np.ptp(np.array(x[k]), axis=0).max() > 2e-5
-                                          else [np.round(x[k][0], 5).tolist()]) for k in ('q', 'p')} for o, x in d['os'].items()}
+        data['acteurs'] = enregistrer(persos, ('comte', nom), lambda i: scene(nom, persos, mes, i / ips), images)
         sortie['scenes'][nom] = data
+    # la pose de référence de chaque squelette, pour qu'Unreal s'y retrouve
+    sortie['repos'] = {a: {o: [q.round(5).tolist(), p.round(5).tolist()] for o, (q, p) in c.repos.items()} for a, c in persos.items()}
+    n = int(round(DUREE_ENVOL * ips)) + 1
+    sortie['envol'] = enregistrer(persos, ('comte',), lambda i: envol(persos['comte'], i / ips), n)
     return sortie
 
 
