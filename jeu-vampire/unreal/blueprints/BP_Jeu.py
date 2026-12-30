@@ -466,4 +466,46 @@ entrees.append('(event `Key|F` :consume false (:`Pressed` (`self.Transformer`)))
 entrees.append('(event `Key|SpaceBar` :consume false (:`Pressed` (set `self.Monte` true)) (:`Released` (set `self.Monte` false)))')
 entrees.append('(event `Key|C` :consume false (:`Pressed` (set `self.Descend` true)) (:`Released` (set `self.Descend` false)))')
 
-print('\n\n'.join([E(g) for g in graphes] + entrees))
+# Sur les fonctions d'un autre objet, la cible doit être nommée (:`self`) : on la déplace en fin d'appel.
+METHODES = ['Actor.K2_AddActorWorldOffset', 'Actor.K2_AddActorWorldRotation', 'Actor.K2_GetActorLocation', 'Actor.K2_SetActorLocation',
+            'Actor.K2_SetActorRotation', 'Actor.K2_GetActorRotation', 'Actor.K2_SetActorLocationAndRotation', 'Actor.SetActorHiddenInGame',
+            'Actor.SetActorScale3D', 'SceneComponent.SetVisibility', 'SceneComponent.K2_SetWorldLocationAndRotation', 'SceneComponent.K2_SetRelativeRotation',
+            'SkeletalMeshComponent.PlayAnimation', 'LightComponent.SetIntensity', 'PrimitiveComponent.SetMaterial', 'Pawn.AddMovementInput']
+
+def bout(s, i):
+    # fin de l'expression qui commence en i
+    prof = 0
+    j = i
+    while j < len(s):
+        c = s[j]
+        if c == '"':
+            j = s.index('"', j + 1)
+        elif c == '`':
+            j = s.index('`', j + 1)
+        elif c == '(':
+            prof += 1
+        elif c == ')':
+            if prof == 0:
+                return j
+            prof -= 1
+            if prof == 0:
+                return j + 1
+        elif c.isspace() and prof == 0:
+            return j
+        j += 1
+    return j
+
+def nommer_cibles(s):
+    debuts = sorted((m.start() for n in METHODES for m in re.finditer(re.escape('(`%s` ' % n), s)), reverse=True)
+    for d in debuts:
+        i = s.index('` ', d) + 2
+        if s.startswith(':`self`', i):
+            continue
+        f = bout(s, i)
+        cible = s[i:f]
+        fin = bout(s, d) - 1
+        reste = s[f:fin].strip()
+        s = s[:i] + (reste + ' ' if reste else '') + ':`self` ' + cible + s[fin:]
+    return s
+
+print(nommer_cibles('\n\n'.join([E(g) for g in graphes] + entrees)))
