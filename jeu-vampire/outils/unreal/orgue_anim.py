@@ -142,7 +142,7 @@ for image in range(N + 1):
     # jambes : cuisses à l'horizontale, pieds au pédalier
     for cote, s in (('Left', 1), ('Right', -1)):
         cuisse, jambe, pied = cote + 'UpLeg', cote + 'Leg', cote + 'Foot'
-        tourner(cuisse, arc(moins(pos(jambe), pos(cuisse)), (0.06 * s, 1.0, -0.05)))
+        tourner(cuisse, arc(moins(pos(jambe), pos(cuisse)), (0.06 * s, 1.0, -0.2)))
         leve = 0.14 * pedale if cote == 'Left' else 0.0
         tourner(jambe, arc(moins(pos(pied), pos(jambe)), (0.0, 0.05 + leve, -1.0)))
         orienter(pied, repos_monde[pied][0])
