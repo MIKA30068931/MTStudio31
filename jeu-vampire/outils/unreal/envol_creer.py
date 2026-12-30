@@ -105,6 +105,7 @@ def ajouter(bp, variables):
     return [n for n, t in variables.items() if n not in deja and not BEL.add_member_variable(bp, n, t)]
 
 rates = ajouter(jeu, {'DemandeChauve': T('bool')})
+BEL.set_blueprint_variable_instance_editable(jeu, 'DemandeChauve', True)  # l'essai en jeu l'actionne comme la touche F
 BEL.compile_blueprint(jeu)
 unreal.get_default_object(jeu.generated_class()).set_editor_property('auto_receive_input', unreal.AutoReceiveInput.PLAYER0)
 lib.save_loaded_asset(jeu, False)
