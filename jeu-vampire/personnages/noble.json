@@ -1,3 +1,43 @@
-{"kind":"ara-character","version":1,"preset":"The Gentleman","params":{"name":"noble","gender":1,"ageYears":44,"muscle":0.45,"weight":0.55,"height":0.55,"caucasian":1,"african":0,"asian":0,
-"skin":"middleage_caucasian_male","hair":"ponytail01","hairTint":"#cfc8ba","facialHair":"none","outfit":"none","top":"suit_shirt_tie","jacket":"overcoat","bottom":"suit_trousers","shoes":"oxfords","hat":"none","accessories":[],
-"garmentStyles":{"overcoat":{"color":"#d8d2c8"},"suit_trousers":{"color":"#d8d2c8"},"suit_shirt_tie":{"color":"#e8e2d4"}},"teeth":"none","tongue":false,"detail":"low","rig":"game","faceShapes":false}}
+{
+ "kind": "ara-character",
+ "version": 1,
+ "preset": "The Gentleman",
+ "params": {
+  "name": "noble",
+  "gender": 1,
+  "ageYears": 44,
+  "muscle": 0.45,
+  "weight": 0.55,
+  "height": 0.55,
+  "caucasian": 1,
+  "african": 0,
+  "asian": 0,
+  "skin": "middleage_caucasian_male",
+  "hair": "ponytail01",
+  "hairTint": "#cfc8ba",
+  "facialHair": "none",
+  "outfit": "none",
+  "top": "uniform_shirt_long",
+  "jacket": "overcoat",
+  "bottom": "suit_trousers",
+  "shoes": "oxfords",
+  "hat": "none",
+  "accessories": [],
+  "garmentStyles": {
+   "overcoat": {
+    "color": "#d8d2c8"
+   },
+   "suit_trousers": {
+    "color": "#d8d2c8"
+   },
+   "uniform_shirt_long": {
+    "color": "#ece6d8"
+   }
+  },
+  "teeth": "none",
+  "tongue": false,
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false
+ }
+}

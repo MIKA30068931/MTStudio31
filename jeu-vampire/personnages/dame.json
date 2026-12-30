@@ -1,3 +1,38 @@
-{"kind":"ara-character","version":1,"preset":"The Bride","params":{"name":"dame","gender":0,"ageYears":29,"muscle":0.3,"weight":0.4,"height":0.5,"caucasian":1,"african":0,"asian":0,
-"skin":"young_caucasian_female","hair":"rehmanpolanski_hair_bun_brown","hairTint":"#3a2416","outfit":"none","top":"wedding_gown","jacket":"none","bottom":"none","shoes":"heels","hat":"none","accessories":["pearl_necklace"],
-"garmentStyles":{"wedding_gown":{"color":"#d8d2c8"}},"teeth":"none","tongue":false,"detail":"low","rig":"game","faceShapes":false}}
+{
+ "kind": "ara-character",
+ "version": 1,
+ "preset": "The Bride",
+ "params": {
+  "name": "dame",
+  "gender": 0,
+  "ageYears": 29,
+  "muscle": 0.3,
+  "weight": 0.4,
+  "height": 0.5,
+  "caucasian": 1,
+  "african": 0,
+  "asian": 0,
+  "skin": "young_caucasian_female",
+  "hair": "rehmanpolanski_hair_bun_brown",
+  "hairTint": "#3a2416",
+  "outfit": "none",
+  "top": "wedding_gown",
+  "jacket": "none",
+  "bottom": "none",
+  "shoes": "heels",
+  "hat": "none",
+  "accessories": [
+   "pearl_necklace"
+  ],
+  "garmentStyles": {
+   "wedding_gown": {
+    "color": "#d8d2c8"
+   }
+  },
+  "teeth": "none",
+  "tongue": false,
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false
+ }
+}

@@ -1,1 +1,48 @@
-{"kind": "ara-character", "version": 1, "preset": "The Soldier", "params": {"name": "corvin", "gender": 1, "ageYears": 57, "muscle": 0.95, "weight": 0.75, "height": 0.6, "caucasian": 1, "african": 0, "asian": 0, "skin": "old_caucasian_male", "hair": "short03", "hairTint": "#8c8c90", "facialHair": "full_beard", "beardColor": "#9a9a9e", "outfit": "none", "top": "long_tunic", "jacket": "none", "bottom": "trousers", "shoes": "tall_boots", "hat": "none", "accessories": ["leather_armor", "arm_guards", "gloves", "belt", "silver_cross"], "garmentStyles": {"long_tunic": {"color": "#3a0c10", "color2": "#16181c"}, "trousers": {"color": "#1c1a1e"}}, "teeth": "none", "tongue": false, "detail": "low", "rig": "game", "faceShapes": false}}
+{
+ "kind": "ara-character",
+ "version": 1,
+ "preset": "The Soldier",
+ "params": {
+  "name": "corvin",
+  "gender": 1,
+  "ageYears": 57,
+  "muscle": 0.95,
+  "weight": 0.75,
+  "height": 0.6,
+  "caucasian": 1,
+  "african": 0,
+  "asian": 0,
+  "skin": "old_caucasian_male",
+  "hair": "short02",
+  "hairTint": "#8c8c90",
+  "facialHair": "full_beard",
+  "beardColor": "#9a9a9e",
+  "outfit": "none",
+  "top": "uniform_shirt_long",
+  "jacket": "none",
+  "bottom": "trousers",
+  "shoes": "tall_boots",
+  "hat": "none",
+  "accessories": [
+   "leather_armor",
+   "arm_guards",
+   "gloves",
+   "belt",
+   "silver_cross"
+  ],
+  "garmentStyles": {
+   "uniform_shirt_long": {
+    "color": "#4a1216"
+   },
+   "trousers": {
+    "color": "#26222a",
+    "pattern": "solid"
+   }
+  },
+  "teeth": "none",
+  "tongue": false,
+  "detail": "low",
+  "rig": "game",
+  "faceShapes": false
+ }
+}

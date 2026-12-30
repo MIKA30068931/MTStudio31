@@ -3,6 +3,7 @@
 // ont leur propre corps habillé (`corps`), dont on teint les étoffes (`teintes` : nom de matière -> couleur).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 import { creerPerso } from './modeles.js';
 import { creerFlamme } from './flammes.js';
 import { appui, bloque } from './etages.js';
@@ -29,18 +30,51 @@ const T = 1.8; // centre de la tête
 
 const jupe = (c, large = 0.46) => tour(c, [[large, 0.02], [large * 0.93, 0.32], [large * 0.72, 0.7], [0.215, 1.08], [0.17, 1.22]], 0, 0, 0);
 const chignon = (c) => [bille(c, 0.125, 0, T + 0.05, -0.025, 1, 1, 1.02), bille(c, 0.075, 0, T + 0.13, -0.11)];
-const loup = (c, plume) => [ // le demi-masque vénitien
-  bille(c, 0.1, 0, T + 0.005, 0.045, 1, 0.42, 0.9), ...[-1, 1].map((s) => bille('#050305', 0.021, s * 0.036, T + 0.008, 0.122, 1.2, 0.8, 0.6)),
-  ...(plume ? [0, 1, 2].map((k) => col(new THREE.ConeGeometry(0.028, 0.3, 6).translate(0, 0.15, 0).rotateZ(-0.4 - k * 0.35).translate(0.08, T + 0.05, 0.06), plume)) : [])];
-const cape = (c) => col(new THREE.CylinderGeometry(0.2, 0.38, 1.2, 14, 1, true, Math.PI * 0.55, Math.PI * 0.9).translate(0, 0.97, 0.02), c);
-const tricorne = (c, bord = '#a8853c') => [tube(c, 0.085, 0.105, 0.1, 0, T + 0.13, -0.015, 14), tube(c, 0.2, 0.17, 0.05, 0, T + 0.095, -0.01, 3, 0, 0), tube(bord, 0.203, 0.2, 0.012, 0, T + 0.12, -0.01, 3)];
+/** Demi-masque vénitien : une feuille découpée (yeux ouverts, pointes relevées) puis moulée sur le visage. */
+const RELIEF = [[0, 0.127], [0.02, 0.124], [0.035, 0.117], [0.05, 0.108], [0.065, 0.094], [0.08, 0.07], [0.105, 0.026]]; // profondeur du visage selon l'écart au nez
+const surVisage = (x) => { const a = Math.abs(x), k = Math.max(1, RELIEF.findIndex(([q]) => q >= a)), [x0, z0] = RELIEF[k - 1], [x1, z1] = RELIEF[k]; return z0 + (z1 - z0) * Math.min(1, (a - x0) / (x1 - x0)); };
+const loup = (c, plume, dy = 0, dz = 0) => {
+  const Y = T - 0.007 + dy, demi = [[0, 0.02], [0.03, 0.028], [0.066, 0.038], [0.099, 0.05], [0.087, 0.01], [0.07, -0.018], [0.042, -0.026], [0.018, -0.02], [0, -0.008]];
+  const bord = new THREE.CatmullRomCurve3([...demi, ...demi.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'catmullrom', 0.35).getPoints(72);
+  const f = new THREE.Shape(bord.map((p) => new THREE.Vector2(p.x, p.y)));
+  for (const k of [-1, 1]) { const o = new THREE.Path(); o.absellipse(k * 0.032, 0, 0.0165, 0.0095, 0, Math.PI * 2, false, k * 0.16); f.holes.push(o); }
+  const g = new TessellateModifier(0.014, 5).modify(new THREE.ShapeGeometry(f, 16)), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), p.getY(i) + Y, surVisage(p.getX(i)) + dz);
+  g.computeVertexNormals();
+  const galon = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bord.slice(0, -1).map((q) => new THREE.Vector3(q.x, q.y + Y, surVisage(q.x) + dz + 0.001)), true), 72, 0.0021, 5, true);
+  return [col(g, c), col(galon, '#c9a24a'), bille('#c9a24a', 0.0075, 0, Y + 0.018, surVisage(0) + dz), ...(plume ? [0, 1, 2].map((k) => penne(plume, 0.2 - k * 0.03, -0.25 - k * 0.42).translate(0.078, Y + 0.03, 0.075 + dz - k * 0.008)) : [])];
+};
+/** Une plume : lame souple, recourbée vers l'arrière. */
+const penne = (c, h, penche) => {
+  const g = new THREE.PlaneGeometry(1, h, 4, 10).translate(0, h / 2, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = p.getY(i) / h, u = p.getX(i) * 2, l = 0.004 + 0.03 * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.1)) ; p.setXYZ(i, u * l, p.getY(i) - Math.abs(u) * 0.012 * t, -0.08 * t * t + 0.008 * (1 - u * u)); }
+  g.rotateZ(penche); g.computeVertexNormals(); return col(g, c);
+};
+const cape = (c) => { // drap plissé, les plis s'ouvrent vers le bas
+  const g = new THREE.CylinderGeometry(0.2, 0.38, 1.2, 44, 5, true, Math.PI * 0.55, Math.PI * 0.9), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const bas = 0.5 - p.getY(i) / 1.2, a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 + 0.1 * bas * Math.cos(a * 15); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  g.computeVertexNormals(); return col(g.translate(0, 0.97, 0.02), c);
+};
+const tricorne = (c, bord = '#a8853c') => { // calotte ronde, bord relevé sur trois côtés
+  const anneau = (r0, r1, e) => { const g = new THREE.RingGeometry(r0, r1, 60, 5).rotateX(-Math.PI / 2), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z), a = Math.atan2(x, z), t = Math.max(0, (d - 0.095) / 0.105), leve = 0.5 - 0.5 * Math.cos(3 * a), k = 1 - 0.34 * leve * t; p.setXYZ(i, x * k, 0.085 * t * leve + 0.012 * t + e, z * k * 1.06); }
+    g.computeVertexNormals(); return g.translate(0, T + 0.062, 0.005); };
+  return [bille(c, 0.1, 0, T + 0.075, 0.003, 0.96, 0.82, 1.1), tube(c, 0.097, 0.099, 0.05, 0, T + 0.07, 0.003, 24), col(anneau(0.08, 0.2, 0), c), col(anneau(0.192, 0.2, 0.004), bord)];
+};
 const beret = (c) => [bille(c, 0.135, 0.02, T + 0.1, -0.02, 1.1, 0.42, 1.1), bille('#8a1820', 0.025, 0.02, T + 0.16, -0.02)];
 const largeBord = (c) => [tube(c, 0.24, 0.25, 0.018, 0, T + 0.085, -0.01, 20), tube(c, 0.09, 0.115, 0.17, 0, T + 0.17, -0.015, 14), tube('#5c1018', 0.118, 0.12, 0.035, 0, T + 0.105, -0.015, 14)];
 const capuche = (c) => [col(new THREE.SphereGeometry(0.155, 14, 10, Math.PI * 0.83, Math.PI * 1.34).translate(0, T + 0.02, -0.02), c), tour(c, [[0.2, -0.16], [0.13, -0.05]], 0, T - 0.05, -0.02)];
 const casque = (c) => [col(new THREE.SphereGeometry(0.135, 14, 8, 0, 6.3, 0, 1.75).translate(0, T + 0.03, -0.015), c), boite(c, 0.018, 0.12, 0.02, 0, T, 0.12), tube(c, 0.004, 0.02, 0.1, 0, T + 0.2, -0.015, 6)];
 const plastron = (c) => [bille(c, 0.205, 0, 1.37, 0.015, 0.98, 1.1, 0.66), tube(c, 0.17, 0.2, 0.12, 0, 1.13, 0, 14)];
 const epaules = (c) => [-1, 1].map((s) => bille(c, 0.095, s * 0.21, 1.57, 0.01, 1.1, 0.8, 1));
-const fraise = (c = '#d9d2c0') => tour(c, [[0.08, 0], [0.17, 0.02], [0.17, 0.045], [0.08, 0.06]], 0, T - 0.19, 0, 20);
+/** Cravate de dentelle : un col froncé et un jabot en trois volants. */
+const fraise = (c = '#d9d2c0') => {
+  const col1 = new THREE.CylinderGeometry(0.066, 0.1, 0.05, 96, 3, true), p = col1.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), t = 0.5 - p.getY(i) / 0.05; p.setY(i, p.getY(i) + 0.007 * t * Math.sin(a * 16)); }
+  const volant = (l, h, y, z) => { const g = new THREE.PlaneGeometry(1, h, 28, 3), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const u = q.getX(i), t = 0.5 - q.getY(i) / h; q.setXYZ(i, u * l * (0.45 + 0.55 * t), q.getY(i) - 0.012 * t * Math.cos(u * 6), 0.014 * t * Math.cos(u * 34) + 0.012 * t - u * u * 0.05); } g.computeVertexNormals(); return col(g.translate(0, y, z), c); };
+  col1.computeVertexNormals();
+  return [col(col1.translate(0, T - 0.185, 0.045), c), volant(0.17, 0.12, 1.47, 0.15), volant(0.15, 0.11, 1.53, 0.148), volant(0.12, 0.09, 1.575, 0.138)];
+};
 const tablier = (c) => boite(c, 0.3, 0.62, 0.02, 0, 0.82, 0.17);
 const croix = (c, y = 1.32, z = 0.155) => [boite(c, 0.035, 0.2, 0.015, 0, y, z), boite(c, 0.13, 0.035, 0.015, 0, y + 0.03, z)];
 
@@ -56,26 +90,28 @@ const ROLES = {
   capitaine: { habit: '#5c1a1c', gilet: '#6b5a2c', bas: '#26262a', tete: () => [...casque('#b08c3c'), ...[0, 1, 2].map((k) => bille('#a01420', 0.05, 0, T + 0.2 - k * 0.03, -0.03 - k * 0.07, 0.6, 1.2, 1.2))], buste: () => [...plastron('#a28442'), ...epaules('#8f7236'), cape('#6a0f18')], arme: 'epee' },
   archer: { habit: '#33402c', gilet: '#4a3520', bas: '#2e2a20', tete: () => capuche('#2c3826'), buste: () => [tube('#4a3018', 0.055, 0.045, 0.5, -0.08, 1.3, -0.17, 10, 0, 0.35)], arme: 'arc' },
   inquisiteur: { habit: '#d0c8b4', gilet: '#7a0e16', bas: '#1c1416', tete: () => largeBord('#5a0a12'), buste: () => [cape('#7a0e16'), ...croix('#d8b24a')], hanches: () => [jupe('#7a0e16', 0.34)], arme: 'cierge' },
-  duc: { corps: 'noble', teintes: { Overcoat: '#23306a', 'Suit trousers': '#d2c8b0', 'Suit trousers creases': '#d2c8b0' }, tete: () => tricorne('#1a2248'), buste: () => [fraise(), bille('#d8b24a', 0.03, 0, 1.4, 0.17)] },
+  duc: { corps: 'noble', teintes: { Overcoat: '#23306a', 'Suit trousers': '#d2c8b0', 'Suit trousers creases': '#d2c8b0' }, tete: () => tricorne('#1a2248'), buste: () => [fraise(), bille('#d8b24a', 0.022, 0, 1.6, 0.145, 1.3, 1, 0.5)] },
   alchimiste: { habit: '#2e4a3a', gilet: '#1e3528', femme: 1, bas: '#1e3528', tete: () => [...chignon('#7a2c12'), tube('#8c6a2a', 0.035, 0.035, 0.03, -0.045, T + 0.07, 0.1, 10, 1.57), tube('#8c6a2a', 0.035, 0.035, 0.03, 0.045, T + 0.07, 0.1, 10, 1.57)], hanches: () => [jupe('#234334', 0.4), boite('#5a3b1c', 0.4, 0.05, 0.3, 0, 1.03, 0), tube('#40d070', 0.025, 0.035, 0.09, 0.15, 0.97, 0.13, 8), tube('#d02038', 0.025, 0.035, 0.09, -0.12, 0.97, 0.15, 8)] },
   serviteur: { habit: '#b9b2a2', gilet: '#2b2b30', bas: '#1f1f24', hanches: () => [tablier('#c6bfae')] },
   majordome: { habit: '#d8d2c4', gilet: '#141418', bas: '#141418', buste: () => [bille('#101014', 0.03, 0, T - 0.17, 0.09, 1.6, 0.7, 0.8)], hanches: () => [boite('#141418', 0.3, 0.5, 0.03, 0, 0.8, -0.16)], arme: 'lanterne' },
   pillard: { habit: '#5a4a38', gilet: '#33261a', bas: '#3a3026', tete: () => capuche('#4a3526'), arme: 'dague' },
   bourreau: { habit: '#4a3528', gilet: '#1a1210', bas: '#241a16', gros: 1.16, tete: () => [col(new THREE.SphereGeometry(0.15, 12, 9).scale(0.95, 1.12, 1).translate(0, T, 0), '#1c0c0c'), ...[-1, 1].map((s) => bille('#ff7a20', 0.014, s * 0.045, T + 0.02, 0.142))], buste: () => epaules('#3a2018'), arme: 'fleau' },
   renegat: { habit: '#22252e', gilet: '#101218', bas: '#191a20', tete: () => capuche('#181a22'), buste: () => [cape('#1c1e28')], arme: 'dague' },
-  boss: { corps: 'corvin', gros: 1.12, buste: () => [cape('#4a0c12')], arme: 'hallebarde' },
+  boss: { corps: 'corvin', teintes: { Hair: '#5c5c62', Beard: '#6a6a70', Eyebrows: '#5c5c62' }, gros: 1.12, buste: () => [cape('#4a0c12')], arme: 'hallebarde' },
   musicien: { habit: '#d8d2c4', gilet: '#3a1c40', bas: '#1c1420', tete: () => [bille('#cfc8ba', 0.14, 0, T + 0.045, -0.03, 1.02, 0.98, 1)], arme: 'violon' },
 };
 const BAL = [['#7c1020', '#e0b050'], ['#1c2c66', '#e4e0d4'], ['#1d5040', '#d0a030'], ['#4a1a5c', '#c02848'], ['#8a6a20', '#201820'], ['#202028', '#d8d8e0'], ['#8a3a50', '#40a0b0'], ['#38506a', '#d05820']];
 BAL.forEach(([c, m], i) => {
-  ROLES[`dame${i}`] = { corps: 'dame', teintes: { 'Wedding gown': c, 'Wedding gown skirt': c, Hair: [['#ffffff', 1], ['#6a5a50', 1], ['#ffd9a0', 2.1]][i % 3] }, tete: () => loup(m, i % 2 ? m : null) };
+  ROLES[`dame${i}`] = { corps: 'dame', teintes: { 'Wedding gown': c, 'Wedding gown skirt': c, Hair: [['#ffffff', 1], ['#6a5a50', 1], ['#ffd9a0', 2.1]][i % 3] }, tete: () => loup(m, i % 2 ? m : null, -0.009, -0.014), hanches: () => [tour(new THREE.Color(c).multiplyScalar(0.8), [[0.32, 0.18], [0.315, 0.25], [0.28, 0.42], [0.22, 0.6]], 0, 0, 0, 40).scale(1.3, 1, 0.9)] };
   ROLES[`noble${i}`] = { corps: 'noble', teintes: { Overcoat: c, 'Suit trousers': i % 2 ? '#d0c8b4' : '#201c22', 'Suit trousers creases': i % 2 ? '#d0c8b4' : '#201c22' }, tete: () => [...(i % 2 ? tricorne(c) : []), ...loup(m, i % 3 ? null : m)], buste: () => [fraise()] };
 });
 export const COULEURS_BAL = BAL;
 
+/** Lame découpée dans le plan (avant, haut), légèrement épaisse. */
+const fer3 = (pts, c = '#b0b6be') => col(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), { depth: 0.006, bevelThickness: 0.005, bevelSize: 0.006, bevelSegments: 1, steps: 1 }).translate(0, 0, -0.003).rotateY(-Math.PI / 2), c);
 const ARMES = {
   pique: () => [tube('#4a3420', 0.016, 0.016, 2.1, 0, 0.35, 0), col(new THREE.ConeGeometry(0.035, 0.24, 6).translate(0, 1.5, 0), '#aab0b8')],
-  hallebarde: () => [tube('#3a2818', 0.02, 0.02, 2.2, 0, 0.35, 0), col(new THREE.ConeGeometry(0.03, 0.34, 6).translate(0, 1.6, 0), '#c0c6ce'), boite('#b0b6be', 0.02, 0.34, 0.26, 0, 1.24, 0.15), boite('#b0b6be', 0.02, 0.1, 0.18, 0, 1.26, -0.1)],
+  hallebarde: () => [tube('#3a2818', 0.02, 0.02, 2.2, 0, 0.35, 0), col(new THREE.ConeGeometry(0.03, 0.34, 6).translate(0, 1.6, 0), '#c0c6ce'), fer3([[0.01, 1.36], [0.1, 1.34], [0.27, 1.45], [0.31, 1.27], [0.27, 1.07], [0.1, 1.2], [0.01, 1.18]]), fer3([[-0.01, 1.32], [-0.09, 1.3], [-0.21, 1.2], [-0.1, 1.24], [-0.01, 1.22]]), tube('#6a5a30', 0.027, 0.027, 0.07, 0, 1.42, 0, 8)],
   epee: () => [boite('#c0c6ce', 0.045, 0.82, 0.012, 0, 0.5, 0), boite('#8a6a2a', 0.2, 0.03, 0.03, 0, 0.09, 0), tube('#2a1a10', 0.015, 0.015, 0.16, 0, 0, 0, 7)],
   dague: () => [boite('#c0c6ce', 0.03, 0.27, 0.01, 0, 0.2, 0), boite('#4a3a20', 0.1, 0.02, 0.02, 0, 0.06, 0), tube('#2a1a10', 0.013, 0.013, 0.12, 0, 0, 0, 7)],
   arc: () => [col(new THREE.TorusGeometry(0.62, 0.014, 5, 20, 2.1).rotateZ(-1.05).rotateY(-1.57).translate(0, 0, -0.42), '#5a3a1c'), boite('#d8d0c0', 0.004, 1.07, 0.004, 0, 0, -0.11)],
@@ -120,7 +156,7 @@ export function creerFigurants(scene, modele, corpsReels = {}) {
     for (const [zone, n] of zones) { k.set(r[zone]); for (let q = 0; q < n; q++, i++) { const v = 0.86 + 0.14 * Math.sin(i * 12.9); c[i * 3] = k.r * v; c[i * 3 + 1] = k.g * v; c[i * 3 + 2] = k.b * v; } }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const pieces = {};
-    for (const [os, cle] of [['Head', 'tete'], ['Spine2', 'buste'], ['Hips', 'hanches']]) if (r[cle]) { const d = decalage(r.corps, os); pieces[os] = mergeGeometries([r[cle]()].flat()).translate(d.x, d.y, d.z + (os === 'Head' ? 0.045 : 0)); }
+    for (const [os, cle] of [['Head', 'tete'], ['Spine2', 'buste'], ['Hips', 'hanches']]) if (r[cle]) { const d = decalage(r.corps, os); pieces[os] = mergeGeometries([r[cle]()].flat(3)).translate(d.x, d.y, d.z + (os === 'Head' ? 0.045 : 0)); }
     const m = { r, g, pieces };
     moules.set(nom, m);
     return m;

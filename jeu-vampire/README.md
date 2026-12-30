@@ -87,7 +87,7 @@ En chauve-souris, on survole librement les murs, la forêt et la cathédrale.
 
 | Élément | Source | Licence |
 |---|---|---|
-| Comte et chasseurs (visage, vêtements, squelette) | [ara3d](https://www.npmjs.com/package/ara3d), d'après MakeHuman | code MIT, données CC0 |
+| Comte, chasseurs, invités du bal et Maître Corvin (visage, vêtements, squelette) | [ara3d](https://www.npmjs.com/package/ara3d), d'après MakeHuman | code MIT, données CC0 |
 | Animations (marche, course, coup, chute) | ara3d et CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, financée par NSF EIA-0196217) | libres d'usage, revente des mouvements seuls interdite |
 | Cerf, biche, renard, loup | [Quaternius](https://quaternius.com) (Ultimate Animated Animals), via `@netforge/asset-library-files` | CC0 |
 | Mobilier, statues, rats, fougères, rochers, souches | [Poly Haven](https://polyhaven.com) | CC0 |
@@ -97,7 +97,7 @@ En chauve-souris, on survole librement les murs, la forêt et la cathédrale.
 
 L'image de l'écran titre (`assets/images/titre.jpg`) a été générée avec Kling AI.
 
-- `personnages/*.json` : apparence du comte et du chasseur (`npm run persos` pour les reconstruire).
+- `personnages/*.json` : apparence du comte et du chasseur (`npm run persos` pour les reconstruire), de la dame, du noble et de Maître Corvin (`outils/refaire_invites.sh`). Masques, tricornes, jabots, plumes et capes sont taillés par `src/figurants.js`.
 - `outils/telecharger_polyhaven.py <dossier> <noms…>` puis `outils/optimiser.mjs` : ajouter un meuble.
 
 ## Modifier le jeu
