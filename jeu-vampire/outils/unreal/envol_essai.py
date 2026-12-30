@@ -37,7 +37,13 @@ async def essai(lieu, cap, instants):
             if envol.get_editor_property('Joue') and envol.get_editor_property('T') >= t:
                 break
             await asyncio.sleep(0.02)
-        vu[str(t)] = [round(envol.get_editor_property('T'), 2), await photo()]
+        instances = {}
+        for comp in envol.get_components_by_class(unreal.InstancedStaticMeshComponent):
+            x = comp.get_instance_transform(0, True) if comp.get_instance_count() else None
+            x = x[1] if isinstance(x, tuple) else x
+            instances[comp.get_name()] = [comp.get_instance_count(), comp.is_visible(), str(comp.static_mesh and comp.static_mesh.get_name()),
+                                          x and [round(x.translation.x), round(x.translation.y), round(x.translation.z), round(x.scale3d.x, 2)]]
+        vu[str(t)] = [round(envol.get_editor_property('T'), 2), await photo(), instances]
     for _ in range(300):
         if not envol.get_editor_property('Joue'):
             break
@@ -57,8 +63,8 @@ try:
     c.set_editor_property('Heure', 23.0)
     pr.call_method('Passer')
     pr.call_method('Basculer')
-    res['salle'] = await essai(unreal.Vector(0, 100, 100), 0.0, (0.5, 1.5, 2.4, 3.0, 3.7))
-    res['cour'] = await essai(unreal.Vector(2000, -1700, 100), 90.0, (1.5, 3.2))
+    res['salle'] = await essai(unreal.Vector(-420, 160, 100), 0.0, (0.5, 1.9, 3.0, 3.6))  # face à la table et aux fauteuils
+    res['cour'] = await essai(unreal.Vector(2000, -1700, 100), 90.0, (1.9, 3.3))
 except Exception as e:
     res['ERREUR'] = str(e)[:500]
 niveau.editor_request_end_play()

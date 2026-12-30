@@ -38,7 +38,7 @@ essais = [20.0, -20.0, 65.0, -65.0, 120.0, -120.0]
 choix = [mettre('Lacet', '(+ face 20.0)')]
 for a in reversed(essais):
     bout = f'(+ poitrine (* (`KismetMathLibrary.GetForwardVector` (%rot :`Yaw` (+ face {a}))) 340.0))'
-    choix.append(f'''(bind (choc_{int(a + 200)} bloque_{int(a + 200)}) (`KismetSystemLibrary.LineTraceSingle` :`Start` poitrine :`End` {bout} :`TraceChannel` "TraceTypeQuery1" :`bTraceComplex` false :`DrawDebugType` "None"))
+    choix.append(f'''(bind (choc_{int(a + 200)} bloque_{int(a + 200)}) (`KismetSystemLibrary.SphereTraceSingle` :`Start` poitrine :`End` {bout} :`Radius` 38.0 :`TraceChannel` "TraceTypeQuery1" :`bTraceComplex` false :`DrawDebugType` "None"))
 (if (not bloque_{int(a + 200)})
   {mettre("Lacet", f"(+ face {a})")})''')
 
