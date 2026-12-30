@@ -22,17 +22,18 @@ def ecrire(nom_anim, dossier, acteur, os_):
     pistes, ecart = {}, 0.0
     for n in noms:
         ref = P.get_ref_bone_pose(pose, n, unreal.AnimPoseSpaces.LOCAL)
-        rq, rp, s = ref.rotation, ref.translation, ref.scale3d
+        rq, rp = ref.rotation, ref.translation
+        s = ref.scale3d if n != noms[0] else unreal.Vector(1, 1, 1)
         if n not in os_:
             pistes[n] = ([unreal.Vector(rp.x, rp.y, rp.z)] * images, [unreal.Quat(rq.x, rq.y, rq.z, rq.w)] * images, s)
             continue
-        q0, p0 = repos[n]
+        q0 = repos[n][0]
         # la pose de référence doit être celle du glb, converti
         ecart = max(ecart, 1.0 - abs(-q0[0] * rq.x - q0[2] * rq.y - q0[1] * rq.z + q0[3] * rq.w))
         qs = [unreal.Quat(-q[0], -q[2], -q[1], q[3]) for q in os_[n]['q']]
-        if n == noms[0]:  # la racine porte le déplacement
-            ps = [unreal.Vector(rp.x + 100 * s.x * (p[0] - p0[0]), rp.y + 100 * s.x * (p[2] - p0[2]), rp.z + 100 * s.x * (p[1] - p0[1]))
-                  for p in os_[n]['p']]
+        if n == noms[0]:  # la racine porte le déplacement, en vraie grandeur comme les animations du jeu (la pose de
+            # référence, elle, est dans le repère compressé du maillage)
+            ps = [unreal.Vector(100 * p[0], 100 * p[2], 100 * p[1]) for p in os_[n]['p']]
         else:
             ps = [unreal.Vector(rp.x, rp.y, rp.z)]
         pistes[n] = (ps * images if len(ps) == 1 else ps, qs * images if len(qs) == 1 else qs, s)
