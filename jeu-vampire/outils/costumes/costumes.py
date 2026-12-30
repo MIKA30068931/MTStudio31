@@ -502,7 +502,7 @@ def dame(h):
     soie = tissu('Robe', tissus.damas((196, 196, 196), (232, 232, 232), 41, 0.5), couleur=tuple(lin((94, 12, 22)) / lin((205, 205, 205))), rugosite=0.5, tuile=0.3)
     galon = tissu('Robe galon', tissus.broderie((132, 132, 132), (228, 228, 228), 42), couleur=tuple(lin((80, 10, 20)) / lin((170, 170, 170))), rugosite=0.55, tuile=0.09)
     blanc = tissu('Dentelle', tissus.dentelle((205, 188, 166)), rugosite=0.9, tuile=0.12)
-    sombre = tissu('Dentelle sombre', tissus.dentelle((62, 10, 18)), rugosite=0.8, tuile=0.12)
+    sombre = tissu('Dentelle sombre', tissus.dentelle((205, 205, 205)), couleur=tuple(lin((62, 10, 18)) / lin((205, 205, 205))), rugosite=0.8, tuile=0.12)
     soulier = unie('Soulier', (58, 16, 20), 0.35)
     y_col = h.y['Neck'] - 0.15
     # la peau du décolleté, que l'ancienne robe avait fait disparaître
@@ -580,7 +580,7 @@ def dame(h):
 
 def noble(h):
     vert = tissu('Habit', tissus.etoffe((198, 198, 198), 51, 0.07, 0.07), couleur=tuple(lin((38, 74, 48)) / lin((198, 198, 198))), tuile=0.16)
-    galon = tissu('Galon or', tissus.broderie((34, 58, 38), (158, 130, 62), 52), rugosite=0.55, metal=0.25, tuile=0.075)
+    galon = tissu('Galon or', tissus.broderie((34, 38, 32), (158, 130, 62), 52), rugosite=0.55, metal=0.25, tuile=0.075)
     ivoire = tissu('Gilet ivoire', tissus.damas((214, 204, 180), (196, 180, 140), 53, 0.45), rugosite=0.6, tuile=0.14)
     culotte = tissu('Drap creme', tissus.etoffe((206, 198, 180), 54, 0.05, 0.04), tuile=0.14)
     blanc = tissu('Soie blanche', tissus.etoffe((232, 228, 216), 55, 0.04, 0.05), rugosite=0.55, tuile=0.15)
