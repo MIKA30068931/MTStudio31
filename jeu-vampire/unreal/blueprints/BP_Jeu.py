@@ -423,7 +423,7 @@ def tableau(var, vals):
     return mettre(var, '(`|MakeArray` ' + ' '.join(vals) + ')')
 ronde = [(-900, -2400), (-900, -1200), (900, -1200), (900, -2400), (350, -2400), (350, -1200), (-300, -2050), (300, -2050), (300, -1600), (-300, -1600)]
 ev('Initialiser', '\n'.join([
-    tableau('Sceaux', ['false'] * 5), tableau('RatCap', ['0.0'] * 8), tableau('RatT', ['0.1'] * 8), tableau('Eclats', ['0.0'] * 4),
+    mettre('Sang', '100.0'), tableau('Sceaux', ['false'] * 5), tableau('RatCap', ['0.0'] * 8), tableau('RatT', ['0.1'] * 8), tableau('Eclats', ['0.0'] * 4),
     tableau('GCible', ['1'] * 3), tableau('GPause', ['0.0'] * 3), tableau('GCap', ['0.0'] * 3), tableau('GAlerte', ['0.0'] * 3),
     tableau('GMort', ['false'] * 3), tableau('GMarche', ['false'] * 3),
     tableau('Ronde', ['(%d %d 0)' % p for p in ronde]), tableau('RondeDebut', ['0', '2', '6']), tableau('RondeNb', ['2', '4', '4']),

@@ -415,6 +415,7 @@
   (set `self.HudInfo` (`KismetStringLibrary.Concat_StrStr` "Anneaux " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.AnneauxPris`)) "/7   (en chauve-souris, F)")))))
 
 (event `Initialiser`
+(set `self.Sang` 100.0)
 (set `self.Sceaux` (`|MakeArray` false false false false false))
 (set `self.RatCap` (`|MakeArray` 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0))
 (set `self.RatT` (`|MakeArray` 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1))
