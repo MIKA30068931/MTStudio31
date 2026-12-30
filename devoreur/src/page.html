@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Gloup, le dévoreur d'univers</title>
+<meta name="claude:search" content="Jeu 3D en français où Gloup, une boule de poils verte, avale plus petit que lui pour grossir : vampires, meubles, château, ville, pays, planètes, étoiles puis l'univers. Sept niveaux, clavier, souris ou doigt.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#07050f;color:#f4eefc;font:16px/1.4 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0);padding:10px 14px;display:flex;gap:10px;justify-content:space-between;pointer-events:none;text-shadow:0 1px 4px #000}
+#hud b{display:block;font-size:20px}
+#hud small{opacity:.75}
+#barre{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));height:12px;border-radius:9px;background:#0008;overflow:hidden;pointer-events:none}
+#jauge{height:100%;width:0;background:linear-gradient(90deg,#4cf0a0,#e8ff6a)}
+#msg{position:fixed;left:0;right:0;top:22%;text-align:center;font-weight:800;font-size:22px;padding:0 20px;pointer-events:none;text-shadow:0 2px 8px #000;transition:opacity .4s}
+#ecran{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;background:#07050fd9}
+#ecran[hidden]{display:none}
+#ecran h1{font-size:clamp(30px,8vw,54px);color:#6dffb0;line-height:1.05}
+#ecran p{max-width:34em}
+button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radius:40px;background:#6dffb0;color:#0b1a12;cursor:pointer}
+#manche{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #fff6;pointer-events:none;display:none}
+#manche i{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:#fff8}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div><small id="niveau">Niveau 1/7</small><b id="lieu">La crypte</b><small id="cible"></small></div>
+  <div style="text-align:right"><small>Ta taille</small><b id="taille">1 m</b><small id="score">0 avalés</small></div>
+</div>
+<div id="msg"></div>
+<div id="barre"><div id="jauge"></div></div>
+<div id="manche"><i></i></div>
+<div id="ecran">
+  <h1 id="titre">Gloup, le dévoreur<br>d'univers</h1>
+  <p id="texte">Tu te réveilles dans un château de vampires avec une faim terrible. Avale plus petit que toi pour grossir : les vampires, les meubles, le château, la ville… jusqu'à l'univers entier.</p>
+  <p><small>Flèches, ZQSD ou souris maintenue. Sur téléphone : glisse le doigt. Évite les gros ennemis rouges.</small></p>
+  <button id="jouer">Jouer</button>
+</div>
+<script>/*JEU*/</script>
+</body>
+</html>

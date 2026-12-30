@@ -1,0 +1,9 @@
+{
+  "name": "devoreur",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/jeu.test.mjs"
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "three": "^0.180.0" }
+}
