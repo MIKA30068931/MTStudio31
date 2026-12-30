@@ -63,6 +63,20 @@ for nom, val in (('Camera', cam), ('Morceau', son), ('Geste', geste), ('Siege', 
                  ('PlacesFin', V((2505, 418, 746), (2792, 346, 682), (2794, 452, 700), (2260, 565, 830))),
                  ('Vises', V((2800, 520, 690), (2758, 515, 645), (2718, 520, 674), (2800, 515, 700)))):
     orgue.set_editor_property(nom, val)
+# une lueur de chandelles sur les claviers
+for a in sub.get_all_level_actors():
+    if a.get_actor_label() == 'Lumiere_orgue':
+        sub.destroy_actor(a)
+lueur = sub.spawn_actor_from_class(unreal.PointLight, unreal.Vector(2670, 440, 790), unreal.Rotator(0, 0, 0))
+lueur.set_actor_label('Lumiere_orgue')
+lueur.set_folder_path('Jeu')
+lampe = lueur.get_component_by_class(unreal.PointLightComponent)
+lampe.set_mobility(unreal.ComponentMobility.MOVABLE)
+lampe.set_intensity_units(unreal.LightUnits.CANDELAS)
+lampe.set_intensity(5.0)
+lampe.set_light_color(unreal.LinearColor(1.0, 0.66, 0.36, 1.0))
+lampe.set_attenuation_radius(450.0)
+lampe.set_cast_shadows(False)
 niveau.save_current_level()
 res['orgue'] = {'duree': duree, 'instants': len(orgue.get_editor_property('Instants'))}
 res

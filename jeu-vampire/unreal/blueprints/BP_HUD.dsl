@@ -6,7 +6,7 @@
   (if (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` jeu)
     (`HUD.DrawRect` :`RectColor` (struct :`A` 1.0) :`ScreenX` 0.0 :`ScreenY` 0.0 :`ScreenW` larg :`ScreenH` (* 0.11 haut))
     (`HUD.DrawRect` :`RectColor` (struct :`A` 1.0) :`ScreenX` 0.0 :`ScreenY` (* 0.89 haut) :`ScreenW` larg :`ScreenH` (* 0.11 haut))
-    (`HUD.DrawRect` :`RectColor` (struct :`R` 0.28 :`G` 0.0 :`B` 0.01 :`A` 1.0) :`ScreenX` (* 0.04 larg) :`ScreenY` (- (* 0.89 haut) 136.0) :`ScreenW` 4.0 :`ScreenH` 116.0)
+    (`HUD.DrawRect` :`RectColor` (`KismetMathLibrary.MakeColor` 0.28 0.0 0.01 (`KismetMathLibrary.SelectFloat` 0.0 1.0 (`KismetStringLibrary.EqualEqual_StrStr` (`/Game/Glencairn/Jeu/BP_Jeu.CarteNom` jeu) ""))) :`ScreenX` (* 0.04 larg) :`ScreenY` (- (* 0.89 haut) 136.0) :`ScreenW` 4.0 :`ScreenH` 116.0)
     (`HUD.DrawText` :`Text` (`/Game/Glencairn/Jeu/BP_Jeu.CarteNom` jeu) :`TextColor` (struct :`R` 1.0 :`G` 0.93 :`B` 0.82 :`A` 1.0) :`ScreenX` (+ (* 0.04 larg) 18.0) :`ScreenY` (- (* 0.89 haut) 140.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 2.8)
     (`HUD.DrawText` :`Text` (`/Game/Glencairn/Jeu/BP_Jeu.CarteSous` jeu) :`TextColor` (struct :`R` 0.95 :`G` 0.72 :`B` 0.35 :`A` 1.0) :`ScreenX` (+ (* 0.04 larg) 18.0) :`ScreenY` (- (* 0.89 haut) 86.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 1.5)
     (`HUD.DrawText` :`Text` (`/Game/Glencairn/Jeu/BP_Jeu.CarteTexte` jeu) :`TextColor` (struct :`R` 0.88 :`G` 0.88 :`B` 0.9 :`A` 1.0) :`ScreenX` (+ (* 0.04 larg) 18.0) :`ScreenY` (- (* 0.89 haut) 50.0) :`Font` "/Engine/EngineFonts/Roboto.Roboto" :`Scale` 1.15)
