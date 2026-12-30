@@ -48,7 +48,7 @@
 (bind but (`|GetArrayItem` (`self.Arrets`) (`self.Piece`)))
 (bind reste (`KismetMathLibrary.Vector_Distance2D` p but))
 (if (> reste 8.0)
-  (`Pawn.AddMovementInput` :`self` (`self.Joueur`) (`KismetMathLibrary.MakeVector` (/ (- (.x but) (.x p)) reste) (/ (- (.y but) (.y p)) reste) 0.0) 1.0))
+  (`Pawn.AddMovementInput` (`KismetMathLibrary.MakeVector` (/ (- (.x but) (.x p)) reste) (/ (- (.y but) (.y p)) reste) 0.0) 1.0 :`self` (`self.Joueur`)))
 (`self.Cadrer`)
 (if (> (`self.T`) 6.5)
   (`self.Finir`)))

@@ -68,7 +68,7 @@ ev('Jouer', f'''{mettre("T", "(+ $T dt)")}
 (bind but $Arrets[$Piece])
 (bind reste (%d2 p but))
 (if (> reste 8.0)
-  (`Pawn.AddMovementInput` :`self` $Joueur (%vec (/ (- (.x but) (.x p)) reste) (/ (- (.y but) (.y p)) reste) 0.0) 1.0))
+  (`Pawn.AddMovementInput` $Joueur (%vec (/ (- (.x but) (.x p)) reste) (/ (- (.y but) (.y p)) reste) 0.0) 1.0))
 (`self.Cadrer`)
 (if (> $T {DUREE})
   (`self.Finir`))''', '(dt :type Float)')
