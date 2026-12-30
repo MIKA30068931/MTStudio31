@@ -1,6 +1,17 @@
-(event `Lancer`
+(event `LancerCoucher`
 (if (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)))
   (set `self.Joue` true)
+  (set `self.Soir` true)
+  (set `self.T` 0.0)
+  (set `/Game/Glencairn/Jeu/BP_Jeu.Film` (`self.Maitre`) true)
+  (set `/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`) true)
+  (set `/Game/Glencairn/Jeu/BP_Jeu.Voile` (`self.Maitre`) 0.0)
+  (`MediaPlayer.OpenSource` :`self` (`self.Lecteur`) :`MediaSource` (`self.SourceCoucher`))))
+
+(event `LancerReveil`
+(if (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)))
+  (set `self.Joue` true)
+  (set `self.Soir` false)
   (set `self.T` 0.0)
   (set `/Game/Glencairn/Jeu/BP_Jeu.Film` (`self.Maitre`) true)
   (set `/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`) true)
@@ -17,11 +28,14 @@
   (`MediaPlayer.Close` :`self` (`self.Lecteur`))
   (set `/Game/Glencairn/Jeu/BP_Jeu.Film` (`self.Maitre`) false)
   (set `/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`) false)
-  (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` (`Character.CharacterMovement` (`self.Joueur`)))
-  (`Controller.SetControlRotation` (`KismetMathLibrary.MakeRotator` :`Pitch` -5.0 :`Yaw` -90.0) :`self` (`self.PC`))
-  (`Actor.EnableInput` :`PlayerController` (`self.PC`) :`self` (`self.Joueur`))
-  (`PlayerCameraManager.StartCameraFade` 1.0 0.0 1.5 (struct :`A` 1.0) false false :`self` (`GameplayStatics.GetPlayerCameraManager` 0))
-  (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "La nuit tombe. Le Comte s’éveille." 5.0 :`self` (`self.Maitre`))))
+  (if (`self.Soir`)
+    (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "Le Comte dormira jusqu’à la nuit…" 4.5 :`self` (`self.Maitre`))
+    (else
+      (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` (`Character.CharacterMovement` (`self.Joueur`)))
+      (`Controller.SetControlRotation` (`KismetMathLibrary.MakeRotator` :`Pitch` -5.0 :`Yaw` -90.0) :`self` (`self.PC`))
+      (`Actor.EnableInput` :`PlayerController` (`self.PC`) :`self` (`self.Joueur`))
+      (`PlayerCameraManager.StartCameraFade` 1.0 0.0 1.5 (struct :`A` 1.0) false false :`self` (`GameplayStatics.GetPlayerCameraManager` 0))
+      (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "La nuit tombe. Le Comte s’éveille." 5.0 :`self` (`self.Maitre`))))))
 
 (event `Suivre` (params (dt :type Float))
 (set `self.T` (+ (`self.T`) dt))
@@ -29,15 +43,16 @@
   (`self.Finir`)))
 
 (event `Guetter` (params (dt :type Float))
-(if (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))
-  (set `self.Dormait` true))
+(if (and (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`)) (not (`self.Dormait`)))
+  (set `self.Dormait` true)
+  (`self.LancerCoucher`))
 (if (> (`self.Debut`) 0.0)
   (set `self.Debut` (- (`self.Debut`) dt))
   (if (<= (`self.Debut`) 0.0)
-    (`self.Lancer`))
+    (`self.LancerReveil`))
   (elif (and (`self.Dormait`) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))))
     (set `self.Dormait` false)
-    (`self.Lancer`))))
+    (`self.LancerReveil`))))
 
 (event `Passer`
 (if (and (`self.Joue`) (> (`self.T`) 0.6))

@@ -1,5 +1,5 @@
-# Le réveil du Comte : la vidéo du cercueil, au début de la partie et après chaque sommeil. python3 BP_Reveil.py > BP_Reveil.dsl
-# La vidéo n'est pas dans le dépôt : elle se pose dans le projet, Content/Movies/reveil.mp4 (outils/unreal/reveil_creer.py).
+# Le coucher et le réveil du Comte en vidéo : au début de la partie (réveil), puis à chaque sommeil. python3 BP_Reveil.py > BP_Reveil.dsl
+# Les vidéos ne sont pas dans le dépôt : elles se posent dans le projet, Content/Movies/reveil.mp4 et coucher.mp4 (outils/unreal/reveil_creer.py).
 from commun import E, nommer_cibles
 
 JEU = '/Game/Glencairn/Jeu/BP_Jeu'
@@ -16,13 +16,22 @@ def poser(v, val):
 MOUV = '(`Character.CharacterMovement` $Joueur)'
 DORT = f'(`{CIEL}.Dort` $Ciel)'
 
-# à la toute première image, le Comte est placé devant son cercueil, comme à la fin de la vidéo
-ev('Lancer', f'''(if (not {lire("Presentation")})
-  {mettre("Joue", "true")}
+def cinema(soir):
+    return f'''{mettre("Joue", "true")}
+  {mettre("Soir", "true" if soir else "false")}
   {mettre("T", "0.0")}
   {poser("Film", "true")}
   {poser("Presentation", "true")}
-  {poser("Voile", "0.0")}
+  {poser("Voile", "0.0")}'''
+
+# le coucher : BP_Ciel a déjà allongé le Comte ; son sommeil attend la fin de la vidéo (il ne compte pas pendant une cinématique)
+ev('LancerCoucher', f'''(if (not {lire("Presentation")})
+  {cinema(True)}
+  (`MediaPlayer.OpenSource` :`self` $Lecteur :`MediaSource` $SourceCoucher))''')
+
+# le réveil : le Comte est placé devant son cercueil, comme à la fin de la vidéo
+ev('LancerReveil', f'''(if (not {lire("Presentation")})
+  {cinema(False)}
   (`Actor.DisableInput` :`PlayerController` $PC :`self` $Joueur)
   (`MovementComponent.StopMovementImmediately` :`self` {MOUV})
   (`CharacterMovementComponent.DisableMovement` :`self` {MOUV})
@@ -34,26 +43,30 @@ ev('Finir', f'''(if $Joue
   (`MediaPlayer.Close` :`self` $Lecteur)
   {poser("Film", "false")}
   {poser("Presentation", "false")}
-  (`CharacterMovementComponent.SetMovementMode` {MOUV} "MOVE_Walking")
-  (`Controller.SetControlRotation` (%rot :`Pitch` -5.0 :`Yaw` -90.0) :`self` $PC)
-  (`Actor.EnableInput` :`PlayerController` $PC :`self` $Joueur)
-  (`PlayerCameraManager.StartCameraFade` 1.0 0.0 1.5 (struct :`A` 1.0) false false :`self` (`GameplayStatics.GetPlayerCameraManager` 0))
-  (`{JEU}.Dire` $Maitre "La nuit tombe. Le Comte s’éveille." 5.0))''')
+  (if $Soir
+    (`{JEU}.Dire` $Maitre "Le Comte dormira jusqu’à la nuit…" 4.5)
+    (else
+      (`CharacterMovementComponent.SetMovementMode` {MOUV} "MOVE_Walking")
+      (`Controller.SetControlRotation` (%rot :`Pitch` -5.0 :`Yaw` -90.0) :`self` $PC)
+      (`Actor.EnableInput` :`PlayerController` $PC :`self` $Joueur)
+      (`PlayerCameraManager.StartCameraFade` 1.0 0.0 1.5 (struct :`A` 1.0) false false :`self` (`GameplayStatics.GetPlayerCameraManager` 0))
+      (`{JEU}.Dire` $Maitre "La nuit tombe. Le Comte s’éveille." 5.0))))''')
 
 # la fin de la vidéo ; si le fichier manque, on rend la main au bout de deux secondes et demie
 ev('Suivre', f'''{mettre("T", "(+ $T dt)")}
 (if (or (and (> $T 2.5) (not (`MediaPlayer.IsPlaying` :`self` $Lecteur))) (> $T 15.0))
   (`self.Finir`))''', '(dt :type Float)')
 
-ev('Guetter', f'''(if {DORT}
-  {mettre("Dormait", "true")})
+ev('Guetter', f'''(if (and {DORT} (not $Dormait))
+  {mettre("Dormait", "true")}
+  (`self.LancerCoucher`))
 (if (> $Debut 0.0)
   {mettre("Debut", "(- $Debut dt)")}
   (if (<= $Debut 0.0)
-    (`self.Lancer`))
+    (`self.LancerReveil`))
   (elif (and $Dormait (not {DORT}))
     {mettre("Dormait", "false")}
-    (`self.Lancer`)))''', '(dt :type Float)')
+    (`self.LancerReveil`)))''', '(dt :type Float)')
 
 ev('Passer', '''(if (and $Joue (> $T 0.6))
   (`self.Finir`))''')
