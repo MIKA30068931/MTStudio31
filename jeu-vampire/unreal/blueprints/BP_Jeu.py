@@ -6,7 +6,15 @@ def q(n):
 
 def E(s):
     # raccourcis : $X = variable du Blueprint ; @T[i] = élément de tableau ; {pos a} = position d'un acteur
-    s = re.sub(r'\$(\w+)\[([^\[\]]*(?:\[[^\[\]]*\])?[^\[\]]*)\]', lambda m: f'(`|GetArrayItem` (`self.{m.group(1)}`) {E(m.group(2))})', s)
+    while True:
+        m = re.search(r'\$(\w+)\[', s)
+        if not m:
+            break
+        prof, j = 1, m.end()
+        while prof:
+            prof += {'[': 1, ']': -1}.get(s[j], 0)
+            j += 1
+        s = s[:m.start()] + f'(`|GetArrayItem` (`self.{m.group(1)}`) {E(s[m.end():j - 1])})' + s[j:]
     s = re.sub(r'\$(\w+)', r'(`self.\1`)', s)
     for court, long in (('%set', '`KismetArrayLibrary.Array_Set`'), ('%add', '`KismetArrayLibrary.Array_Add`'), ('%len', '`KismetArrayLibrary.Array_Length`'),
                         ('%clear', '`KismetArrayLibrary.Array_Clear`'), ('%pos', '`Actor.K2_GetActorLocation`'), ('%goto', '`Actor.K2_SetActorLocation`'),

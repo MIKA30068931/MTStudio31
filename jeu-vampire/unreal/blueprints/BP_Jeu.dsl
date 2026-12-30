@@ -238,7 +238,7 @@
 (if (not (`|GetArrayItem` (`self.GMort`) g))
   (bind perso (`|GetArrayItem` (`self.Gardes`) g))
   (bind p (`Actor.K2_GetActorLocation` :`self` perso))
-  (bind cible (`self.Ronde`)[(+ (`|GetArrayItem` (`self.RondeDebut`) g) (`|GetArrayItem` (`self.GCible`) g))])
+  (bind cible (`|GetArrayItem` (`self.Ronde`) (+ (`|GetArrayItem` (`self.RondeDebut`) g) (`|GetArrayItem` (`self.GCible`) g))))
   (bind d (`KismetMathLibrary.Vector_Distance2D` p cible))
   (bind vise (`KismetMathLibrary.DegAtan2` (- (.y cible) (.y p)) (- (.x cible) (.x p))))
   (bind ecart (`KismetMathLibrary.NormalizeAxis` (- vise (`|GetArrayItem` (`self.GCap`) g))))
