@@ -73,10 +73,10 @@ ev('MajAstre', f'''(bind lever $Levers[$Saison])
 (bind elev (+ 4.0 (* arc (select `bool` jour :`false` 40.0 :`true` $Hauteurs[$Saison]))))
 (%tourner $Astre (%rot :`Pitch` (- 0.0 elev) :`Yaw` (- (* t 180.0) 150.0)))
 (bind blanc (%clamp (* arc 2.0) 0.0 1.0))
-(`LightComponent.SetIntensity` (select `bool` jour :`false` (* 3.2 (%clamp (* arc 5.0) 0.2 1.0)) :`true` (* 6.5 force ciel)) :`self` $AstreC)
+(`LightComponent.SetIntensity` (select `bool` jour :`false` (* 4.8 (%clamp (* arc 5.0) 0.3 1.0)) :`true` (* 6.5 force ciel)) :`self` $AstreC)
 (bind teinte (select `bool` jour :`false` (`KismetMathLibrary.MakeColor` 0.45 0.58 1.0 1.0) :`true` (`KismetMathLibrary.MakeColor` 1.0 (+ 0.55 (* 0.4 blanc)) (+ 0.28 (* 0.6 blanc)) 1.0)))
 (`LightComponent.SetLightColor` teinte :`self` $AstreC)
-(`SkyLightComponent.SetIntensity` (select `bool` jour :`false` 2.6 :`true` (- 2.6 (* 1.6 force))) :`self` $AmbianceC)
+(`SkyLightComponent.SetIntensity` (select `bool` jour :`false` 3.8 :`true` (- 3.8 (* 2.8 force))) :`self` $AmbianceC)
 (bind brouillard (select `bool` (== $Meteo 1) :`false` (select `bool` (== $Meteo 0) :`false` 0.035 :`true` 0.012) :`true` 0.07))
 (`ExponentialHeightFogComponent.SetFogDensity` brouillard :`self` $BrumeC)''')
 
@@ -126,9 +126,9 @@ ev('MajSoleil', f'''(if $Dort
     {mettre("Soleil", "(+ $Soleil dt)")}
     (if $Dehors
       {poser("Sang", f"(- {lire('Sang')} (* 9.0 dt))")}
-      {poser("Voile", "0.15")}
+      {poser("Voile", "0.07")}
       {dire('"Le soleil vous consume ! Mettez-vous à l’abri !"', 0.5)})
-    (if (or (> $Soleil 90.0) (< {lire("Sang")} 8.0))
+    (if (or (> $Soleil 45.0) (< {lire("Sang")} 8.0))
       (`self.Coucher`))
     (else
       {mettre("JourVu", "false")}
@@ -161,14 +161,14 @@ entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   {mettre("Jour", "1")}
   (`self.TirerMeteo`)
   (for i (range 450)
-    (bind x (%hasard -1300.0 1300.0))
-    (bind y (%hasard -1300.0 1300.0))
+    (bind x (%hasard -900.0 900.0))
+    (bind y (%hasard -900.0 900.0))
     (bind z (%hasard 0.0 900.0))
     (bind tour (%hasard 0.0 180.0))
-    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec x y z) (%rot :`Pitch` 90.0 :`Yaw` tour) (0.4 0.007 1.0)) false :`self` $Pluie)
-    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec x y (+ z 900.0)) (%rot :`Pitch` 90.0 :`Yaw` tour) (0.4 0.007 1.0)) false :`self` $Pluie)
-    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec y x z) (%rot :`Pitch` 60.0 :`Yaw` (* tour 2.0)) (0.025 0.025 1.0)) false :`self` $Flocons)
-    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec y x (+ z 900.0)) (%rot :`Pitch` 60.0 :`Yaw` (* tour 2.0)) (0.025 0.025 1.0)) false :`self` $Flocons)))'''))
+    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec x y z) (%rot :`Pitch` 90.0 :`Yaw` tour) (0.45 0.012 1.0)) false :`self` $Pluie)
+    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec x y (+ z 900.0)) (%rot :`Pitch` 90.0 :`Yaw` tour) (0.45 0.012 1.0)) false :`self` $Pluie)
+    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec y x z) (%rot :`Pitch` 60.0 :`Yaw` (* tour 2.0)) (0.04 0.04 1.0)) false :`self` $Flocons)
+    (`InstancedStaticMeshComponent.AddInstance` (`KismetMathLibrary.MakeTransform` (%vec y x (+ z 900.0)) (%rot :`Pitch` 60.0 :`Yaw` (* tour 2.0)) (0.04 0.04 1.0)) false :`self` $Flocons)))'''))
 entrees.append(E('''(event `self.ReceiveTick` (params (DeltaSeconds))
   (if (and (`KismetSystemLibrary.IsValid` $Joueur) (`KismetSystemLibrary.IsValid` $Maitre))
     (`self.AvancerTemps` DeltaSeconds)
