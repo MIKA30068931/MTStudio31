@@ -16,6 +16,15 @@ for (const f of fichiers) {
     const jpg = await image.jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer();
     if (jpg.length < t.getImage().byteLength) t.setImage(jpg).setMimeType('image/jpeg');
   }
+  // Unreal n'a qu'un jeu de couleurs par maillage : les parties qui n'en ont pas deviendraient rouges.
+  for (const maille of doc.getRoot().listMeshes()) {
+    const parts = maille.listPrimitives();
+    if (!parts.some((p) => p.getAttribute('COLOR_0'))) continue;
+    for (const p of parts.filter((q) => !q.getAttribute('COLOR_0'))) {
+      const blanc = new Float32Array(p.getAttribute('POSITION').getCount() * 3).fill(1);
+      p.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(blanc).setBuffer(doc.getRoot().listBuffers()[0]));
+    }
+  }
   await io.write(chemin, doc);
   apres += statSync(chemin).size;
 }
