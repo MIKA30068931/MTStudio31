@@ -10,4 +10,5 @@ Refaire l'export, depuis `jeu-vampire/` :
 node outils/unreal/convertir.mjs
 node outils/unreal/banc.mjs /tmp/banc && node outils/unreal/exporter.cjs /tmp/banc
 node outils/unreal/alleger.mjs
+node outils/unreal/foret.cjs /tmp/banc   # forêt, village, camp, pont, animaux
 ```
