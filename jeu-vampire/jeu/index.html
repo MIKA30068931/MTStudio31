@@ -163,7 +163,7 @@
 (() => {
   self.__P = {};
   self.__O = (cle) => { const t = atob(self.__P[cle]), o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); return o; };
-  const fichiers = [["paquets/images.8a7d2a91.js",1188526],["paquets/sons.02dc5728.js",1999974],["paquets/foret.e2b2b107.js",2127362],["paquets/chateau.a8c23ad7.js",3009943],["paquets/objets.063c474e.js",4380987],["paquets/persos.63aa103b.js",5021658],["jeu.5bb50566.js",1064229]], total = fichiers.reduce((s, f) => s + f[1], 0);
+  const fichiers = [["paquets/images.8a7d2a91.js",1188526],["paquets/sons.02dc5728.js",1999974],["paquets/foret.e2b2b107.js",2127362],["paquets/chateau.a8c23ad7.js",3009943],["paquets/objets.063c474e.js",4380987],["paquets/persos.63aa103b.js",5021658],["jeu.b9988c4e.js",1073378]], total = fichiers.reduce((s, f) => s + f[1], 0);
   const bouton = document.getElementById('jouer');
   let recu = 0, manque = false;
   for (const [chemin, taille] of fichiers) {

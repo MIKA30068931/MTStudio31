@@ -16,6 +16,7 @@ import taille from '../assets/textures/taille.jpg';
 import tailleN from '../assets/textures/taille_normal.jpg';
 import bois from '../assets/textures/bois.jpg';
 import boisN from '../assets/textures/bois_normal.jpg';
+import { texturesArdoise } from './toitures.js';
 import { ETAGE } from './etages.js';
 
 const PARVIS = 200; // le parvis de l'écran titre est loin au sud du château
@@ -79,7 +80,7 @@ const vitres = () => (verres ||= {
 // teinte et échelle (en mètres) de chaque matière
 const MATIERES = {
   pierre: ['mur', 2.6, 0xaaa4ae], facade: ['mur', 3, 0x8a7ca6], facade_taille: ['taille', 2.2, 0x8c7e9c],
-  ardoise: ['mur', 2, 0x45406a], taille0: ['taille', 2.4, 0xbab2b4], taille1: ['taille', 2.4, 0xcfc4bc],
+  ardoise: ['tuile', 3.2, 0xb4b2cc], taille0: ['taille', 2.4, 0xbab2b4], taille1: ['taille', 2.4, 0xcfc4bc],
   taille2: ['taille', 2.4, 0xa9a7b4], dalle0: ['sol', 3], dalle1: ['sol', 3], dalle2: ['sol', 3],
   bois: ['bois', 3], bois_fonce: ['bois', 3], verre_rouge: ['verre', 1.1], verre_vitrail: ['verre', 1.1],
   // relief seul, la couleur reste celle du modèle
@@ -99,17 +100,22 @@ export function texturer(o) {
   if (!matiere) return;
   const [type, echelle, teinte] = matiere;
   if (type !== 'verre') o.receiveShadow = true;
-  if (type === 'mur' || type === 'taille') o.castShadow = true;
+  if (type === 'mur' || type === 'taille' || type === 'tuile') o.castShadow = true;
   // coordonnées de texture par projection sur la face dominante
   const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
   o.updateWorldMatrix(true, false);
   const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), rang = new THREE.Vector3(), chute = new THREE.Vector3();
   for (let i = 0; i < p.count; i += 3) {
     a.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
     b.fromBufferAttribute(p, i + 1).applyMatrix4(o.matrixWorld);
     c.fromBufferAttribute(p, i + 2).applyMatrix4(o.matrixWorld);
     n.subVectors(c, b).cross(a.clone().sub(b));
+    if (type === 'tuile') { // les rangs suivent l'égout, quelle que soit l'orientation du pan
+      n.normalize(); rang.set(n.z, 0, -n.x); if (rang.lengthSq() < 1e-6) rang.set(1, 0, 0); rang.normalize(); chute.crossVectors(n, rang); if (chute.y < 0) chute.negate();
+      [a, b, c].forEach((v, k) => { uv[(i + k) * 2] = v.dot(rang) / echelle; uv[(i + k) * 2 + 1] = v.dot(chute) / echelle; });
+      continue;
+    }
     const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
     [a, b, c].forEach((v, k) => {
       uv[(i + k) * 2] = (ax > ay && ax > az ? v.z : v.x) / echelle;
@@ -131,10 +137,10 @@ export function texturer(o) {
   } else if (['toile', 'velours', 'poil', 'metal'].includes(type)) {
     m.normalMap = motif(type);
   } else {
-    [m.map, m.normalMap] = textures()[type];
+    [m.map, m.normalMap] = type === 'tuile' ? texturesArdoise() : textures()[type];
     m.normalScale.set(1.5, 1.5);
     if (teinte) m.color.set(teinte); else m.color.multiplyScalar(1.8);
-    m.roughness = 0.9;
+    m.roughness = type === 'tuile' ? 0.6 : 0.9;
   }
   m.needsUpdate = true;
 }

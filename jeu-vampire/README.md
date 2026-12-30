@@ -114,6 +114,7 @@ L'image de l'écran titre (`assets/images/titre.jpg`) a été générée avec Kl
 - `outils/essais/` : un robot joue chaque défi. `node outils/essais/jouer.cjs n=3 regime bal`, `node outils/essais/echecs.cjs echecs` et `… menus` (Playwright requis).
 - `src/jeu.js` : règles, sceaux, commandes. `src/page.html` : interface.
 - `src/foret.js` : relief, arbres, sentiers, cimetière. `src/faune.js` : comportement des animaux.
+- `src/toitures.js` : ardoises, plomb, lucarnes, cheminées, faîtage et flèches des tours (tout est dessiné par le code).
 - `src/chasseurs.js` : patrouilles, vision, poursuite et tirs des chasseurs en forêt.
 - `src/sons.js` : bruitages placés dans l'espace, ambiances et musiques. `src/sauvegarde.js` : partie gardée dans le navigateur.
 - `outils/composer_musique.py <échantillons> assets/sons` et `outils/preparer_sons.sh <paquet>/public/sounds assets/sons` : refaire les sons (ffmpeg et numpy requis).

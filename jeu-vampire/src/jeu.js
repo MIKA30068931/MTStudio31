@@ -12,6 +12,7 @@ import { creerForet, solY, horsLimites, eau, surface } from './foret.js';
 import { SALLES, ETAGE, pieceDe, appui, marche, plafond, plein, bloque, vide, posable, creerVisibilite } from './etages.js';
 import { creerDecors } from './decors.js';
 import { creerFigurants } from './figurants.js';
+import { creerToitures } from './toitures.js';
 import { creerLieux } from './lieux.js';
 import { creerDefis } from './defis.js';
 import { creerPresentations } from './presentations.js';
@@ -1057,6 +1058,7 @@ async function demarrer() {
   });
   scene.add(chateau.scene);
   vis.decor(chateau.scene);
+  creerToitures(scene, chateau.scene, vis, texturer);
   chateau.scene.traverse((o) => { if (/^z_dalles/.test(o.parent?.name || o.name) || /^z_dalles/.test(o.name)) o.castShadow = true; }); // les toits arrêtent la lune
   const feuxFixes = {};
   for (const f of niveau.flammes) (feuxFixes[pieceDe(f[0], f[1], f[2]) || 'terrasse'] ||= []).push(f);
