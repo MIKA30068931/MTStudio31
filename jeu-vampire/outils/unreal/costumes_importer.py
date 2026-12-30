@@ -19,7 +19,7 @@ def composants(nom):
 # les anciennes teintes visaient des matières qui n'existent plus
 for nom in ('dame', 'noble'):
     for _, c in composants(nom):
-        c.empty_override_materials()
+        c.set_editor_property('override_materials', [])
 
 DESTINATIONS = {'comte': '/Game/Glencairn/Comte'}
 for nom in ('corvin', 'chasseur', 'dame', 'noble', 'comte'):
