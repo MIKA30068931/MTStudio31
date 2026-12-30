@@ -136,7 +136,7 @@ else:
 def composant(nom, classe, parent=None, **props):
     deja = composants(bp)
     if nom not in deja:
-        racine = next(h for n, (h, o) in deja.items() if isinstance(o, unreal.SceneComponent))
+        racine = deja['DefaultSceneRoot'][0]  # sans parent demandé, tout tient à la racine, jamais à la caméra
         h, raison = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=deja[parent][0] if parent else racine, new_class=classe, blueprint_context=bp))
         assert bfl.get_object(bfl.get_data(h)) is not None, str(raison)
         sds.rename_subobject(h, unreal.Text(nom))
