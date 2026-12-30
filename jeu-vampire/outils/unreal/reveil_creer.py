@@ -9,9 +9,11 @@ def element(nom, classe, dossier=C):
     return unreal.load_asset(chemin) if lib.does_asset_exist(chemin) else outils.create_asset(nom, dossier, classe, None)
 
 source = element('FMS_Reveil', unreal.FileMediaSource)
-source.set_file_path('./Movies/reveil.mp4')
+films_du_jeu = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + 'Movies/'
+# le chemin complet : Unreal le range alors relativement au dossier Content (« ./Movies/… » seul viserait la racine du projet)
+source.set_file_path(films_du_jeu + 'reveil.mp4')
 coucher = element('FMS_Coucher', unreal.FileMediaSource)
-coucher.set_file_path('./Movies/coucher.mp4')
+coucher.set_file_path(films_du_jeu + 'coucher.mp4')
 lecteur = element('MP_Reveil', unreal.MediaPlayer)
 lecteur.set_editor_property('play_on_open', True)
 image = element('MT_Reveil', unreal.MediaTexture)
