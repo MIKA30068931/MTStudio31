@@ -63,8 +63,8 @@ try:
     c.set_editor_property('Heure', 23.0)
     pr.call_method('Passer')
     pr.call_method('Basculer')
-    res['salle'] = await essai(unreal.Vector(-420, 160, 100), 0.0, (0.5, 1.9, 3.0, 3.6))  # face à la table et aux fauteuils
-    res['cour'] = await essai(unreal.Vector(2000, -1700, 100), 90.0, (1.9, 3.3))
+    res['salle'] = await essai(unreal.Vector(-420, 160, 100), 0.0, (1.1, 2.6, 3.1, 3.8))  # face à la table et aux fauteuils
+    res['cour'] = await essai(unreal.Vector(2000, -1700, 100), 90.0, (2.6, 3.4))
 except Exception as e:
     res['ERREUR'] = str(e)[:500]
 niveau.editor_request_end_play()

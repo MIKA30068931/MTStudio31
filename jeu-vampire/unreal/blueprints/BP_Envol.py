@@ -77,8 +77,8 @@ for i, (vitesse, phase, taille) in enumerate(VOLUTES):
     corps.append(f'''(`SceneComponent.K2_SetRelativeRotation` (%rot :`Yaw` (+ {phase} (* $T {vitesse}))) false true :`self` $Ruban{i})
 (`SceneComponent.SetRelativeScale3D` {vec(r, r, plus("0.75", fois("0.25", "force")))} :`self` $Ruban{i})
 (`MaterialInstanceDynamic.SetScalarParameterValue` "Force" force :`self` $Mat{i})''')
-corps.append(f'''(`LightComponent.SetIntensity` (* force 22.0) :`self` $Lueur)
-(bind noir (* {rampe(1.6, 0.9)} (- 1.0 {rampe(3.1, 1.2)})))
+corps.append(f'''(`LightComponent.SetIntensity` (* force 7.0) :`self` $Lueur)
+(bind noir (* {rampe(1.3, 0.9)} (- 1.0 {rampe(3.0, 1.1)})))
 (bind eclate {rampe(2.75, 1.4)})
 (`MaterialInstanceDynamic.SetScalarParameterValue` "Force" (* noir 0.9) :`self` $MatF)
 (for j (range {FUMEES})
@@ -86,7 +86,7 @@ corps.append(f'''(`LightComponent.SetIntensity` (* force 22.0) :`self` $Lueur)
   (bind angle (+ (* n 137.5) (* $T (+ 150.0 (* 70.0 (`KismetMathLibrary.Percent_FloatFloat` (* n 0.237) 1.0))))))
   (bind h (`KismetMathLibrary.Percent_FloatFloat` (+ (* n 0.618) (* $T 0.3)) 1.0))
   (bind rayon (+ (+ 14.0 (* 34.0 (`KismetMathLibrary.Percent_FloatFloat` (* n 0.373) 1.0))) (* eclate 110.0)))
-  (bind gros (* (+ 0.34 (* 0.4 (`KismetMathLibrary.Percent_FloatFloat` (* n 0.731) 1.0))) (+ 0.45 (* 0.75 noir))))
+  (bind gros (* (+ 0.36 (* 0.42 (`KismetMathLibrary.Percent_FloatFloat` (* n 0.731) 1.0))) (+ 0.4 (* 0.85 noir))))
   {instance("Fumee", "j", vec("(* rayon (%cos angle))", "(* rayon (%sin angle))", "(+ 15.0 (* h 185.0))"), "(%rot :`Yaw` angle)", vec("gros", "gros", "(* gros 0.8)"))})
 (if (and (>= $T 2.75) (not $Parti))
   {mettre("Parti", "true")}
@@ -96,13 +96,13 @@ corps.append(f'''(`LightComponent.SetIntensity` (* force 22.0) :`self` $Lueur)
 for k in range(BETES):
     if k == 0:  # la grande : elle monte vers la caméra puis file au-dessus
         x, y, z = '(* 130.0 envol)', '(+ (* -90.0 envol) (* 55.0 (%sin (* envol 260.0))))', '(+ 115.0 (* 235.0 (* envol envol)))'
-        cap, gros = '(- 0.0 (* 45.0 envol))', 2.1
+        cap, gros = '(- 0.0 (* 45.0 envol))', 0.85
     else:
         a = 60.0 * k + 20.0
         ray = f'(+ 20.0 (* {230.0 + 25 * k} envol))'
         x, y = f'(* {ray} (%cos {a}))', f'(* {ray} (%sin {a}))'
         z = f'(+ {85.0 + 18 * k} (+ (* {150.0 + 30 * k} envol) (* 28.0 (%sin (+ (* $T {310.0 + 40 * k}) {a})))))'
-        cap, gros = str(a), 0.75 + 0.08 * k
+        cap, gros = str(a), 0.22 + 0.04 * k
     battement = f'(* 45.0 (%sin (+ (* $T {1000.0 + 55 * k}) {k * 70.0})))'
     taille = f'(select `bool` sorties :`false` 0.0 :`true` (* $Taille {gros}))'
     lieu = vec(x, y, z)
