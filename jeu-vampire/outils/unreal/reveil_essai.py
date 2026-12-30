@@ -10,7 +10,7 @@ for _ in range(300):
 await asyncio.sleep(1.5)
 monde = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
 une = lambda n: unreal.GameplayStatics.get_actor_of_class(monde, unreal.load_asset(f'/Game/Glencairn/Jeu/{n}').generated_class())
-jeu, c = une('BP_Jeu'), une('BP_Ciel')
+jeu, c, pr = une('BP_Jeu'), une('BP_Ciel'), une('BP_Presentations')
 lecteur = unreal.load_asset('/Game/Glencairn/Cine/Reveil/MP_Reveil')
 dossier = unreal.Paths.convert_relative_path_to_full(unreal.Paths.screen_shot_dir())
 res = {}
@@ -38,8 +38,11 @@ async def film(nom):
 
 try:
     await film('debut')
-    c.call_method('Coucher')
-    await asyncio.sleep(1.5)
+    res['presentation_avant'] = jeu.get_editor_property('Presentation')
+    c.call_method('Coucher')  # pendant la présentation de la pièce : la vidéo doit attendre son tour
+    await asyncio.sleep(0.5)
+    pr.call_method('Passer')
+    await asyncio.sleep(1.0)
     await film('coucher')
     c.call_method('Reveil')
     await asyncio.sleep(1.5)

@@ -57,7 +57,8 @@ ev('Suivre', f'''{mettre("T", "(+ $T dt)")}
 (if (or (and (> $T 2.5) (not (`MediaPlayer.IsPlaying` :`self` $Lecteur))) (> $T 15.0))
   (`self.Finir`))''', '(dt :type Float)')
 
-ev('Guetter', f'''(if (and {DORT} (not $Dormait))
+# la vidéo du coucher attend la fin d'une autre cinématique (présentation d'une pièce) au lieu d'être sautée
+ev('Guetter', f'''(if (and {DORT} (and (not $Dormait) (not {lire("Presentation")})))
   {mettre("Dormait", "true")}
   (`self.LancerCoucher`))
 (if (> $Debut 0.0)

@@ -43,7 +43,7 @@
   (`self.Finir`)))
 
 (event `Guetter` (params (dt :type Float))
-(if (and (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`)) (not (`self.Dormait`)))
+(if (and (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`)) (and (not (`self.Dormait`)) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)))))
   (set `self.Dormait` true)
   (`self.LancerCoucher`))
 (if (> (`self.Debut`) 0.0)
