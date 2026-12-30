@@ -475,7 +475,7 @@
 
 (event `Key|E` :consume false (:`Pressed` (if (not (`self.Presentation`)) (`self.Agir`))))
 
-(event `Key|F` :consume false (:`Pressed` (if (not (`self.Presentation`)) (`self.Transformer`))))
+(event `Key|F` :consume false (:`Pressed` (if (not (`self.Presentation`)) (if (and (not (`self.Chauve`)) (>= (`self.Sang`) 10.0)) (set `self.DemandeChauve` true) (else (`self.Transformer`))))))
 
 (event `Key|SpaceBar` :consume false (:`Pressed` (set `self.Monte` true)) (:`Released` (set `self.Monte` false)))
 
