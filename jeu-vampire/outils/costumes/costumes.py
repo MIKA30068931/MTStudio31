@@ -689,6 +689,17 @@ def decouvrir_le_moins(g, j, cible, tris, Q, habit, portee=0.07):
         p['indices'] = g.ajouter(np.array(garde_, np.uint32).reshape(-1), 5125, 'SCALAR', 34963)
 
 
+def blanchir(g, prims):
+    """Des couleurs de sommets blanches partout où il n'y en a pas : sans elles, Unreal garde à la réimportation
+    celles de l'ancien modèle, qui teintent les habits."""
+    for p in prims:
+        if 'COLOR_0' in p['attributes']:
+            continue
+        n = g.j['accessors'][p['attributes']['POSITION']]['count']
+        i = g.ajouter(np.ones((n, 3), np.float32), 5126, 'VEC3')
+        p['attributes']['COLOR_0'] = i
+
+
 def exporter(habit, origine, sortie, garde, nom):
     g = Glb(origine)
     j = g.j
@@ -799,6 +810,7 @@ def exporter(habit, origine, sortie, garde, nom):
             m.setdefault('pbrMetallicRoughness', {}).pop('baseColorTexture', None)
             m['pbrMetallicRoughness']['baseColorFactor'] = [float(v) for v in lin((62, 60, 46))] + [1.0]
             m['pbrMetallicRoughness']['roughnessFactor'] = 0.85
+    blanchir(g, j['meshes'][cible['mesh']]['primitives'])
     g.nettoyer()
     g.ecrire(sortie)
     return triangles
