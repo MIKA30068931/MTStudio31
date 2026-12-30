@@ -3,9 +3,10 @@
 (set `self.TMsg` Duree))
 
 (event `Blesser` (params (N :type Float) (Texte :type String))
+(if (not (`self.Presentation`))
 (set `self.Sang` (- (`self.Sang`) N))
 (set `self.Voile` 0.25)
-(`self.Dire` Texte 3.0))
+(`self.Dire` Texte 3.0)))
 
 (event `Gagner` (params (Id :type Integer))
 (if (not (`|GetArrayItem` (`self.Sceaux`) Id))
@@ -442,7 +443,7 @@
   (`self.Initialiser`)
   (`self.CacherRats`)
   (`self.ResetGardes`)
-  (set `self.HudAide` "E : agir     F : chauve-souris     Espace / C : monter / descendre     T : accélérer le temps     M : saison suivante     Y : heure du PC")
+  (set `self.HudAide` "E : agir     F : chauve-souris     Espace / C : monter / descendre     T : accélérer le temps     M : saison suivante     Y : heure du PC     K : présentations")
   (`self.Dire` "Cinq sceaux vous attendent dans le château. Trouvez la cave, la bibliothèque, la salle des gardes, la chapelle et la cour." 9.0))
 
 (event `self.ReceiveTick` (params (DeltaSeconds))
@@ -455,7 +456,7 @@
     (`self.MajChauve`)
     (`self.MajCave` DeltaSeconds)
     (`self.MajBiblio` DeltaSeconds)
-    (if (not (`|GetArrayItem` (`self.Sceaux`) 2))
+    (if (and (not (`|GetArrayItem` (`self.Sceaux`) 2)) (not (`self.Presentation`)))
       (`self.MajGarde` 0 DeltaSeconds)
       (`self.MajGarde` 1 DeltaSeconds)
       (`self.MajGarde` 2 DeltaSeconds))
@@ -468,13 +469,13 @@
       (`Actor.K2_SetActorLocation` (1400 -1100 100) :`self` (`self.Joueur`)))
     (if (< (.z (`Actor.K2_GetActorLocation` :`self` (`self.Joueur`))) -1500.0)
       (`Actor.K2_SetActorLocation` (0 1500 100) :`self` (`self.Joueur`)))
-    (if (<= (`self.Sang`) 0.0)
+    (if (and (<= (`self.Sang`) 0.0) (not (`self.Presentation`)))
       (`self.Torpeur`))
     (`self.MajHud`)))
 
-(event `Key|E` :consume false (:`Pressed` (`self.Agir`)))
+(event `Key|E` :consume false (:`Pressed` (if (not (`self.Presentation`)) (`self.Agir`))))
 
-(event `Key|F` :consume false (:`Pressed` (`self.Transformer`)))
+(event `Key|F` :consume false (:`Pressed` (if (not (`self.Presentation`)) (`self.Transformer`))))
 
 (event `Key|SpaceBar` :consume false (:`Pressed` (set `self.Monte` true)) (:`Released` (set `self.Monte` false)))
 

@@ -1,0 +1,971 @@
+[
+ {
+  "cle": "crypte",
+  "nom": "La Crypte",
+  "sous": "Un siècle de sommeil s’achève",
+  "texte": "Votre tombeau, vos cierges, et le silence de ceux qui vous ont oublié.",
+  "min": [
+   -640,
+   960,
+   -2000
+  ],
+  "max": [
+   640,
+   2040,
+   490
+  ],
+  "depart": [
+   0,
+   1040,
+   0
+  ],
+  "arret": [
+   0,
+   1300,
+   0
+  ],
+  "cap": 90,
+  "faceA": [
+   150,
+   1490,
+   135
+  ],
+  "faceB": [
+   70,
+   1550,
+   150
+  ],
+  "largeA": [
+   190,
+   1080,
+   250
+  ],
+  "largeB": [
+   115,
+   980,
+   175
+  ],
+  "viseA": [
+   120,
+   1600,
+   100
+  ],
+  "viseB": [
+   75,
+   1600,
+   145
+  ]
+ },
+ {
+  "cle": "hall",
+  "nom": "La Grande Salle",
+  "sous": "Le banquet des damnés",
+  "texte": "Le banquet est servi. Deux escaliers, de part et d’autre, montent au balcon et aux appartements.",
+  "min": [
+   -1140,
+   -840,
+   -2000
+  ],
+  "max": [
+   1140,
+   840,
+   1045
+  ],
+  "depart": [
+   0,
+   920,
+   0
+  ],
+  "arret": [
+   0,
+   660,
+   0
+  ],
+  "cap": -90,
+  "faceA": [
+   190,
+   530,
+   135
+  ],
+  "faceB": [
+   120,
+   510,
+   150
+  ],
+  "largeA": [
+   -860,
+   780,
+   640
+  ],
+  "largeB": [
+   -130,
+   840,
+   210
+  ],
+  "viseA": [
+   200,
+   -300,
+   100
+  ],
+  "viseB": [
+   150,
+   -400,
+   160
+  ]
+ },
+ {
+  "cle": "biblio",
+  "nom": "La Bibliothèque",
+  "sous": "Mille ans de sang et d’encre",
+  "texte": "Le Grimoire maudit attend sur son lutrin.",
+  "min": [
+   -2940,
+   -840,
+   -2000
+  ],
+  "max": [
+   -1260,
+   840,
+   490
+  ],
+  "depart": [
+   -2660,
+   -1,
+   0
+  ],
+  "arret": [
+   -2400,
+   0,
+   0
+  ],
+  "cap": 0,
+  "faceA": [
+   -2210,
+   -150,
+   135
+  ],
+  "faceB": [
+   -2150,
+   -69,
+   150
+  ],
+  "largeA": [
+   -2620,
+   -191,
+   250
+  ],
+  "largeB": [
+   -2720,
+   -116,
+   175
+  ],
+  "viseA": [
+   -2100,
+   -119,
+   100
+  ],
+  "viseB": [
+   -2100,
+   -74,
+   145
+  ]
+ },
+ {
+  "cle": "chapelle",
+  "nom": "La Chapelle",
+  "sous": "La seule lumière qui vous blesse",
+  "texte": "Une relique dort au fond de la nef. L’aube y entre par les vitraux.",
+  "min": [
+   1260,
+   -840,
+   -2000
+  ],
+  "max": [
+   2940,
+   840,
+   490
+  ],
+  "depart": [
+   1309,
+   193,
+   0
+  ],
+  "arret": [
+   1560,
+   260,
+   0
+  ],
+  "cap": 15,
+  "faceA": [
+   1782,
+   164,
+   135
+  ],
+  "faceB": [
+   1820,
+   257,
+   150
+  ],
+  "largeA": [
+   1397,
+   19,
+   250
+  ],
+  "largeB": [
+   1281,
+   66,
+   175
+  ],
+  "viseA": [
+   1881,
+   222,
+   100
+  ],
+  "viseB": [
+   1869,
+   265,
+   145
+  ]
+ },
+ {
+  "cle": "gardes",
+  "nom": "La Salle des Gardes",
+  "sous": "Des hommes qui ne dorment jamais",
+  "texte": "Trois chasseurs montent la garde. Aucun ne regarde derrière lui.",
+  "min": [
+   -1140,
+   -2640,
+   -2000
+  ],
+  "max": [
+   1140,
+   -960,
+   490
+  ],
+  "depart": [
+   0,
+   -940,
+   0
+  ],
+  "arret": [
+   0,
+   -1200,
+   0
+  ],
+  "cap": -90,
+  "faceA": [
+   -150,
+   -1390,
+   135
+  ],
+  "faceB": [
+   -70,
+   -1450,
+   150
+  ],
+  "largeA": [
+   -190,
+   -980,
+   250
+  ],
+  "largeB": [
+   -115,
+   -960,
+   175
+  ],
+  "viseA": [
+   -120,
+   -1500,
+   100
+  ],
+  "viseB": [
+   -75,
+   -1500,
+   145
+  ]
+ },
+ {
+  "cle": "cave",
+  "nom": "La Cave",
+  "sous": "Le garde-manger des mauvais jours",
+  "texte": "Entre les tonneaux, quelque chose court.",
+  "min": [
+   -2940,
+   -2640,
+   -2000
+  ],
+  "max": [
+   -1260,
+   -960,
+   490
+  ],
+  "depart": [
+   -2100,
+   -1040,
+   0
+  ],
+  "arret": [
+   -2100,
+   -1300,
+   0
+  ],
+  "cap": -90,
+  "faceA": [
+   -2250,
+   -1490,
+   135
+  ],
+  "faceB": [
+   -2170,
+   -1550,
+   150
+  ],
+  "largeA": [
+   -2290,
+   -1080,
+   250
+  ],
+  "largeB": [
+   -2215,
+   -980,
+   175
+  ],
+  "viseA": [
+   -2220,
+   -1600,
+   100
+  ],
+  "viseB": [
+   -2175,
+   -1600,
+   145
+  ]
+ },
+ {
+  "cle": "cour",
+  "nom": "La Cour aux Corneilles",
+  "sous": "Au-dessus du gouffre",
+  "texte": "Sept anneaux de brume flottent sur le vide. Il faudra des ailes.",
+  "min": [
+   1260,
+   -2640,
+   -2000
+  ],
+  "max": [
+   2940,
+   -960,
+   620
+  ],
+  "depart": [
+   2100,
+   -820,
+   0
+  ],
+  "arret": [
+   2100,
+   -1080,
+   0
+  ],
+  "cap": -90,
+  "faceA": [
+   1950,
+   -1270,
+   135
+  ],
+  "faceB": [
+   2030,
+   -1330,
+   150
+  ],
+  "largeA": [
+   2020,
+   -740,
+   170
+  ],
+  "largeB": [
+   2040,
+   -820,
+   175
+  ],
+  "viseA": [
+   2100,
+   -1700,
+   130
+  ],
+  "viseB": [
+   2070,
+   -1800,
+   170
+  ]
+ },
+ {
+  "cle": "cuisine",
+  "nom": "Les Cuisines",
+  "sous": "Le festin se prépare",
+  "texte": "On y prépare le banquet. Mieux vaut ne pas soulever les couvercles.",
+  "min": [
+   -1840,
+   960,
+   -2000
+  ],
+  "max": [
+   -760,
+   2040,
+   490
+  ],
+  "depart": [
+   -1727,
+   1173,
+   0
+  ],
+  "arret": [
+   -1500,
+   1300,
+   0
+  ],
+  "cap": 29,
+  "faceA": [
+   -1261,
+   1262,
+   135
+  ],
+  "faceB": [
+   -1248,
+   1362,
+   150
+  ],
+  "largeA": [
+   -1599,
+   1027,
+   250
+  ],
+  "largeB": [
+   -1723,
+   1043,
+   175
+  ],
+  "viseA": [
+   -1180,
+   1342,
+   100
+  ],
+  "viseB": [
+   -1202,
+   1382,
+   145
+  ]
+ },
+ {
+  "cle": "cachots",
+  "nom": "Les Cachots",
+  "sous": "Les invités du Comte",
+  "texte": "Les derniers invités n’ont jamais trouvé la sortie.",
+  "min": [
+   760,
+   960,
+   -2000
+  ],
+  "max": [
+   1840,
+   2040,
+   490
+  ],
+  "depart": [
+   1356,
+   1504,
+   0
+  ],
+  "arret": [
+   1100,
+   1460,
+   0
+  ],
+  "cap": -170,
+  "faceA": [
+   887,
+   1576,
+   135
+  ],
+  "faceB": [
+   842,
+   1486,
+   150
+  ],
+  "largeA": [
+   1285,
+   1685,
+   250
+  ],
+  "largeB": [
+   1396,
+   1628,
+   175
+  ],
+  "viseA": [
+   784,
+   1527,
+   100
+  ],
+  "viseB": [
+   792,
+   1483,
+   145
+  ]
+ },
+ {
+  "cle": "trone",
+  "nom": "La Salle du Trône",
+  "sous": "Ici, l’on s’agenouille",
+  "texte": "Trois trônes : le vôtre, et ceux de vos fiancées.",
+  "min": [
+   -1140,
+   -2640,
+   490
+  ],
+  "max": [
+   1140,
+   -960,
+   1045
+  ],
+  "depart": [
+   0,
+   -1100,
+   540
+  ],
+  "arret": [
+   0,
+   -1360,
+   540
+  ],
+  "cap": -90,
+  "faceA": [
+   -150,
+   -1550,
+   675
+  ],
+  "faceB": [
+   -70,
+   -1610,
+   690
+  ],
+  "largeA": [
+   -190,
+   -1140,
+   790
+  ],
+  "largeB": [
+   -115,
+   -1040,
+   715
+  ],
+  "viseA": [
+   -120,
+   -1660,
+   640
+  ],
+  "viseB": [
+   -75,
+   -1660,
+   685
+  ]
+ },
+ {
+  "cle": "chambre",
+  "nom": "La Chambre du Comte",
+  "sous": "Le repos du maître",
+  "texte": "Un lit pour les visiteurs. Vous, vous dormez dans l’autre.",
+  "min": [
+   -2940,
+   -840,
+   490
+  ],
+  "max": [
+   -1260,
+   90,
+   1045
+  ],
+  "depart": [
+   -1653,
+   -78,
+   540
+  ],
+  "arret": [
+   -1900,
+   -160,
+   540
+  ],
+  "cap": -162,
+  "faceA": [
+   -2128,
+   -78,
+   675
+  ],
+  "faceB": [
+   -2159,
+   -172,
+   690
+  ],
+  "largeA": [
+   -1766,
+   65,
+   790
+  ],
+  "largeB": [
+   -1633,
+   50,
+   715
+  ],
+  "viseA": [
+   -2223,
+   -141,
+   640
+  ],
+  "viseB": [
+   -2208,
+   -183,
+   685
+  ]
+ },
+ {
+  "cle": "bain",
+  "nom": "Le Bain de Sang",
+  "sous": "La jeunesse a un prix",
+  "texte": "Approchez de la vasque et buvez (E).",
+  "min": [
+   -2940,
+   210,
+   490
+  ],
+  "max": [
+   -1260,
+   840,
+   1045
+  ],
+  "depart": [
+   -1680,
+   432,
+   540
+  ],
+  "arret": [
+   -1940,
+   440,
+   540
+  ],
+  "cap": 178,
+  "faceA": [
+   -2126,
+   595,
+   675
+  ],
+  "faceB": [
+   -2188,
+   517,
+   690
+  ],
+  "largeA": [
+   -1715,
+   623,
+   790
+  ],
+  "largeB": [
+   -1617,
+   546,
+   715
+  ],
+  "viseA": [
+   -2236,
+   569,
+   640
+  ],
+  "viseB": [
+   -2238,
+   524,
+   685
+  ]
+ },
+ {
+  "cle": "fiancees",
+  "nom": "La Chambre des Fiancées",
+  "sous": "Elles attendent votre retour",
+  "texte": "Trois cercueils. Deux sont ouverts.",
+  "min": [
+   -2940,
+   -1740,
+   490
+  ],
+  "max": [
+   -1260,
+   -960,
+   1045
+  ],
+  "depart": [
+   -1640,
+   -1300,
+   540
+  ],
+  "arret": [
+   -1900,
+   -1300,
+   540
+  ],
+  "cap": -180,
+  "faceA": [
+   -2090,
+   -1150,
+   675
+  ],
+  "faceB": [
+   -2150,
+   -1230,
+   690
+  ],
+  "largeA": [
+   -1680,
+   -1110,
+   790
+  ],
+  "largeB": [
+   -1580,
+   -1185,
+   715
+  ],
+  "viseA": [
+   -2200,
+   -1180,
+   640
+  ],
+  "viseB": [
+   -2200,
+   -1225,
+   685
+  ]
+ },
+ {
+  "cle": "labo",
+  "nom": "Le Laboratoire",
+  "sous": "Ce que la science n’ose nommer",
+  "texte": "Le cercle est encore tiède.",
+  "min": [
+   -2940,
+   -2640,
+   490
+  ],
+  "max": [
+   -1260,
+   -1860,
+   1045
+  ],
+  "depart": [
+   -1675,
+   -1732,
+   540
+  ],
+  "arret": [
+   -1800,
+   -1960,
+   540
+  ],
+  "cap": -119,
+  "faceA": [
+   -2023,
+   -2055,
+   675
+  ],
+  "faceB": [
+   -1981,
+   -2146,
+   690
+  ],
+  "largeA": [
+   -1855,
+   -1870,
+   790
+  ],
+  "largeB": [
+   -1753,
+   -1870,
+   715
+  ],
+  "viseA": [
+   -2049,
+   -2166,
+   640
+  ],
+  "viseB": [
+   -2010,
+   -2187,
+   685
+  ]
+ },
+ {
+  "cle": "portraits",
+  "nom": "La Galerie des Portraits",
+  "sous": "Cinq siècles vous regardent",
+  "texte": "Cinq siècles d’ancêtres. Curieusement, tous ont le même visage.",
+  "min": [
+   1260,
+   -840,
+   490
+  ],
+  "max": [
+   2940,
+   90,
+   1045
+  ],
+  "depart": [
+   1368,
+   -222,
+   540
+  ],
+  "arret": [
+   1600,
+   -340,
+   540
+  ],
+  "cap": -27,
+  "faceA": [
+   1701,
+   -560,
+   675
+  ],
+  "faceB": [
+   1791,
+   -516,
+   690
+  ],
+  "largeA": [
+   1318,
+   -410,
+   790
+  ],
+  "largeB": [
+   1263,
+   -297,
+   715
+  ],
+  "viseA": [
+   1813,
+   -583,
+   640
+  ],
+  "viseB": [
+   1833,
+   -543,
+   685
+  ]
+ },
+ {
+  "cle": "musique",
+  "nom": "Le Salon de Musique",
+  "sous": "Une note tenue depuis un siècle",
+  "texte": "Le grand orgue n’attend que vos doigts (E).",
+  "min": [
+   1260,
+   210,
+   490
+  ],
+  "max": [
+   2940,
+   840,
+   1045
+  ],
+  "depart": [
+   1940,
+   500,
+   540
+  ],
+  "arret": [
+   2200,
+   500,
+   540
+  ],
+  "cap": 0,
+  "faceA": [
+   2390,
+   350,
+   675
+  ],
+  "faceB": [
+   2450,
+   430,
+   690
+  ],
+  "largeA": [
+   1980,
+   310,
+   790
+  ],
+  "largeB": [
+   1880,
+   385,
+   715
+  ],
+  "viseA": [
+   2500,
+   380,
+   640
+  ],
+  "viseB": [
+   2500,
+   425,
+   685
+  ]
+ },
+ {
+  "cle": "terrasse",
+  "nom": "La Terrasse",
+  "sous": "Votre domaine, sous la lune",
+  "texte": "La forêt s’étend à vos pieds. Envolez-vous (F).",
+  "min": [
+   -1880,
+   960,
+   490
+  ],
+  "max": [
+   1880,
+   2080,
+   900
+  ],
+  "depart": [
+   0,
+   1040,
+   540
+  ],
+  "arret": [
+   0,
+   1300,
+   540
+  ],
+  "cap": 90,
+  "faceA": [
+   150,
+   1490,
+   675
+  ],
+  "faceB": [
+   70,
+   1550,
+   690
+  ],
+  "largeA": [
+   190,
+   1080,
+   790
+  ],
+  "largeB": [
+   115,
+   980,
+   715
+  ],
+  "viseA": [
+   120,
+   1600,
+   640
+  ],
+  "viseB": [
+   75,
+   1600,
+   685
+  ]
+ }
+]

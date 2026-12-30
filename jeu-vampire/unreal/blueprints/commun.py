@@ -36,7 +36,8 @@ METHODES = ['Actor.K2_AddActorWorldOffset', 'Actor.K2_AddActorWorldRotation', 'A
             'Actor.SetActorScale3D', 'SceneComponent.SetVisibility', 'SceneComponent.K2_SetWorldLocationAndRotation', 'SceneComponent.K2_SetRelativeRotation',
             'SkeletalMeshComponent.PlayAnimation', 'LightComponent.SetLightColor', 'SkyLightComponent.SetIntensity', 'ExponentialHeightFogComponent.SetFogDensity',
             'SceneComponent.K2_SetWorldLocation', 'SceneComponent.K2_SetRelativeLocationAndRotation', 'Controller.SetControlRotation', 'PlayerCameraManager.StartCameraFade',
-            'InstancedStaticMeshComponent.AddInstance', 'Actor.GetComponentByClass', '/Game/Glencairn/Jeu/BP_Jeu.Dire', '/Game/Glencairn/Jeu/BP_Jeu.Transformer', 'LightComponent.SetIntensity', 'PrimitiveComponent.SetMaterial', 'Pawn.AddMovementInput']
+            'InstancedStaticMeshComponent.AddInstance', 'Actor.GetComponentByClass', '/Game/Glencairn/Jeu/BP_Jeu.Dire', '/Game/Glencairn/Jeu/BP_Jeu.Transformer', 'LightComponent.SetIntensity', 'PrimitiveComponent.SetMaterial', 'Pawn.AddMovementInput', 'Actor.DisableInput', 'Actor.EnableInput', 'PlayerController.SetViewTargetWithBlend',
+            'MovementComponent.StopMovementImmediately', 'Controller.GetControlRotation']
 
 def bout(s, i):
     # fin de l'expression qui commence en i

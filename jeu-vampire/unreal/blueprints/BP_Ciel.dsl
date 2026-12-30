@@ -166,12 +166,13 @@
     (`self.MajParticules` DeltaSeconds)
     (`self.MajMeteo` DeltaSeconds)
     (`self.MajAstre`)
-    (`self.MajSoleil` DeltaSeconds)
+    (if (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)))
+      (`self.MajSoleil` DeltaSeconds))
     (`self.MajAffichage`)))
 
 (event `Key|E` :consume false (:`Pressed`
   (bind j (`Actor.K2_GetActorLocation` :`self` (`self.Joueur`)))
-  (if (and (and (>= (`self.Heure`) (`|GetArrayItem` (`self.Levers`) (`self.Saison`))) (< (`self.Heure`) (`|GetArrayItem` (`self.Couchers`) (`self.Saison`)))) (not (`self.Dort`)) (< (`KismetMathLibrary.Vector_Distance2D` j (0 1800 0)) 320.0) (< (.z j) 320.0))
+  (if (and (and (>= (`self.Heure`) (`|GetArrayItem` (`self.Levers`) (`self.Saison`))) (< (`self.Heure`) (`|GetArrayItem` (`self.Couchers`) (`self.Saison`)))) (not (`self.Dort`)) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (< (`KismetMathLibrary.Vector_Distance2D` j (0 1800 0)) 320.0) (< (.z j) 320.0))
     (`self.Coucher`))))
 
 (event `Key|T` :consume false (:`Pressed` (set `self.Accelere` (not (`self.Accelere`)))))

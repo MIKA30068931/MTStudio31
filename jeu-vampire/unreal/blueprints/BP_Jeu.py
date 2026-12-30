@@ -14,7 +14,7 @@ def dire(texte, duree=3.0):
 
 # ---------------------------------------------------------------- base
 ev('Dire', f'{mettre("Msg", "Texte")}\n{mettre("TMsg", "Duree")}', '(Texte :type String) (Duree :type Float)')
-ev('Blesser', f'{mettre("Sang", "(- $Sang N)")}\n{mettre("Voile", "0.25")}\n{dire("Texte")}', '(N :type Float) (Texte :type String)')
+ev('Blesser', f'(if (not $Presentation)\n{mettre("Sang", "(- $Sang N)")}\n{mettre("Voile", "0.25")}\n{dire("Texte")})', '(N :type Float) (Texte :type String)')
 ev('Gagner', f'''(if (not $Sceaux[Id])
   (%set $Sceaux Id true)
   {mettre("NbSceaux", "(+ $NbSceaux 1)")}
@@ -412,7 +412,7 @@ entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   (`self.Initialiser`)
   (`self.CacherRats`)
   (`self.ResetGardes`)
-  {mettre("HudAide", '"E : agir     F : chauve-souris     Espace / C : monter / descendre     T : accélérer le temps     M : saison suivante     Y : heure du PC"')}
+  {mettre("HudAide", '"E : agir     F : chauve-souris     Espace / C : monter / descendre     T : accélérer le temps     M : saison suivante     Y : heure du PC     K : présentations"')}
   {dire('"Cinq sceaux vous attendent dans le château. Trouvez la cave, la bibliothèque, la salle des gardes, la chapelle et la cour."', 9.0)})'''))
 entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
   (if (`KismetSystemLibrary.IsValid` $Joueur)
@@ -424,7 +424,7 @@ entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
     (`self.MajChauve`)
     (`self.MajCave` DeltaSeconds)
     (`self.MajBiblio` DeltaSeconds)
-    (if (not $Sceaux[2])
+    (if (and (not $Sceaux[2]) (not $Presentation))
       (`self.MajGarde` 0 DeltaSeconds)
       (`self.MajGarde` 1 DeltaSeconds)
       (`self.MajGarde` 2 DeltaSeconds))
@@ -437,11 +437,11 @@ entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
       (%goto $Joueur (1400 -1100 100)))
     (if (< (.z (%pos $Joueur)) -1500.0)
       (%goto $Joueur (0 1500 100)))
-    (if (<= $Sang 0.0)
+    (if (and (<= $Sang 0.0) (not $Presentation))
       (`self.Torpeur`))
     (`self.MajHud`)))'''))
-entrees.append('(event `Key|E` :consume false (:`Pressed` (`self.Agir`)))')
-entrees.append('(event `Key|F` :consume false (:`Pressed` (`self.Transformer`)))')
+entrees.append(E('(event `Key|E` :consume false (:`Pressed` (if (not $Presentation) (`self.Agir`))))'))
+entrees.append(E('(event `Key|F` :consume false (:`Pressed` (if (not $Presentation) (`self.Transformer`))))'))
 entrees.append('(event `Key|SpaceBar` :consume false (:`Pressed` (set `self.Monte` true)) (:`Released` (set `self.Monte` false)))')
 entrees.append('(event `Key|C` :consume false (:`Pressed` (set `self.Descend` true)) (:`Released` (set `self.Descend` false)))')
 
