@@ -1118,7 +1118,7 @@ async function demarrer() {
     },
     bloque, sons, blesser, message,
   });
-  figurants = creerFigurants(scene, chasseurs.modele);
+  figurants = creerFigurants(scene, chasseurs.modele, { dame: modelesReels.dame, noble: modelesReels.noble, corvin: modelesReels.corvin });
   lieux = creerLieux(scene, niveau);
   defi = creerDefis({
     scene, camera, J, figurants, sons, SONS, message, eclat, vue, touches, chasseurs, faune, blesser, transformer, sauver, recadrer, passage, solY, pieceDe, niveau, rat: () => comte.rat(),

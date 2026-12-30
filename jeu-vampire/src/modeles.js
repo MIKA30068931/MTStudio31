@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import comte from '../assets/persos/comte.glb';
 import chasseur from '../assets/persos/chasseur.glb';
+import dame from '../assets/persos/dame.glb';
+import noble from '../assets/persos/noble.glb';
+import corvin from '../assets/persos/corvin.glb';
 import biche from '../assets/foret/biche.glb';
 import cerf from '../assets/foret/cerf.glb';
 import loup from '../assets/foret/loup.glb';
@@ -28,7 +31,7 @@ import m14 from '../assets/objets/vintage_grandfather_clock_01.glb';
 import m15 from '../assets/objets/wine_barrel_01.glb';
 import m16 from '../assets/objets/wooden_crate_02.glb';
 
-const FICHIERS = { comte, chasseur, biche, cerf, loup, renard, fougere, rocher, souche, tronc, Chandelier_03: m0, GothicCabinet_01: m1, GothicCommode_01: m2, brass_candleholders: m3, brass_goblets: m4, dining_chair_02: m5, gothic_statue: m6, kite_shield: m7, lion_head: m9, marble_bust_01: m10, ornate_mirror_01: m11, street_rat: m12, treasure_chest: m13, vintage_grandfather_clock_01: m14, wine_barrel_01: m15, wooden_crate_02: m16 };
+const FICHIERS = { comte, chasseur, dame, noble, corvin, biche, cerf, loup, renard, fougere, rocher, souche, tronc, Chandelier_03: m0, GothicCabinet_01: m1, GothicCommode_01: m2, brass_candleholders: m3, brass_goblets: m4, dining_chair_02: m5, gothic_statue: m6, kite_shield: m7, lion_head: m9, marble_bust_01: m10, ornate_mirror_01: m11, street_rat: m12, treasure_chest: m13, vintage_grandfather_clock_01: m14, wine_barrel_01: m15, wooden_crate_02: m16 };
 
 export async function chargerModeles(chargeur) {
   // les textures passent par <img>, autorisé partout (fetch de blob: ne l'est pas toujours)

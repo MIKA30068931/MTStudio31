@@ -1,5 +1,6 @@
-// Les figurants des défis : villageois, nobles, invités masqués, soldats, inquisiteur… Tous partent du même
-// corps animé ; le code taille leurs habits, leurs coiffes et leurs armes, et leur donne yeux et jambes.
+// Les figurants des défis : villageois, nobles, invités masqués, soldats, inquisiteur… La plupart partent du même
+// corps animé ; le code taille leurs habits, leurs coiffes et leurs armes. Les dames, les nobles et Maître Corvin
+// ont leur propre corps habillé (`corps`), dont on teint les étoffes (`teintes` : nom de matière -> couleur).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { creerPerso } from './modeles.js';
@@ -55,20 +56,20 @@ const ROLES = {
   capitaine: { habit: '#5c1a1c', gilet: '#6b5a2c', bas: '#26262a', tete: () => [...casque('#b08c3c'), ...[0, 1, 2].map((k) => bille('#a01420', 0.05, 0, T + 0.2 - k * 0.03, -0.03 - k * 0.07, 0.6, 1.2, 1.2))], buste: () => [...plastron('#a28442'), ...epaules('#8f7236'), cape('#6a0f18')], arme: 'epee' },
   archer: { habit: '#33402c', gilet: '#4a3520', bas: '#2e2a20', tete: () => capuche('#2c3826'), buste: () => [tube('#4a3018', 0.055, 0.045, 0.5, -0.08, 1.3, -0.17, 10, 0, 0.35)], arme: 'arc' },
   inquisiteur: { habit: '#d0c8b4', gilet: '#7a0e16', bas: '#1c1416', tete: () => largeBord('#5a0a12'), buste: () => [cape('#7a0e16'), ...croix('#d8b24a')], hanches: () => [jupe('#7a0e16', 0.34)], arme: 'cierge' },
-  duc: { habit: '#d8cfb8', gilet: '#23306a', bas: '#d2c8b0', tete: () => [bille('#cfc8ba', 0.14, 0, T + 0.045, -0.03, 1.02, 0.98, 1), ...tricorne('#1a2248')], buste: () => [fraise(), cape('#1c2858'), bille('#d8b24a', 0.03, 0, 1.4, 0.17)] },
+  duc: { corps: 'noble', teintes: { Overcoat: '#23306a', 'Suit trousers': '#d2c8b0', 'Suit trousers creases': '#d2c8b0' }, tete: () => tricorne('#1a2248'), buste: () => [fraise(), bille('#d8b24a', 0.03, 0, 1.4, 0.17)] },
   alchimiste: { habit: '#2e4a3a', gilet: '#1e3528', femme: 1, bas: '#1e3528', tete: () => [...chignon('#7a2c12'), tube('#8c6a2a', 0.035, 0.035, 0.03, -0.045, T + 0.07, 0.1, 10, 1.57), tube('#8c6a2a', 0.035, 0.035, 0.03, 0.045, T + 0.07, 0.1, 10, 1.57)], hanches: () => [jupe('#234334', 0.4), boite('#5a3b1c', 0.4, 0.05, 0.3, 0, 1.03, 0), tube('#40d070', 0.025, 0.035, 0.09, 0.15, 0.97, 0.13, 8), tube('#d02038', 0.025, 0.035, 0.09, -0.12, 0.97, 0.15, 8)] },
   serviteur: { habit: '#b9b2a2', gilet: '#2b2b30', bas: '#1f1f24', hanches: () => [tablier('#c6bfae')] },
   majordome: { habit: '#d8d2c4', gilet: '#141418', bas: '#141418', buste: () => [bille('#101014', 0.03, 0, T - 0.17, 0.09, 1.6, 0.7, 0.8)], hanches: () => [boite('#141418', 0.3, 0.5, 0.03, 0, 0.8, -0.16)], arme: 'lanterne' },
   pillard: { habit: '#5a4a38', gilet: '#33261a', bas: '#3a3026', tete: () => capuche('#4a3526'), arme: 'dague' },
   bourreau: { habit: '#4a3528', gilet: '#1a1210', bas: '#241a16', gros: 1.16, tete: () => [col(new THREE.SphereGeometry(0.15, 12, 9).scale(0.95, 1.12, 1).translate(0, T, 0), '#1c0c0c'), ...[-1, 1].map((s) => bille('#ff7a20', 0.014, s * 0.045, T + 0.02, 0.142))], buste: () => epaules('#3a2018'), arme: 'fleau' },
   renegat: { habit: '#22252e', gilet: '#101218', bas: '#191a20', tete: () => capuche('#181a22'), buste: () => [cape('#1c1e28')], arme: 'dague' },
-  boss: { habit: '#2a2a30', gilet: '#4a4c54', bas: '#24242a', gros: 1.2, tete: () => [...casque('#4f525a'), boite('#4f525a', 0.2, 0.09, 0.03, 0, T - 0.04, 0.12)], buste: () => [...plastron('#565a63'), ...epaules('#4a4d55'), cape('#4a0c12'), ...croix('#d8c890', 1.36, 0.16)], hanches: () => [tour('#3f4249', [[0.24, 0.62], [0.19, 1.05]], 0, 0, 0)], arme: 'hallebarde' },
+  boss: { corps: 'corvin', gros: 1.12, buste: () => [cape('#4a0c12')], arme: 'hallebarde' },
   musicien: { habit: '#d8d2c4', gilet: '#3a1c40', bas: '#1c1420', tete: () => [bille('#cfc8ba', 0.14, 0, T + 0.045, -0.03, 1.02, 0.98, 1)], arme: 'violon' },
 };
 const BAL = [['#7c1020', '#e0b050'], ['#1c2c66', '#e4e0d4'], ['#1d5040', '#d0a030'], ['#4a1a5c', '#c02848'], ['#8a6a20', '#201820'], ['#202028', '#d8d8e0'], ['#8a3a50', '#40a0b0'], ['#38506a', '#d05820']];
 BAL.forEach(([c, m], i) => {
-  ROLES[`dame${i}`] = { habit: c, gilet: c, femme: 1, tete: () => [...chignon(['#2a1810', '#6a3a18', '#c0a060'][i % 3]), ...loup(m, i % 2 ? m : null)], hanches: () => [jupe(c, 0.6), tour(m, [[0.602, 0.02], [0.59, 0.07]], 0, 0, 0)] };
-  ROLES[`noble${i}`] = { habit: '#d8d0bc', gilet: c, bas: i % 2 ? '#d0c8b4' : '#201c22', tete: () => [...(i % 2 ? tricorne(c) : [bille('#cfc8ba', 0.138, 0, T + 0.045, -0.03, 1.02, 0.98, 1)]), ...loup(m, i % 3 ? null : m)], buste: () => [fraise(), cape(c)] };
+  ROLES[`dame${i}`] = { corps: 'dame', teintes: { 'Wedding gown': c, 'Wedding gown skirt': c, Hair: [['#ffffff', 1], ['#6a5a50', 1], ['#ffd9a0', 2.1]][i % 3] }, tete: () => loup(m, i % 2 ? m : null) };
+  ROLES[`noble${i}`] = { corps: 'noble', teintes: { Overcoat: c, 'Suit trousers': i % 2 ? '#d0c8b4' : '#201c22', 'Suit trousers creases': i % 2 ? '#d0c8b4' : '#201c22' }, tete: () => [...(i % 2 ? tricorne(c) : []), ...loup(m, i % 3 ? null : m)], buste: () => [fraise()] };
 });
 export const COULEURS_BAL = BAL;
 
@@ -85,9 +86,19 @@ const ARMES = {
 };
 
 let matCorps, matAccessoire;
-const moules = new Map(), armes = new Map();
+const moules = new Map(), armes = new Map(), teints = new Map();
+const INUTILES = ['Eyelashes', 'Heel soles', 'Shirt backing'];
+/** La même matière, teinte : couleur, ou [couleur, éclat] pour éclaircir une texture sombre. */
+function teinte(m, t) {
+  const cle = `${m.uuid}|${t}`;
+  if (!teints.has(cle)) { const c = m.clone(), [couleur, eclat] = Array.isArray(t) ? t : [t, 1]; c.color.set(couleur).multiplyScalar(eclat); teints.set(cle, c); }
+  return teints.get(cle);
+}
 /** Prépare une fois le corps commun : les vêtements fondus en un seul maillage, colorés par sommet. */
-export function creerFigurants(scene, modele) {
+export function creerFigurants(scene, modele, corpsReels = {}) {
+  // où sont la tête, le buste et les hanches de chaque corps, par rapport au corps commun : les coiffes suivent
+  const repere = (gltf, os) => { gltf.scene.updateMatrixWorld(true); return gltf.scene.getObjectByName(os).getWorldPosition(new THREE.Vector3()); };
+  const decalage = (corps, os) => (corps ? repere(corpsReels[corps], os).sub(repere(modele, os)) : new THREE.Vector3());
   modele.scene.traverse((o) => { if (o.isSkinnedMesh) o.geometry.boundingSphere ||= new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6); });
   matCorps ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 });
   matAccessoire ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, side: THREE.DoubleSide });
@@ -109,7 +120,7 @@ export function creerFigurants(scene, modele) {
     for (const [zone, n] of zones) { k.set(r[zone]); for (let q = 0; q < n; q++, i++) { const v = 0.86 + 0.14 * Math.sin(i * 12.9); c[i * 3] = k.r * v; c[i * 3 + 1] = k.g * v; c[i * 3 + 2] = k.b * v; } }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const pieces = {};
-    for (const [os, cle] of [['Head', 'tete'], ['Spine2', 'buste'], ['Hips', 'hanches']]) if (r[cle]) pieces[os] = mergeGeometries([r[cle]()].flat()).translate(0, 0, os === 'Head' ? 0.045 : 0);
+    for (const [os, cle] of [['Head', 'tete'], ['Spine2', 'buste'], ['Hips', 'hanches']]) if (r[cle]) { const d = decalage(r.corps, os); pieces[os] = mergeGeometries([r[cle]()].flat()).translate(d.x, d.y, d.z + (os === 'Head' ? 0.045 : 0)); }
     const m = { r, g, pieces };
     moules.set(nom, m);
     return m;
@@ -118,13 +129,16 @@ export function creerFigurants(scene, modele) {
   let numero = 0;
   /** Crée un figurant : f.x, f.z, f.cap, f.anime ; o = { ronde, vue, flambeau, nom, vie } */
   function creer(role, x, z, o = {}) {
-    const { r, g, pieces } = moule(role), perso = creerPerso(modele), corpsO = perso.o.children[0];
+    const { r, g, pieces } = moule(role), perso = creerPerso(r.corps ? corpsReels[r.corps] : modele), corpsO = perso.o.children[0];
     const jeter = [];
     let pose = false;
     corpsO.traverse((c) => {
       if (!c.isMesh) return;
       c.castShadow = false;
-      if (!pose && TISSUS[c.material.name]) { c.geometry = g; c.material = matCorps; c.frustumCulled = false; pose = true; } else if (!GARDER.includes(c.material.name)) jeter.push(c);
+      if (r.corps) { // un corps déjà habillé : on teint ses étoffes
+        c.frustumCulled = false;
+        if (INUTILES.includes(c.material.name)) jeter.push(c); else if (r.teintes?.[c.material.name]) c.material = teinte(c.material, r.teintes[c.material.name]);
+      } else if (!pose && TISSUS[c.material.name]) { c.geometry = g; c.material = matCorps; c.frustumCulled = false; pose = true; } else if (!GARDER.includes(c.material.name)) jeter.push(c);
     });
     jeter.forEach((c) => c.removeFromParent());
     for (const [os, geo] of Object.entries(pieces)) perso.accrocher(new THREE.Mesh(geo, matAccessoire), os);
