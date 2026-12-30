@@ -50,7 +50,7 @@
   (set `self.Debut` (- (`self.Debut`) dt))
   (if (<= (`self.Debut`) 0.0)
     (`self.LancerReveil`))
-  (elif (and (`self.Dormait`) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))))
+  (elif (and (`self.Dormait`) (and (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)))))
     (set `self.Dormait` false)
     (`self.LancerReveil`))))
 
