@@ -91,8 +91,38 @@ def son(chemin, hz=32000, duree=4.6):
         w.writeframes((x * 32767).astype('<i2').tobytes())
 
 
+def son_morsure(chemin, hz=32000, duree=7.0):
+    """Le cœur de la victime qui s'emballe, la morsure à 4,75 s, puis le cœur qui ralentit."""
+    g = np.random.default_rng(11)
+    t = np.arange(int(hz * duree)) / hz
+    x = np.zeros_like(t)
+
+    def battement(quand, fort):
+        for retard, part in ((0.0, 1.0), (0.17, 0.65)):
+            d = t - quand - retard
+            dedans = (d >= 0) & (d < 0.16)
+            x[dedans] += np.sin(2 * np.pi * (62 * d[dedans] - 90 * d[dedans] ** 2)) * np.exp(-d[dedans] * 24) * fort * part
+
+    quand = 0.3
+    while quand < 6.4:
+        battement(quand, 0.45 + 0.55 * min(quand / 4.7, 1.0) if quand < 4.75 else max(0.0, 1.0 - (quand - 4.75) / 1.8))
+        quand += 1.05 - 0.55 * min(quand / 4.7, 1.0) if quand < 4.75 else 0.55 + 0.4 * (quand - 4.75)
+    d = t - 4.75
+    croc = bruit_filtre(g.standard_normal(len(t)), 3200, hz) * np.exp(-np.maximum(d, 0) * 28) * (d >= 0) * 1.7
+    sourd = np.sin(2 * np.pi * (95 * d - 60 * d ** 2)) * np.exp(-np.maximum(d, 0) * 6) * (d >= 0) * 0.8
+    souffle = bruit_filtre(g.standard_normal(len(t)), 700, hz) * np.clip((t - 0.2) / 1.4, 0, 1) * np.clip((6.9 - t) / 0.8, 0, 1) * 0.16 * (1 + np.sin(2 * np.pi * 0.8 * t))
+    x += croc + sourd + souffle
+    x *= 0.85 / np.abs(x).max()
+    with wave.open(chemin, 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(hz)
+        w.writeframes((x * 32767).astype('<i2').tobytes())
+
+
 if __name__ == '__main__':
     ecrire_glb(os.path.join(ICI, 'envol.glb'), {'volute_a': ruban(2.3, 0.46, 0.25, 1.75, 0.13, 0.0),
                                                 'volute_b': ruban(3.1, 0.37, 0.1, 1.95, 0.08, 2.1)})
     son(os.path.join(ICI, 'envol.wav'))
-    print('écrit envol.glb et envol.wav')
+    son_morsure(os.path.join(ICI, 'morsure.wav'))
+    print('écrit envol.glb, envol.wav et morsure.wav')

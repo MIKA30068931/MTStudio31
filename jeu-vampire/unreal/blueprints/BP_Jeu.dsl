@@ -283,6 +283,7 @@
   (`self.Dire` "Il faut le surprendre par derrière." 2.5)
   (else
     (`KismetArrayLibrary.Array_Set` (`self.GMort`) g true)
+    (set `self.Mordu` (`|GetArrayItem` (`self.Gardes`) g))
     (`Actor.SetActorHiddenInGame` true :`self` (`|GetArrayItem` (`self.Cones`) g))
     (`self.Jouer` g (`self.AnimMort`) false)
     (set `self.Sang` (`KismetMathLibrary.FMin` 100.0 (+ (`self.Sang`) 20.0)))

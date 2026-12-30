@@ -266,6 +266,7 @@ ev('Frapper', f'''(bind p (%pos $Gardes[g]))
   {dire('"Il faut le surprendre par derrière."', 2.5)}
   (else
     (%set $GMort g true)
+    {mettre("Mordu", "$Gardes[g]")}
     (%cacher $Cones[g] true)
     (`self.Jouer` g $AnimMort false)
     {mettre("Sang", "(%min 100.0 (+ $Sang 20.0))")}

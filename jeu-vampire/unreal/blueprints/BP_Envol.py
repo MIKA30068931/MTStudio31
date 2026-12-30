@@ -96,7 +96,7 @@ corps.append(f'''(`LightComponent.SetIntensity` (* force 7.0) :`self` $Lueur)
 for k in range(BETES):
     if k == 0:  # la grande : elle monte vers la caméra puis file au-dessus
         x, y, z = '(* 130.0 envol)', '(+ (* -90.0 envol) (* 55.0 (%sin (* envol 260.0))))', '(+ 115.0 (* 235.0 (* envol envol)))'
-        cap, gros = '(- 0.0 (* 45.0 envol))', 0.85
+        cap, gros = '(- 0.0 (* 45.0 envol))', 1.15
     else:
         a = 60.0 * k + 20.0
         ray = f'(+ 20.0 (* {230.0 + 25 * k} envol))'

@@ -80,7 +80,7 @@
 (bind sorties (>= (`self.T`) 2.7))
 (bind lieu_0 (`KismetMathLibrary.MakeVector` (* 130.0 envol) (+ (* -90.0 envol) (* 55.0 (`KismetMathLibrary.DegSin` (* envol 260.0)))) (+ 115.0 (* 235.0 (* envol envol)))))
 (bind b_0 (* 45.0 (`KismetMathLibrary.DegSin` (+ (* (`self.T`) 1000.0) 0.0))))
-(bind t_0 (select `bool` sorties :`false` 0.0 :`true` (* (`self.Taille`) 0.85)))
+(bind t_0 (select `bool` sorties :`false` 0.0 :`true` (* (`self.Taille`) 1.15)))
 (bind taille_0 (`KismetMathLibrary.MakeVector` t_0 t_0 t_0))
 (`InstancedStaticMeshComponent.UpdateInstanceTransform` 0 (`KismetMathLibrary.MakeTransform` lieu_0 (`KismetMathLibrary.MakeRotator` :`Yaw` (+ (- 0.0 (* 45.0 envol)) 90.0)) taille_0) false true true :`self` (`self.Corps`))
 (`InstancedStaticMeshComponent.UpdateInstanceTransform` 0 (`KismetMathLibrary.MakeTransform` lieu_0 (`KismetMathLibrary.ComposeRotators` (`KismetMathLibrary.MakeRotator` :`Pitch` b_0) (`KismetMathLibrary.MakeRotator` :`Yaw` (+ (- 0.0 (* 45.0 envol)) 90.0))) taille_0) false true true :`self` (`self.AileG`))
