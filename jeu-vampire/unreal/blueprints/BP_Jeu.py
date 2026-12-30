@@ -64,7 +64,7 @@ ev('MajPiece', f'''(bind p {J})
 ev('Transformer', f'''(bind mouv (`Character.CharacterMovement` $Joueur))
 (if $Chauve
   {mettre("Chauve", "false")}
-  (`CharacterMovementComponent.SetMovementMode` mouv "MOVE_Falling")
+  (`CharacterMovementComponent.SetMovementMode` :`self` mouv :`NewMovementMode` "MOVE_Falling")
   (`SceneComponent.SetVisibility` (`Character.Mesh` $Joueur) true false)
   (`SceneComponent.SetVisibility` $Nuee false true)
   (elif (< $Sang 10.0)
@@ -73,7 +73,7 @@ ev('Transformer', f'''(bind mouv (`Character.CharacterMovement` $Joueur))
       {mettre("Chauve", "true")}
       (set `CharacterMovementComponent.MaxFlySpeed` mouv 850.0)
       (set `CharacterMovementComponent.BrakingDecelerationFlying` mouv 2000.0)
-      (`CharacterMovementComponent.SetMovementMode` mouv "MOVE_Flying")
+      (`CharacterMovementComponent.SetMovementMode` :`self` mouv :`NewMovementMode` "MOVE_Flying")
       (`Actor.K2_AddActorWorldOffset` $Joueur (0 0 170) true)
       (`SceneComponent.SetVisibility` (`Character.Mesh` $Joueur) false false)
       (`SceneComponent.SetVisibility` $Nuee true true)
