@@ -1,34 +1,5 @@
 # Fabrique le texte des graphes de BP_Jeu (le langage des Blueprints d'Unreal) : python3 BP_Jeu.py > BP_Jeu.dsl
-import re
-
-def q(n):
-    return '`' + n + '`'
-
-def E(s):
-    # raccourcis : $X = variable du Blueprint ; @T[i] = élément de tableau ; {pos a} = position d'un acteur
-    while True:
-        m = re.search(r'\$(\w+)\[', s)
-        if not m:
-            break
-        prof, j = 1, m.end()
-        while prof:
-            prof += {'[': 1, ']': -1}.get(s[j], 0)
-            j += 1
-        s = s[:m.start()] + f'(`|GetArrayItem` (`self.{m.group(1)}`) {E(s[m.end():j - 1])})' + s[j:]
-    s = re.sub(r'\$(\w+)', r'(`self.\1`)', s)
-    for court, long in (('%set', '`KismetArrayLibrary.Array_Set`'), ('%add', '`KismetArrayLibrary.Array_Add`'), ('%len', '`KismetArrayLibrary.Array_Length`'),
-                        ('%clear', '`KismetArrayLibrary.Array_Clear`'), ('%pos', '`Actor.K2_GetActorLocation`'), ('%goto', '`Actor.K2_SetActorLocation`'),
-                        ('%tourner', '`Actor.K2_SetActorRotation`'), ('%cacher', '`Actor.SetActorHiddenInGame`'), ('%d2', '`KismetMathLibrary.Vector_Distance2D`'),
-                        ('%vec', '`KismetMathLibrary.MakeVector`'), ('%rot', '`KismetMathLibrary.MakeRotator`'), ('%sin', '`KismetMathLibrary.DegSin`'),
-                        ('%cos', '`KismetMathLibrary.DegCos`'), ('%atan2', '`KismetMathLibrary.DegAtan2`'), ('%norm', '`KismetMathLibrary.NormalizeAxis`'),
-                        ('%abs', '`KismetMathLibrary.Abs`'), ('%min', '`KismetMathLibrary.FMin`'), ('%max', '`KismetMathLibrary.FMax`'), ('%clamp', '`KismetMathLibrary.FClamp`'),
-                        ('%hasardi', '`KismetMathLibrary.RandomIntegerInRange`'), ('%hasard', '`KismetMathLibrary.RandomFloatInRange`'),
-                        ('%cat', '`KismetStringLibrary.Concat_StrStr`'), ('%str', '`KismetStringLibrary.Conv_IntToString`'), ('%arrondi', '`KismetMathLibrary.Round`')):
-        s = s.replace(court, long)
-    return s
-
-def cat(*l):
-    return l[0] if len(l) == 1 else f'(%cat {l[0]} {cat(*l[1:])})'
+from commun import E, cat, nommer_cibles
 
 J = '(%pos $Joueur)'
 graphes = []
@@ -378,7 +349,7 @@ ev('ActionCercueil', f'''(bind j {J})
   (if (>= $NbSceaux 5)
     {mettre("Fini", "true")}
     {dire('"Le Comte repose en paix. Les cinq sceaux de Glencairn sont à vous."', 60.0)}
-    (else {dire(cat('"Il vous manque des sceaux : "', '(%str $NbSceaux)', '" sur 5."'), 4.0)})))''')
+    (elif (not $EstJour) {dire(cat('"Il vous manque des sceaux : "', '(%str $NbSceaux)', '" sur 5."'), 4.0)})))''')
 ev('Agir', f'''(if $Chauve
   {dire('"Reprenez forme humaine (F) pour cela."', 2.0)}
   (else
@@ -441,7 +412,7 @@ entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   (`self.Initialiser`)
   (`self.CacherRats`)
   (`self.ResetGardes`)
-  {mettre("HudAide", '"E : agir     F : chauve-souris     Espace / C : monter / descendre"')}
+  {mettre("HudAide", '"E : agir     F : chauve-souris     Espace / C : monter / descendre     T : accélérer le temps     M : saison suivante     Y : heure du PC"')}
   {dire('"Cinq sceaux vous attendent dans le château. Trouvez la cave, la bibliothèque, la salle des gardes, la chapelle et la cour."', 9.0)})'''))
 entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
   (if (`KismetSystemLibrary.IsValid` $Joueur)
@@ -473,47 +444,5 @@ entrees.append('(event `Key|E` :consume false (:`Pressed` (`self.Agir`)))')
 entrees.append('(event `Key|F` :consume false (:`Pressed` (`self.Transformer`)))')
 entrees.append('(event `Key|SpaceBar` :consume false (:`Pressed` (set `self.Monte` true)) (:`Released` (set `self.Monte` false)))')
 entrees.append('(event `Key|C` :consume false (:`Pressed` (set `self.Descend` true)) (:`Released` (set `self.Descend` false)))')
-
-# Sur les fonctions d'un autre objet, la cible doit être nommée (:`self`) : on la déplace en fin d'appel.
-METHODES = ['Actor.K2_AddActorWorldOffset', 'Actor.K2_AddActorWorldRotation', 'Actor.K2_GetActorLocation', 'Actor.K2_SetActorLocation',
-            'Actor.K2_SetActorRotation', 'Actor.K2_GetActorRotation', 'Actor.K2_SetActorLocationAndRotation', 'Actor.SetActorHiddenInGame',
-            'Actor.SetActorScale3D', 'SceneComponent.SetVisibility', 'SceneComponent.K2_SetWorldLocationAndRotation', 'SceneComponent.K2_SetRelativeRotation',
-            'SkeletalMeshComponent.PlayAnimation', 'LightComponent.SetIntensity', 'PrimitiveComponent.SetMaterial', 'Pawn.AddMovementInput']
-
-def bout(s, i):
-    # fin de l'expression qui commence en i
-    prof = 0
-    j = i
-    while j < len(s):
-        c = s[j]
-        if c == '"':
-            j = s.index('"', j + 1)
-        elif c == '`':
-            j = s.index('`', j + 1)
-        elif c == '(':
-            prof += 1
-        elif c == ')':
-            if prof == 0:
-                return j
-            prof -= 1
-            if prof == 0:
-                return j + 1
-        elif c.isspace() and prof == 0:
-            return j
-        j += 1
-    return j
-
-def nommer_cibles(s):
-    debuts = sorted((m.start() for n in METHODES for m in re.finditer(re.escape('(`%s` ' % n), s)), reverse=True)
-    for d in debuts:
-        i = s.index('` ', d) + 2
-        if s.startswith(':`self`', i):
-            continue
-        f = bout(s, i)
-        cible = s[i:f]
-        fin = bout(s, d) - 1
-        reste = s[f:fin].strip()
-        s = s[:i] + (reste + ' ' if reste else '') + ':`self` ' + cible + s[fin:]
-    return s
 
 print(nommer_cibles('\n\n'.join([E(g) for g in graphes] + entrees)))

@@ -373,7 +373,7 @@
   (if (>= (`self.NbSceaux`) 5)
     (set `self.Fini` true)
     (`self.Dire` "Le Comte repose en paix. Les cinq sceaux de Glencairn sont à vous." 60.0)
-    (else (`self.Dire` (`KismetStringLibrary.Concat_StrStr` "Il vous manque des sceaux : " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.NbSceaux`)) " sur 5.")) 4.0)))))
+    (elif (not (`self.EstJour`)) (`self.Dire` (`KismetStringLibrary.Concat_StrStr` "Il vous manque des sceaux : " (`KismetStringLibrary.Concat_StrStr` (`KismetStringLibrary.Conv_IntToString` (`self.NbSceaux`)) " sur 5.")) 4.0)))))
 
 (event `Agir`
 (if (`self.Chauve`)
@@ -442,7 +442,7 @@
   (`self.Initialiser`)
   (`self.CacherRats`)
   (`self.ResetGardes`)
-  (set `self.HudAide` "E : agir     F : chauve-souris     Espace / C : monter / descendre")
+  (set `self.HudAide` "E : agir     F : chauve-souris     Espace / C : monter / descendre     T : accélérer le temps     M : saison suivante     Y : heure du PC")
   (`self.Dire` "Cinq sceaux vous attendent dans le château. Trouvez la cave, la bibliothèque, la salle des gardes, la chapelle et la cour." 9.0))
 
 (event `self.ReceiveTick` (params (DeltaSeconds))
