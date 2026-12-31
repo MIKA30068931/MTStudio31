@@ -256,13 +256,13 @@ export function gloup() {
   }
   for (const s of [-1, 1]) {
     p(g, 'cone', 0xffe08a, [s * 0.55, 1.95, 0], [0.18, 0.55, 0.18]).rotation.z = -s * 0.45;
-    p(g, 'boule', 0xffffff, [s * 0.33, 1.42, 0.8], [0.25, 0.29, 0.18], true);
+    p(g, 'boule', 0xb4bac4, [s * 0.33, 1.42, 0.8], [0.25, 0.29, 0.18], true);
     p(g, 'boule', 0x10131f, [s * 0.3, 1.42, 0.98], [0.11, 0.14, 0.06], true);
   }
   const bouche = new THREE.Group();
   bouche.position.set(0, 0.74, 0.88);
   p(bouche, 'boule', 0x3a0716, [0, 0, 0], [0.55, 0.3, 0.16], true);
-  for (const x of [-0.3, -0.1, 0.1, 0.3]) p(bouche, 'cone', 0xffffff, [x, 0.17, 0.13], [0.08, 0.17, 0.06], true).rotation.x = Math.PI;
+  for (const x of [-0.3, -0.1, 0.1, 0.3]) p(bouche, 'cone', 0xb4bac4, [x, 0.17, 0.13], [0.08, 0.17, 0.06], true).rotation.x = Math.PI;
   g.add(bouche);
   g.userData.bouche = bouche;
   return g;

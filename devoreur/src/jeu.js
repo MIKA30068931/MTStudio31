@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { fabriquer, gloup } from './modeles.js';
 import { NIVEAUX, PALIERS, RAYON_FINAL, formaterTaille } from './niveaux.js';
+import { creerCinema } from './cinema.js';
 import { habiller, halosprite, creerEclats } from './decor.js';
 
 const DEMI = 75; // demi-largeur du terrain
 const $ = (id) => document.getElementById(id);
 
 const rendu = new THREE.WebGLRenderer({ antialias: true });
-rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(rendu.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
+const cinema = creerCinema(rendu, scene, camera);
 rendu.shadowMap.enabled = true;
 rendu.shadowMap.type = THREE.PCFSoftShadowMap;
 const ambiance = new THREE.HemisphereLight(0xdfe6ff, 0x3a2a4a, 1.7);
@@ -22,13 +23,25 @@ soleil.shadow.camera.far = 400;
 scene.add(ambiance, soleil, soleil.target);
 const eclats = creerEclats(scene);
 
+// Qualité : 2 = tout, 1 = sans reflets, 0 = image simple.
+let qualite = matchMedia('(pointer: coarse)').matches ? 1 : 2;
+let qualiteChoisie = false;
 function redimensionner() {
+  const ratio = Math.min(devicePixelRatio, qualite === 2 ? 1.75 : 1.25);
+  rendu.setPixelRatio(ratio);
   rendu.setSize(innerWidth, innerHeight, false);
+  cinema.taille(innerWidth, innerHeight, ratio);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
+function appliquerQualite(q) {
+  qualite = q;
+  cinema.qualite(q > 0);
+  habillage?.reflets(q === 2);
+  redimensionner();
+  $('qualite').textContent = `Image : ${['simple', 'belle', 'cinéma'][q]}`;
+}
 addEventListener('resize', redimensionner);
-redimensionner();
 
 const heros = gloup();
 heros.traverse((n) => { if (n.isMesh) n.castShadow = !n.material.isMeshBasicMaterial; });
@@ -55,6 +68,7 @@ function marquer() {
 }
 
 let zoom = 1;
+let secousse = 0;
 const etat = { mode: 'titre', niveau: 0, rayon: 1, x: 0, z: 0, avales: 0, objets: [], invincible: 0, temps: 0 };
 let decor = null;
 
@@ -136,6 +150,13 @@ function charger(i) {
   ambiance.intensity = l.amb;
   soleil.color.set(l.sun);
   soleil.intensity = l.fort;
+  cinema.regler(i);
+  habillage.reflets(qualite === 2);
+  secousse = 0;
+  // Fondu d'ouverture
+  $('fondu').style.transition = 'none';
+  $('fondu').style.opacity = 1;
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('fondu').style.transition = 'opacity 1.1s'; $('fondu').style.opacity = 0; }));
   // Le mets final d'abord (au fond), puis du plus gros au plus petit.
   ajouter(niv.final[0], RAYON_FINAL, 4, {}, { x: 0, z: -DEMI + RAYON_FINAL + 3 });
   for (let p = PALIERS.length - 1; p >= 0; p--) {
@@ -236,6 +257,7 @@ function avaler(o) {
   o.vivant = false;
   o.mesh.visible = false;
   etat.avales++;
+  if (o.r > etat.rayon * 0.5) secousse = Math.min(1, o.r / etat.rayon);
   eclats.lancer(o.x, o.z, o.r, o.mesh.children.filter((c) => c.isMesh).map((c) => c.material.color.getHex()));
   // La surface de Gloup augmente avec celle de l'objet avalé.
   etat.rayon = Math.sqrt(etat.rayon ** 2 + o.r ** 2 * 0.8);
@@ -247,6 +269,7 @@ function avaler(o) {
 function mordu(dx, dz) {
   if (etat.invincible > 0) return;
   etat.invincible = 2.5;
+  secousse = 1.4;
   etat.rayon = Math.max(1, etat.rayon * 0.85);
   etat.x = THREE.MathUtils.clamp(etat.x - Math.sign(dx) * 5, -DEMI + 1, DEMI - 1);
   etat.z = THREE.MathUtils.clamp(etat.z - Math.sign(dz) * 5, -DEMI + 1, DEMI - 1);
@@ -280,6 +303,7 @@ function jouer() {
 $('jouer').addEventListener('click', jouer);
 
 // ---------- affichage ----------
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const vue = new THREE.Vector3();
 const bouchePos = new THREE.Vector3();
 function dessiner(dt) {
@@ -287,6 +311,11 @@ function dessiner(dt) {
   const recul = (camera.aspect < 1 ? 1.45 : 1) * (18 + zoom * 4.2);
   camera.position.lerp(vue.set(etat.x, recul, etat.z + recul * 0.72), Math.min(1, dt * 6));
   camera.lookAt(etat.x, zoom * 0.6, etat.z);
+  secousse = Math.max(0, secousse - dt * 3);
+  if (!calme) {
+    camera.position.x += Math.sin(etat.temps * 61) * secousse * zoom * 0.14;
+    camera.position.y += Math.cos(etat.temps * 53) * secousse * zoom * 0.14;
+  }
   heros.position.set(etat.x, Math.abs(Math.sin(etat.temps * 7)) * etat.rayon * 0.12, etat.z);
   heros.scale.setScalar(etat.rayon);
   heros.visible = etat.invincible <= 0 || Math.floor(etat.temps * 10) % 2 === 0;
@@ -312,7 +341,7 @@ function dessiner(dt) {
   marquer();
   bouchePos.set(etat.x, etat.rayon * 0.8, etat.z);
   eclats.avancer(dt, bouchePos);
-  rendu.render(scene, camera);
+  cinema.dessiner(etat.temps);
 }
 
 // Reprend au bon niveau si la page est rechargée par une mise à jour.
@@ -327,12 +356,27 @@ function demarrer(memoire) {
 window.claude?.hot?.snapshot?.(() => (etat.mode === 'titre' ? {} : { niveau: etat.niveau, avales: etat.avales }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(demarrer);
 else demarrer(window.claude?.hot?.data);
+appliquerQualite(qualite);
+$('qualite').addEventListener('click', () => { qualiteChoisie = true; appliquerQualite((qualite + 2) % 3); $('qualite').blur(); });
+
+// Si l'appareil peine, on baisse la qualité tout seul.
+let images = 0, duree = 0;
+function surveiller(dt) {
+  if (qualiteChoisie || window.__jeu.manuel || etat.mode !== 'jeu' || document.hidden) return;
+  images++;
+  duree += dt;
+  if (images < 120) return;
+  if (duree / images > 0.031 && qualite > 0) appliquerQualite(qualite - 1);
+  images = 0;
+  duree = 0;
+}
 let avant = performance.now();
 rendu.setAnimationLoop((t) => {
   const dt = Math.min(0.05, Math.max(0, (t - avant) / 1000));
   avant = t;
   if (!window.__jeu.manuel) avancer(dt);
   dessiner(dt);
+  surveiller(dt);
 });
 
 // Accès pour les tests automatiques.

@@ -1,6 +1,8 @@
 // Habillage des niveaux : sols peints, ciels, décor non mangeable, lueurs et effets.
 import * as THREE from 'three';
 import { mat } from './modeles.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { rayon, brume as nappe } from './volume.js';
 
 const al = (a, b) => a + Math.random() * (b - a);
 const choix = (l) => l[Math.floor(Math.random() * l.length)];
@@ -169,12 +171,30 @@ export function habiller(niveau, demi) {
     anims.push((t) => { pts.position.y = Math.sin(t * vitesse) * 0.8; pts.position.x = Math.sin(t * vitesse * 0.4) * 2; });
   };
 
+  const miroirs = [];
+  // Reflet planaire : un miroir juste sous un sol légèrement transparent.
+  const refleter = (surface, opacite, teinte) => {
+    const m = poser(new Reflector(garder(new THREE.PlaneGeometry(demi * 2, demi * 2)),
+      { textureWidth: 768, textureHeight: 768, color: teinte, clipBias: 0.003 }), 0, -0.04, 0);
+    m.rotation.x = -Math.PI / 2;
+    jetables.push(m);
+    surface.material.transparent = true;
+    miroirs.push({ m, surface, opacite });
+  };
+  const volume = (m, force) => {
+    groupe.add(m);
+    jetables.push(m.geometry, m.material);
+    m.renderOrder = 2;
+    anims.push((t) => { m.material.uniforms.temps.value = t; });
+    return m;
+  };
+
   let fond, lumiere = { ciel: 0xcfd8ff, sol: 0x3a2a4a, amb: 1.5, sun: 0xfff1d6, fort: 1.8 };
 
   if (niveau === 0) { // La crypte
     fond = '#0b0712';
     lumiere = { ciel: 0x9c8cff, sol: 0x2a1420, amb: 1.6, sun: 0xffc98a, fort: 1.7 };
-    sol('dalles', 9);
+    refleter(sol('dalles', 9), 0.8, 0x8a86a0);
     plan(garder(toile(256, (g, s) => {
       g.fillStyle = '#7d1128'; g.fillRect(0, 0, s, s);
       g.strokeStyle = '#d4af37'; g.lineWidth = 10; g.strokeRect(14, -20, s - 28, s + 40);
@@ -198,6 +218,7 @@ export function habiller(niveau, demi) {
       forme(new THREE.CircleGeometry(2.5, 20), c, x, 12, -demi + 0.1, true);
       forme(new THREE.BoxGeometry(0.3, 11, 0.2), 0x1c1728, x, 8.5, -demi + 0.2);
       lueurA(c, 18, x, 9, -demi + 1, 0.45);
+      volume(rayon([x, 11, -demi + 0.5], [x + 7, 0, -demi + 24], 2.4, 6.5, c, 0.3));
       plan(garder(toile(64, (g) => halo(g, 32, 32, 32, '#ffffff'))), 12, 26, x, 0.08, -demi + 14, null,
         { color: c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
     }
@@ -222,6 +243,9 @@ export function habiller(niveau, demi) {
       b.rotation.y = -cote * Math.PI / 2;
     }
     particules(260, 0xffb45a, 0.35, 12, 0.5);
+    // Puits de lumière au-dessus de l'allée
+    for (let z = -36; z <= 36; z += 36) for (const x of [-30, 30]) volume(rayon([x - 6, 30, z - 8], [x, 0, z], 1.5, 8, 0x9a8cff, 0.2));
+    volume(nappe(demi * 2, 0.5, 0x6a5aa8, 0.16));
   } else if (niveau === 1) { // Le château, de nuit
     fond = ciel('#0d0a2b', '#4a2d6b');
     lumiere = { ciel: 0x8fa4ff, sol: 0x14261c, amb: 1.7, sun: 0xc9d8ff, fort: 1.8 };
@@ -256,10 +280,16 @@ export function habiller(niveau, demi) {
       });
     }
     particules(220, 0xc7ff6a, 0.45, 7, 0.7);
+    for (let i = 0; i < 7; i++) {
+      const x = al(-55, 55), z = al(-55, 55);
+      volume(rayon([x - 18, 48, z - 26], [x, 0, z], 2, al(6, 10), 0xaabfff, 0.17));
+    }
+    volume(nappe(demi * 3, 0.6, 0x8aa0e0, 0.24));
+    volume(nappe(demi * 3, 1.7, 0x7088c8, 0.12));
   } else if (niveau === 2) { // La ville au soleil couchant
     fond = ciel('#4a6fc4', '#ffb27a');
     lumiere = { ciel: 0xffe3cc, sol: 0x4a4050, amb: 1.6, sun: 0xffc27a, fort: 2.4 };
-    sol('rues', 6);
+    refleter(sol('rues', 6), 0.84, 0x777788);
     terrainAutour(0x3d3f4a);
     autour(150, 45, (x, z) => {
       const l = al(5, 9), h = al(7, 28);
@@ -268,10 +298,15 @@ export function habiller(niveau, demi) {
     });
     forme(new THREE.CircleGeometry(30, 32), 0xffd37a, 90, 6, -demi - 140, true);
     lueurA(0xff9a55, 150, 90, 6, -demi - 135, 0.6);
+    for (let i = 0; i < 6; i++) {
+      const x = -55 + i * 22;
+      volume(rayon([x + 22, 45, -demi], [x, 0, al(-35, 30)], 1.5, al(5, 9), 0xffb070, 0.12));
+    }
   } else if (niveau === 3) { // La carte du monde
     fond = ciel('#06122b', '#2a6aa8');
     lumiere = { ciel: 0xdaf0ff, sol: 0x1a3a55, amb: 1.7, sun: 0xfff4dd, fort: 2 };
     const mer = sol('ocean', 5);
+    refleter(mer, 0.82, 0x6a9ac0);
     anims.push((t) => mer.material.map.offset.set(Math.sin(t * 0.08) * 0.05, t * 0.006));
     terrainAutour(0x14466f);
     for (let i = 0; i < 26; i++) {
@@ -318,6 +353,12 @@ export function habiller(niveau, demi) {
     brume: [0x0b0712, 0x3a2556, 0xd9967f, 0x1f517f][niveau] ?? null,
     lumiere,
     animer: (t) => anims.forEach((a) => a(t)),
+    reflets(actifs) {
+      for (const { m, surface, opacite } of miroirs) {
+        m.visible = actifs;
+        surface.material.opacity = actifs ? opacite : 1;
+      }
+    },
     liberer: () => jetables.forEach((j) => j.dispose()),
   };
 }

@@ -10,7 +10,6 @@
 html,body{height:100%;overflow:hidden;background:#07050f;color:#f4eefc;font:16px/1.4 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0);padding:10px 14px;display:flex;gap:10px;justify-content:space-between;pointer-events:none;text-shadow:0 1px 4px #000}
-#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 55%,#05020a99 100%)}
 #hud b{display:block;font-size:20px}
 #hud small{opacity:.75}
 #barre{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));height:12px;border-radius:9px;background:#0008;overflow:hidden;pointer-events:none}
@@ -21,12 +20,14 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #ecran h1{font-size:clamp(30px,8vw,54px);color:#6dffb0;line-height:1.05}
 #ecran p{max-width:34em}
 button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radius:40px;background:#6dffb0;color:#0b1a12;cursor:pointer}
+#fondu{position:fixed;inset:0;background:#07050f;opacity:0;pointer-events:none}
+#qualite{position:fixed;right:14px;bottom:calc(34px + env(safe-area-inset-bottom,0px));font-size:13px;padding:6px 12px;background:#0009;color:#f4eefc;z-index:2}
+button:focus-visible{outline:3px solid #fff}
 #manche{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #fff6;pointer-events:none;display:none}
 #manche i{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:#fff8}
 </style>
 </head>
 <body>
-<div id="vignette"></div>
 <div id="hud">
   <div><small id="niveau">Niveau 1/7</small><b id="lieu">La crypte</b><small id="cible"></small></div>
   <div style="text-align:right"><small>Ta taille</small><b id="taille">1 m</b><small id="score">0 avalés</small></div>
@@ -34,6 +35,8 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
 <div id="msg"></div>
 <div id="barre"><div id="jauge"></div></div>
 <div id="manche"><i></i></div>
+<button id="qualite">Image</button>
+<div id="fondu"></div>
 <div id="ecran">
   <h1 id="titre">Gloup, le dévoreur<br>d'univers</h1>
   <p id="texte">Tu te réveilles dans un château de vampires avec une faim terrible. Avale plus petit que toi pour grossir : les vampires, les meubles, le château, la ville… jusqu'à l'univers entier.</p>
@@ -8455,7 +8458,7 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
         const geometries = extractFromCache(meta.geometries);
         const materials = extractFromCache(meta.materials);
         const textures = extractFromCache(meta.textures);
-        const images = extractFromCache(meta.images);
+        const images2 = extractFromCache(meta.images);
         const shapes = extractFromCache(meta.shapes);
         const skeletons = extractFromCache(meta.skeletons);
         const animations = extractFromCache(meta.animations);
@@ -8463,7 +8466,7 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
         if (geometries.length > 0) output.geometries = geometries;
         if (materials.length > 0) output.materials = materials;
         if (textures.length > 0) output.textures = textures;
-        if (images.length > 0) output.images = images;
+        if (images2.length > 0) output.images = images2;
         if (shapes.length > 0) output.shapes = shapes;
         if (skeletons.length > 0) output.skeletons = skeletons;
         if (animations.length > 0) output.animations = animations;
@@ -9978,9 +9981,9 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
       }
       if (isRootObject) {
         const textures = extractFromCache(meta.textures);
-        const images = extractFromCache(meta.images);
+        const images2 = extractFromCache(meta.images);
         if (textures.length > 0) data.textures = textures;
-        if (images.length > 0) data.images = images;
+        if (images2.length > 0) data.images = images2;
       }
       return data;
     }
@@ -12284,8 +12287,8 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
      * @param {number} [anisotropy=Texture.DEFAULT_ANISOTROPY] - The anisotropy value.
      * @param {string} [colorSpace=NoColorSpace] - The color space value.
      */
-    constructor(images = [], mapping = CubeReflectionMapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace) {
-      super(images, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
+    constructor(images2 = [], mapping = CubeReflectionMapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace) {
+      super(images2, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy, colorSpace);
       this.isCubeTexture = true;
       this.flipY = false;
     }
@@ -12312,8 +12315,8 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
       super(size, size, options);
       this.isWebGLCubeRenderTarget = true;
       const image = { width: size, height: size, depth: 1 };
-      const images = [image, image, image, image, image, image];
-      this.texture = new CubeTexture(images);
+      const images2 = [image, image, image, image, image, image];
+      this.texture = new CubeTexture(images2);
       this._setTextureOptions(options);
       this.texture.isRenderTargetTexture = true;
     }
@@ -15160,6 +15163,22 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
       return new _TorusGeometry(data.radius, data.tube, data.radialSegments, data.tubularSegments, data.arc);
     }
   };
+  var RawShaderMaterial = class extends ShaderMaterial {
+    /**
+     * Constructs a new raw shader material.
+     *
+     * @param {Object} [parameters] - An object with one or more properties
+     * defining the material's appearance. Any property of the material
+     * (including any property from inherited materials) can be passed
+     * in here. Color values can be passed any type of value accepted
+     * by {@link Color#set}.
+     */
+    constructor(parameters) {
+      super(parameters);
+      this.isRawShaderMaterial = true;
+      this.type = "RawShaderMaterial";
+    }
+  };
   var MeshLambertMaterial = class extends Material {
     /**
      * Constructs a new mesh lambert material.
@@ -16606,6 +16625,67 @@ button{font:700 18px system-ui,sans-serif;padding:13px 30px;border:0;border-radi
       this.isArrayCamera = true;
       this.isMultiViewCamera = false;
       this.cameras = array;
+    }
+  };
+  var Clock = class {
+    /**
+     * Constructs a new clock.
+     *
+     * @param {boolean} [autoStart=true] - Whether to automatically start the clock when
+     * `getDelta()` is called for the first time.
+     */
+    constructor(autoStart = true) {
+      this.autoStart = autoStart;
+      this.startTime = 0;
+      this.oldTime = 0;
+      this.elapsedTime = 0;
+      this.running = false;
+    }
+    /**
+     * Starts the clock. When `autoStart` is set to `true`, the method is automatically
+     * called by the class.
+     */
+    start() {
+      this.startTime = performance.now();
+      this.oldTime = this.startTime;
+      this.elapsedTime = 0;
+      this.running = true;
+    }
+    /**
+     * Stops the clock.
+     */
+    stop() {
+      this.getElapsedTime();
+      this.running = false;
+      this.autoStart = false;
+    }
+    /**
+     * Returns the elapsed time in seconds.
+     *
+     * @return {number} The elapsed time.
+     */
+    getElapsedTime() {
+      this.getDelta();
+      return this.elapsedTime;
+    }
+    /**
+     * Returns the delta time in seconds.
+     *
+     * @return {number} The delta time.
+     */
+    getDelta() {
+      let diff = 0;
+      if (this.autoStart && !this.running) {
+        this.start();
+        return 0;
+      }
+      if (this.running) {
+        const newTime = performance.now();
+        diff = (newTime - this.oldTime) / 1e3;
+        this.oldTime = newTime;
+        this.elapsedTime += diff;
+      }
+      return diff;
     }
   };
   var _RESERVED_CHARS_RE = "\\[\\]\\.:\\/";
@@ -27643,10 +27723,10 @@ void main() {
       parMatiere.get(n.material).push(geo);
     });
     const resultat = new Group();
-    for (const [matiere, geos2] of parMatiere) {
-      const m = new Mesh(mergeGeometries(geos2), matiere);
+    for (const [matiere2, geos2] of parMatiere) {
+      const m = new Mesh(mergeGeometries(geos2), matiere2);
       geos2.forEach((x) => x.dispose());
-      m.castShadow = !matiere.isMeshBasicMaterial;
+      m.castShadow = !matiere2.isMeshBasicMaterial;
       m.receiveShadow = true;
       resultat.add(m);
     }
@@ -27661,13 +27741,13 @@ void main() {
     }
     for (const s of [-1, 1]) {
       p(g, "cone", 16769162, [s * 0.55, 1.95, 0], [0.18, 0.55, 0.18]).rotation.z = -s * 0.45;
-      p(g, "boule", 16777215, [s * 0.33, 1.42, 0.8], [0.25, 0.29, 0.18], true);
+      p(g, "boule", 11844292, [s * 0.33, 1.42, 0.8], [0.25, 0.29, 0.18], true);
       p(g, "boule", 1053471, [s * 0.3, 1.42, 0.98], [0.11, 0.14, 0.06], true);
     }
     const bouche = new Group();
     bouche.position.set(0, 0.74, 0.88);
     p(bouche, "boule", 3802902, [0, 0, 0], [0.55, 0.3, 0.16], true);
-    for (const x of [-0.3, -0.1, 0.1, 0.3]) p(bouche, "cone", 16777215, [x, 0.17, 0.13], [0.08, 0.17, 0.06], true).rotation.x = Math.PI;
+    for (const x of [-0.3, -0.1, 0.1, 0.3]) p(bouche, "cone", 11844292, [x, 0.17, 0.13], [0.08, 0.17, 0.06], true).rotation.x = Math.PI;
     g.add(bouche);
     g.userData.bouche = bouche;
     return g;
@@ -27757,6 +27837,1371 @@ void main() {
     if (al2 < 1e6) return `${nombre(al2)} ann\xE9es-lumi\xE8re`;
     if (al2 < 1e9) return `${nombre(al2 / 1e6)} millions d'al`;
     return `${nombre(al2 / 1e9)} milliards d'al`;
+  }
+
+  // node_modules/three/examples/jsm/shaders/CopyShader.js
+  var CopyShader = {
+    name: "CopyShader",
+    uniforms: {
+      "tDiffuse": { value: null },
+      "opacity": { value: 1 }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+
+		uniform float opacity;
+
+		uniform sampler2D tDiffuse;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+			gl_FragColor = opacity * texel;
+
+
+		}`
+    )
+  };
+
+  // node_modules/three/examples/jsm/postprocessing/Pass.js
+  var Pass = class {
+    /**
+     * Constructs a new pass.
+     */
+    constructor() {
+      this.isPass = true;
+      this.enabled = true;
+      this.needsSwap = true;
+      this.clear = false;
+      this.renderToScreen = false;
+    }
+    /**
+     * Sets the size of the pass.
+     *
+     * @abstract
+     * @param {number} width - The width to set.
+     * @param {number} height - The height to set.
+     */
+    setSize() {
+    }
+    /**
+     * This method holds the render logic of a pass. It must be implemented in all derived classes.
+     *
+     * @abstract
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render() {
+      console.error("THREE.Pass: .render() must be implemented in derived pass.");
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     *
+     * @abstract
+     */
+    dispose() {
+    }
+  };
+  var _camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  var FullscreenTriangleGeometry = class extends BufferGeometry {
+    constructor() {
+      super();
+      this.setAttribute("position", new Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+      this.setAttribute("uv", new Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
+    }
+  };
+  var _geometry2 = new FullscreenTriangleGeometry();
+  var FullScreenQuad = class {
+    /**
+     * Constructs a new full screen quad.
+     *
+     * @param {?Material} material - The material to render te full screen quad with.
+     */
+    constructor(material) {
+      this._mesh = new Mesh(_geometry2, material);
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the instance is no longer used in your app.
+     */
+    dispose() {
+      this._mesh.geometry.dispose();
+    }
+    /**
+     * Renders the full screen quad.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     */
+    render(renderer) {
+      renderer.render(this._mesh, _camera);
+    }
+    /**
+     * The quad's material.
+     *
+     * @type {?Material}
+     */
+    get material() {
+      return this._mesh.material;
+    }
+    set material(value) {
+      this._mesh.material = value;
+    }
+  };
+
+  // node_modules/three/examples/jsm/postprocessing/ShaderPass.js
+  var ShaderPass = class extends Pass {
+    /**
+     * Constructs a new shader pass.
+     *
+     * @param {Object|ShaderMaterial} [shader] - A shader object holding vertex and fragment shader as well as
+     * defines and uniforms. It's also valid to pass a custom shader material.
+     * @param {string} [textureID='tDiffuse'] - The name of the texture uniform that should sample
+     * the read buffer.
+     */
+    constructor(shader, textureID = "tDiffuse") {
+      super();
+      this.textureID = textureID;
+      this.uniforms = null;
+      this.material = null;
+      if (shader instanceof ShaderMaterial) {
+        this.uniforms = shader.uniforms;
+        this.material = shader;
+      } else if (shader) {
+        this.uniforms = UniformsUtils.clone(shader.uniforms);
+        this.material = new ShaderMaterial({
+          name: shader.name !== void 0 ? shader.name : "unspecified",
+          defines: Object.assign({}, shader.defines),
+          uniforms: this.uniforms,
+          vertexShader: shader.vertexShader,
+          fragmentShader: shader.fragmentShader
+        });
+      }
+      this._fsQuad = new FullScreenQuad(this.material);
+    }
+    /**
+     * Performs the shader pass.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer, writeBuffer, readBuffer) {
+      if (this.uniforms[this.textureID]) {
+        this.uniforms[this.textureID].value = readBuffer.texture;
+      }
+      this._fsQuad.material = this.material;
+      if (this.renderToScreen) {
+        renderer.setRenderTarget(null);
+        this._fsQuad.render(renderer);
+      } else {
+        renderer.setRenderTarget(writeBuffer);
+        if (this.clear) renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+        this._fsQuad.render(renderer);
+      }
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     */
+    dispose() {
+      this.material.dispose();
+      this._fsQuad.dispose();
+    }
+  };
+
+  // node_modules/three/examples/jsm/postprocessing/MaskPass.js
+  var MaskPass = class extends Pass {
+    /**
+     * Constructs a new mask pass.
+     *
+     * @param {Scene} scene - The 3D objects in this scene will define the mask.
+     * @param {Camera} camera - The camera.
+     */
+    constructor(scene2, camera2) {
+      super();
+      this.scene = scene2;
+      this.camera = camera2;
+      this.clear = true;
+      this.needsSwap = false;
+      this.inverse = false;
+    }
+    /**
+     * Performs a mask pass with the configured scene and camera.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer, writeBuffer, readBuffer) {
+      const context = renderer.getContext();
+      const state = renderer.state;
+      state.buffers.color.setMask(false);
+      state.buffers.depth.setMask(false);
+      state.buffers.color.setLocked(true);
+      state.buffers.depth.setLocked(true);
+      let writeValue, clearValue;
+      if (this.inverse) {
+        writeValue = 0;
+        clearValue = 1;
+      } else {
+        writeValue = 1;
+        clearValue = 0;
+      }
+      state.buffers.stencil.setTest(true);
+      state.buffers.stencil.setOp(context.REPLACE, context.REPLACE, context.REPLACE);
+      state.buffers.stencil.setFunc(context.ALWAYS, writeValue, 4294967295);
+      state.buffers.stencil.setClear(clearValue);
+      state.buffers.stencil.setLocked(true);
+      renderer.setRenderTarget(readBuffer);
+      if (this.clear) renderer.clear();
+      renderer.render(this.scene, this.camera);
+      renderer.setRenderTarget(writeBuffer);
+      if (this.clear) renderer.clear();
+      renderer.render(this.scene, this.camera);
+      state.buffers.color.setLocked(false);
+      state.buffers.depth.setLocked(false);
+      state.buffers.color.setMask(true);
+      state.buffers.depth.setMask(true);
+      state.buffers.stencil.setLocked(false);
+      state.buffers.stencil.setFunc(context.EQUAL, 1, 4294967295);
+      state.buffers.stencil.setOp(context.KEEP, context.KEEP, context.KEEP);
+      state.buffers.stencil.setLocked(true);
+    }
+  };
+  var ClearMaskPass = class extends Pass {
+    /**
+     * Constructs a new clear mask pass.
+     */
+    constructor() {
+      super();
+      this.needsSwap = false;
+    }
+    /**
+     * Performs the clear of the currently defined mask.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer) {
+      renderer.state.buffers.stencil.setLocked(false);
+      renderer.state.buffers.stencil.setTest(false);
+    }
+  };
+
+  // node_modules/three/examples/jsm/postprocessing/EffectComposer.js
+  var EffectComposer = class {
+    /**
+     * Constructs a new effect composer.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} [renderTarget] - This render target and a clone will
+     * be used as the internal read and write buffers. If not given, the composer creates
+     * the buffers automatically.
+     */
+    constructor(renderer, renderTarget) {
+      this.renderer = renderer;
+      this._pixelRatio = renderer.getPixelRatio();
+      if (renderTarget === void 0) {
+        const size = renderer.getSize(new Vector2());
+        this._width = size.width;
+        this._height = size.height;
+        renderTarget = new WebGLRenderTarget(this._width * this._pixelRatio, this._height * this._pixelRatio, { type: HalfFloatType });
+        renderTarget.texture.name = "EffectComposer.rt1";
+      } else {
+        this._width = renderTarget.width;
+        this._height = renderTarget.height;
+      }
+      this.renderTarget1 = renderTarget;
+      this.renderTarget2 = renderTarget.clone();
+      this.renderTarget2.texture.name = "EffectComposer.rt2";
+      this.writeBuffer = this.renderTarget1;
+      this.readBuffer = this.renderTarget2;
+      this.renderToScreen = true;
+      this.passes = [];
+      this.copyPass = new ShaderPass(CopyShader);
+      this.copyPass.material.blending = NoBlending;
+      this.clock = new Clock();
+    }
+    /**
+     * Swaps the internal read/write buffers.
+     */
+    swapBuffers() {
+      const tmp = this.readBuffer;
+      this.readBuffer = this.writeBuffer;
+      this.writeBuffer = tmp;
+    }
+    /**
+     * Adds the given pass to the pass chain.
+     *
+     * @param {Pass} pass - The pass to add.
+     */
+    addPass(pass) {
+      this.passes.push(pass);
+      pass.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+    }
+    /**
+     * Inserts the given pass at a given index.
+     *
+     * @param {Pass} pass - The pass to insert.
+     * @param {number} index - The index into the pass chain.
+     */
+    insertPass(pass, index) {
+      this.passes.splice(index, 0, pass);
+      pass.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+    }
+    /**
+     * Removes the given pass from the pass chain.
+     *
+     * @param {Pass} pass - The pass to remove.
+     */
+    removePass(pass) {
+      const index = this.passes.indexOf(pass);
+      if (index !== -1) {
+        this.passes.splice(index, 1);
+      }
+    }
+    /**
+     * Returns `true` if the pass for the given index is the last enabled pass in the pass chain.
+     *
+     * @param {number} passIndex - The pass index.
+     * @return {boolean} Whether the pass for the given index is the last pass in the pass chain.
+     */
+    isLastEnabledPass(passIndex) {
+      for (let i = passIndex + 1; i < this.passes.length; i++) {
+        if (this.passes[i].enabled) {
+          return false;
+        }
+      }
+      return true;
+    }
+    /**
+     * Executes all enabled post-processing passes in order to produce the final frame.
+     *
+     * @param {number} deltaTime - The delta time in seconds. If not given, the composer computes
+     * its own time delta value.
+     */
+    render(deltaTime) {
+      if (deltaTime === void 0) {
+        deltaTime = this.clock.getDelta();
+      }
+      const currentRenderTarget = this.renderer.getRenderTarget();
+      let maskActive = false;
+      for (let i = 0, il = this.passes.length; i < il; i++) {
+        const pass = this.passes[i];
+        if (pass.enabled === false) continue;
+        pass.renderToScreen = this.renderToScreen && this.isLastEnabledPass(i);
+        pass.render(this.renderer, this.writeBuffer, this.readBuffer, deltaTime, maskActive);
+        if (pass.needsSwap) {
+          if (maskActive) {
+            const context = this.renderer.getContext();
+            const stencil = this.renderer.state.buffers.stencil;
+            stencil.setFunc(context.NOTEQUAL, 1, 4294967295);
+            this.copyPass.render(this.renderer, this.writeBuffer, this.readBuffer, deltaTime);
+            stencil.setFunc(context.EQUAL, 1, 4294967295);
+          }
+          this.swapBuffers();
+        }
+        if (MaskPass !== void 0) {
+          if (pass instanceof MaskPass) {
+            maskActive = true;
+          } else if (pass instanceof ClearMaskPass) {
+            maskActive = false;
+          }
+        }
+      }
+      this.renderer.setRenderTarget(currentRenderTarget);
+    }
+    /**
+     * Resets the internal state of the EffectComposer.
+     *
+     * @param {WebGLRenderTarget} [renderTarget] - This render target has the same purpose like
+     * the one from the constructor. If set, it is used to setup the read and write buffers.
+     */
+    reset(renderTarget) {
+      if (renderTarget === void 0) {
+        const size = this.renderer.getSize(new Vector2());
+        this._pixelRatio = this.renderer.getPixelRatio();
+        this._width = size.width;
+        this._height = size.height;
+        renderTarget = this.renderTarget1.clone();
+        renderTarget.setSize(this._width * this._pixelRatio, this._height * this._pixelRatio);
+      }
+      this.renderTarget1.dispose();
+      this.renderTarget2.dispose();
+      this.renderTarget1 = renderTarget;
+      this.renderTarget2 = renderTarget.clone();
+      this.writeBuffer = this.renderTarget1;
+      this.readBuffer = this.renderTarget2;
+    }
+    /**
+     * Resizes the internal read and write buffers as well as all passes. Similar to {@link WebGLRenderer#setSize},
+     * this method honors the current pixel ration.
+     *
+     * @param {number} width - The width in logical pixels.
+     * @param {number} height - The height in logical pixels.
+     */
+    setSize(width, height) {
+      this._width = width;
+      this._height = height;
+      const effectiveWidth = this._width * this._pixelRatio;
+      const effectiveHeight = this._height * this._pixelRatio;
+      this.renderTarget1.setSize(effectiveWidth, effectiveHeight);
+      this.renderTarget2.setSize(effectiveWidth, effectiveHeight);
+      for (let i = 0; i < this.passes.length; i++) {
+        this.passes[i].setSize(effectiveWidth, effectiveHeight);
+      }
+    }
+    /**
+     * Sets device pixel ratio. This is usually used for HiDPI device to prevent blurring output.
+     * Setting the pixel ratio will automatically resize the composer.
+     *
+     * @param {number} pixelRatio - The pixel ratio to set.
+     */
+    setPixelRatio(pixelRatio) {
+      this._pixelRatio = pixelRatio;
+      this.setSize(this._width, this._height);
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the composer is no longer used in your app.
+     */
+    dispose() {
+      this.renderTarget1.dispose();
+      this.renderTarget2.dispose();
+      this.copyPass.dispose();
+    }
+  };
+
+  // node_modules/three/examples/jsm/postprocessing/RenderPass.js
+  var RenderPass = class extends Pass {
+    /**
+     * Constructs a new render pass.
+     *
+     * @param {Scene} scene - The scene to render.
+     * @param {Camera} camera - The camera.
+     * @param {?Material} [overrideMaterial=null] - The override material. If set, this material is used
+     * for all objects in the scene.
+     * @param {?(number|Color|string)} [clearColor=null] - The clear color of the render pass.
+     * @param {?number} [clearAlpha=null] - The clear alpha of the render pass.
+     */
+    constructor(scene2, camera2, overrideMaterial = null, clearColor = null, clearAlpha = null) {
+      super();
+      this.scene = scene2;
+      this.camera = camera2;
+      this.overrideMaterial = overrideMaterial;
+      this.clearColor = clearColor;
+      this.clearAlpha = clearAlpha;
+      this.clear = true;
+      this.clearDepth = false;
+      this.needsSwap = false;
+      this._oldClearColor = new Color();
+    }
+    /**
+     * Performs a beauty pass with the configured scene and camera.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer, writeBuffer, readBuffer) {
+      const oldAutoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      let oldClearAlpha, oldOverrideMaterial;
+      if (this.overrideMaterial !== null) {
+        oldOverrideMaterial = this.scene.overrideMaterial;
+        this.scene.overrideMaterial = this.overrideMaterial;
+      }
+      if (this.clearColor !== null) {
+        renderer.getClearColor(this._oldClearColor);
+        renderer.setClearColor(this.clearColor, renderer.getClearAlpha());
+      }
+      if (this.clearAlpha !== null) {
+        oldClearAlpha = renderer.getClearAlpha();
+        renderer.setClearAlpha(this.clearAlpha);
+      }
+      if (this.clearDepth == true) {
+        renderer.clearDepth();
+      }
+      renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
+      if (this.clear === true) {
+        renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+      }
+      renderer.render(this.scene, this.camera);
+      if (this.clearColor !== null) {
+        renderer.setClearColor(this._oldClearColor);
+      }
+      if (this.clearAlpha !== null) {
+        renderer.setClearAlpha(oldClearAlpha);
+      }
+      if (this.overrideMaterial !== null) {
+        this.scene.overrideMaterial = oldOverrideMaterial;
+      }
+      renderer.autoClear = oldAutoClear;
+    }
+  };
+
+  // node_modules/three/examples/jsm/shaders/LuminosityHighPassShader.js
+  var LuminosityHighPassShader = {
+    name: "LuminosityHighPassShader",
+    uniforms: {
+      "tDiffuse": { value: null },
+      "luminosityThreshold": { value: 1 },
+      "smoothWidth": { value: 1 },
+      "defaultColor": { value: new Color(0) },
+      "defaultOpacity": { value: 0 }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+
+		uniform sampler2D tDiffuse;
+		uniform vec3 defaultColor;
+		uniform float defaultOpacity;
+		uniform float luminosityThreshold;
+		uniform float smoothWidth;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+
+			float v = luminance( texel.xyz );
+
+			vec4 outputColor = vec4( defaultColor.rgb, defaultOpacity );
+
+			float alpha = smoothstep( luminosityThreshold, luminosityThreshold + smoothWidth, v );
+
+			gl_FragColor = mix( outputColor, texel, alpha );
+
+		}`
+    )
+  };
+
+  // node_modules/three/examples/jsm/postprocessing/UnrealBloomPass.js
+  var UnrealBloomPass = class _UnrealBloomPass extends Pass {
+    /**
+     * Constructs a new Unreal Bloom pass.
+     *
+     * @param {Vector2} [resolution] - The effect's resolution.
+     * @param {number} [strength=1] - The Bloom strength.
+     * @param {number} radius - The Bloom radius.
+     * @param {number} threshold - The luminance threshold limits which bright areas contribute to the Bloom effect.
+     */
+    constructor(resolution, strength = 1, radius, threshold) {
+      super();
+      this.strength = strength;
+      this.radius = radius;
+      this.threshold = threshold;
+      this.resolution = resolution !== void 0 ? new Vector2(resolution.x, resolution.y) : new Vector2(256, 256);
+      this.clearColor = new Color(0, 0, 0);
+      this.needsSwap = false;
+      this.renderTargetsHorizontal = [];
+      this.renderTargetsVertical = [];
+      this.nMips = 5;
+      let resx = Math.round(this.resolution.x / 2);
+      let resy = Math.round(this.resolution.y / 2);
+      this.renderTargetBright = new WebGLRenderTarget(resx, resy, { type: HalfFloatType });
+      this.renderTargetBright.texture.name = "UnrealBloomPass.bright";
+      this.renderTargetBright.texture.generateMipmaps = false;
+      for (let i = 0; i < this.nMips; i++) {
+        const renderTargetHorizontal = new WebGLRenderTarget(resx, resy, { type: HalfFloatType });
+        renderTargetHorizontal.texture.name = "UnrealBloomPass.h" + i;
+        renderTargetHorizontal.texture.generateMipmaps = false;
+        this.renderTargetsHorizontal.push(renderTargetHorizontal);
+        const renderTargetVertical = new WebGLRenderTarget(resx, resy, { type: HalfFloatType });
+        renderTargetVertical.texture.name = "UnrealBloomPass.v" + i;
+        renderTargetVertical.texture.generateMipmaps = false;
+        this.renderTargetsVertical.push(renderTargetVertical);
+        resx = Math.round(resx / 2);
+        resy = Math.round(resy / 2);
+      }
+      const highPassShader = LuminosityHighPassShader;
+      this.highPassUniforms = UniformsUtils.clone(highPassShader.uniforms);
+      this.highPassUniforms["luminosityThreshold"].value = threshold;
+      this.highPassUniforms["smoothWidth"].value = 0.01;
+      this.materialHighPassFilter = new ShaderMaterial({
+        uniforms: this.highPassUniforms,
+        vertexShader: highPassShader.vertexShader,
+        fragmentShader: highPassShader.fragmentShader
+      });
+      this.separableBlurMaterials = [];
+      const kernelSizeArray = [3, 5, 7, 9, 11];
+      resx = Math.round(this.resolution.x / 2);
+      resy = Math.round(this.resolution.y / 2);
+      for (let i = 0; i < this.nMips; i++) {
+        this.separableBlurMaterials.push(this._getSeparableBlurMaterial(kernelSizeArray[i]));
+        this.separableBlurMaterials[i].uniforms["invSize"].value = new Vector2(1 / resx, 1 / resy);
+        resx = Math.round(resx / 2);
+        resy = Math.round(resy / 2);
+      }
+      this.compositeMaterial = this._getCompositeMaterial(this.nMips);
+      this.compositeMaterial.uniforms["blurTexture1"].value = this.renderTargetsVertical[0].texture;
+      this.compositeMaterial.uniforms["blurTexture2"].value = this.renderTargetsVertical[1].texture;
+      this.compositeMaterial.uniforms["blurTexture3"].value = this.renderTargetsVertical[2].texture;
+      this.compositeMaterial.uniforms["blurTexture4"].value = this.renderTargetsVertical[3].texture;
+      this.compositeMaterial.uniforms["blurTexture5"].value = this.renderTargetsVertical[4].texture;
+      this.compositeMaterial.uniforms["bloomStrength"].value = strength;
+      this.compositeMaterial.uniforms["bloomRadius"].value = 0.1;
+      const bloomFactors = [1, 0.8, 0.6, 0.4, 0.2];
+      this.compositeMaterial.uniforms["bloomFactors"].value = bloomFactors;
+      this.bloomTintColors = [new Vector3(1, 1, 1), new Vector3(1, 1, 1), new Vector3(1, 1, 1), new Vector3(1, 1, 1), new Vector3(1, 1, 1)];
+      this.compositeMaterial.uniforms["bloomTintColors"].value = this.bloomTintColors;
+      this.copyUniforms = UniformsUtils.clone(CopyShader.uniforms);
+      this.blendMaterial = new ShaderMaterial({
+        uniforms: this.copyUniforms,
+        vertexShader: CopyShader.vertexShader,
+        fragmentShader: CopyShader.fragmentShader,
+        blending: AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true
+      });
+      this._oldClearColor = new Color();
+      this._oldClearAlpha = 1;
+      this._basic = new MeshBasicMaterial();
+      this._fsQuad = new FullScreenQuad(null);
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     */
+    dispose() {
+      for (let i = 0; i < this.renderTargetsHorizontal.length; i++) {
+        this.renderTargetsHorizontal[i].dispose();
+      }
+      for (let i = 0; i < this.renderTargetsVertical.length; i++) {
+        this.renderTargetsVertical[i].dispose();
+      }
+      this.renderTargetBright.dispose();
+      for (let i = 0; i < this.separableBlurMaterials.length; i++) {
+        this.separableBlurMaterials[i].dispose();
+      }
+      this.compositeMaterial.dispose();
+      this.blendMaterial.dispose();
+      this._basic.dispose();
+      this._fsQuad.dispose();
+    }
+    /**
+     * Sets the size of the pass.
+     *
+     * @param {number} width - The width to set.
+     * @param {number} height - The height to set.
+     */
+    setSize(width, height) {
+      let resx = Math.round(width / 2);
+      let resy = Math.round(height / 2);
+      this.renderTargetBright.setSize(resx, resy);
+      for (let i = 0; i < this.nMips; i++) {
+        this.renderTargetsHorizontal[i].setSize(resx, resy);
+        this.renderTargetsVertical[i].setSize(resx, resy);
+        this.separableBlurMaterials[i].uniforms["invSize"].value = new Vector2(1 / resx, 1 / resy);
+        resx = Math.round(resx / 2);
+        resy = Math.round(resy / 2);
+      }
+    }
+    /**
+     * Performs the Bloom pass.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
+      renderer.getClearColor(this._oldClearColor);
+      this._oldClearAlpha = renderer.getClearAlpha();
+      const oldAutoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.setClearColor(this.clearColor, 0);
+      if (maskActive) renderer.state.buffers.stencil.setTest(false);
+      if (this.renderToScreen) {
+        this._fsQuad.material = this._basic;
+        this._basic.map = readBuffer.texture;
+        renderer.setRenderTarget(null);
+        renderer.clear();
+        this._fsQuad.render(renderer);
+      }
+      this.highPassUniforms["tDiffuse"].value = readBuffer.texture;
+      this.highPassUniforms["luminosityThreshold"].value = this.threshold;
+      this._fsQuad.material = this.materialHighPassFilter;
+      renderer.setRenderTarget(this.renderTargetBright);
+      renderer.clear();
+      this._fsQuad.render(renderer);
+      let inputRenderTarget = this.renderTargetBright;
+      for (let i = 0; i < this.nMips; i++) {
+        this._fsQuad.material = this.separableBlurMaterials[i];
+        this.separableBlurMaterials[i].uniforms["colorTexture"].value = inputRenderTarget.texture;
+        this.separableBlurMaterials[i].uniforms["direction"].value = _UnrealBloomPass.BlurDirectionX;
+        renderer.setRenderTarget(this.renderTargetsHorizontal[i]);
+        renderer.clear();
+        this._fsQuad.render(renderer);
+        this.separableBlurMaterials[i].uniforms["colorTexture"].value = this.renderTargetsHorizontal[i].texture;
+        this.separableBlurMaterials[i].uniforms["direction"].value = _UnrealBloomPass.BlurDirectionY;
+        renderer.setRenderTarget(this.renderTargetsVertical[i]);
+        renderer.clear();
+        this._fsQuad.render(renderer);
+        inputRenderTarget = this.renderTargetsVertical[i];
+      }
+      this._fsQuad.material = this.compositeMaterial;
+      this.compositeMaterial.uniforms["bloomStrength"].value = this.strength;
+      this.compositeMaterial.uniforms["bloomRadius"].value = this.radius;
+      this.compositeMaterial.uniforms["bloomTintColors"].value = this.bloomTintColors;
+      renderer.setRenderTarget(this.renderTargetsHorizontal[0]);
+      renderer.clear();
+      this._fsQuad.render(renderer);
+      this._fsQuad.material = this.blendMaterial;
+      this.copyUniforms["tDiffuse"].value = this.renderTargetsHorizontal[0].texture;
+      if (maskActive) renderer.state.buffers.stencil.setTest(true);
+      if (this.renderToScreen) {
+        renderer.setRenderTarget(null);
+        this._fsQuad.render(renderer);
+      } else {
+        renderer.setRenderTarget(readBuffer);
+        this._fsQuad.render(renderer);
+      }
+      renderer.setClearColor(this._oldClearColor, this._oldClearAlpha);
+      renderer.autoClear = oldAutoClear;
+    }
+    // internals
+    _getSeparableBlurMaterial(kernelRadius) {
+      const coefficients = [];
+      for (let i = 0; i < kernelRadius; i++) {
+        coefficients.push(0.39894 * Math.exp(-0.5 * i * i / (kernelRadius * kernelRadius)) / kernelRadius);
+      }
+      return new ShaderMaterial({
+        defines: {
+          "KERNEL_RADIUS": kernelRadius
+        },
+        uniforms: {
+          "colorTexture": { value: null },
+          "invSize": { value: new Vector2(0.5, 0.5) },
+          // inverse texture size
+          "direction": { value: new Vector2(0.5, 0.5) },
+          "gaussianCoefficients": { value: coefficients }
+          // precomputed Gaussian coefficients
+        },
+        vertexShader: `varying vec2 vUv;
+				void main() {
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+				}`,
+        fragmentShader: `#include <common>
+				varying vec2 vUv;
+				uniform sampler2D colorTexture;
+				uniform vec2 invSize;
+				uniform vec2 direction;
+				uniform float gaussianCoefficients[KERNEL_RADIUS];
+
+				void main() {
+					float weightSum = gaussianCoefficients[0];
+					vec3 diffuseSum = texture2D( colorTexture, vUv ).rgb * weightSum;
+					for( int i = 1; i < KERNEL_RADIUS; i ++ ) {
+						float x = float(i);
+						float w = gaussianCoefficients[i];
+						vec2 uvOffset = direction * invSize * x;
+						vec3 sample1 = texture2D( colorTexture, vUv + uvOffset ).rgb;
+						vec3 sample2 = texture2D( colorTexture, vUv - uvOffset ).rgb;
+						diffuseSum += (sample1 + sample2) * w;
+						weightSum += 2.0 * w;
+					}
+					gl_FragColor = vec4(diffuseSum/weightSum, 1.0);
+				}`
+      });
+    }
+    _getCompositeMaterial(nMips) {
+      return new ShaderMaterial({
+        defines: {
+          "NUM_MIPS": nMips
+        },
+        uniforms: {
+          "blurTexture1": { value: null },
+          "blurTexture2": { value: null },
+          "blurTexture3": { value: null },
+          "blurTexture4": { value: null },
+          "blurTexture5": { value: null },
+          "bloomStrength": { value: 1 },
+          "bloomFactors": { value: null },
+          "bloomTintColors": { value: null },
+          "bloomRadius": { value: 0 }
+        },
+        vertexShader: `varying vec2 vUv;
+				void main() {
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+				}`,
+        fragmentShader: `varying vec2 vUv;
+				uniform sampler2D blurTexture1;
+				uniform sampler2D blurTexture2;
+				uniform sampler2D blurTexture3;
+				uniform sampler2D blurTexture4;
+				uniform sampler2D blurTexture5;
+				uniform float bloomStrength;
+				uniform float bloomRadius;
+				uniform float bloomFactors[NUM_MIPS];
+				uniform vec3 bloomTintColors[NUM_MIPS];
+
+				float lerpBloomFactor(const in float factor) {
+					float mirrorFactor = 1.2 - factor;
+					return mix(factor, mirrorFactor, bloomRadius);
+				}
+
+				void main() {
+					gl_FragColor = bloomStrength * ( lerpBloomFactor(bloomFactors[0]) * vec4(bloomTintColors[0], 1.0) * texture2D(blurTexture1, vUv) +
+						lerpBloomFactor(bloomFactors[1]) * vec4(bloomTintColors[1], 1.0) * texture2D(blurTexture2, vUv) +
+						lerpBloomFactor(bloomFactors[2]) * vec4(bloomTintColors[2], 1.0) * texture2D(blurTexture3, vUv) +
+						lerpBloomFactor(bloomFactors[3]) * vec4(bloomTintColors[3], 1.0) * texture2D(blurTexture4, vUv) +
+						lerpBloomFactor(bloomFactors[4]) * vec4(bloomTintColors[4], 1.0) * texture2D(blurTexture5, vUv) );
+				}`
+      });
+    }
+  };
+  UnrealBloomPass.BlurDirectionX = new Vector2(1, 0);
+  UnrealBloomPass.BlurDirectionY = new Vector2(0, 1);
+
+  // node_modules/three/examples/jsm/shaders/OutputShader.js
+  var OutputShader = {
+    name: "OutputShader",
+    uniforms: {
+      "tDiffuse": { value: null },
+      "toneMappingExposure": { value: 1 }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+		precision highp float;
+
+		uniform mat4 modelViewMatrix;
+		uniform mat4 projectionMatrix;
+
+		attribute vec3 position;
+		attribute vec2 uv;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+
+		precision highp float;
+
+		uniform sampler2D tDiffuse;
+
+		#include <tonemapping_pars_fragment>
+		#include <colorspace_pars_fragment>
+
+		varying vec2 vUv;
+
+		void main() {
+
+			gl_FragColor = texture2D( tDiffuse, vUv );
+
+			// tone mapping
+
+			#ifdef LINEAR_TONE_MAPPING
+
+				gl_FragColor.rgb = LinearToneMapping( gl_FragColor.rgb );
+
+			#elif defined( REINHARD_TONE_MAPPING )
+
+				gl_FragColor.rgb = ReinhardToneMapping( gl_FragColor.rgb );
+
+			#elif defined( CINEON_TONE_MAPPING )
+
+				gl_FragColor.rgb = CineonToneMapping( gl_FragColor.rgb );
+
+			#elif defined( ACES_FILMIC_TONE_MAPPING )
+
+				gl_FragColor.rgb = ACESFilmicToneMapping( gl_FragColor.rgb );
+
+			#elif defined( AGX_TONE_MAPPING )
+
+				gl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb );
+
+			#elif defined( NEUTRAL_TONE_MAPPING )
+
+				gl_FragColor.rgb = NeutralToneMapping( gl_FragColor.rgb );
+
+			#elif defined( CUSTOM_TONE_MAPPING )
+
+				gl_FragColor.rgb = CustomToneMapping( gl_FragColor.rgb );
+
+			#endif
+
+			// color space
+
+			#ifdef SRGB_TRANSFER
+
+				gl_FragColor = sRGBTransferOETF( gl_FragColor );
+
+			#endif
+
+		}`
+    )
+  };
+
+  // node_modules/three/examples/jsm/postprocessing/OutputPass.js
+  var OutputPass = class extends Pass {
+    /**
+     * Constructs a new output pass.
+     */
+    constructor() {
+      super();
+      this.uniforms = UniformsUtils.clone(OutputShader.uniforms);
+      this.material = new RawShaderMaterial({
+        name: OutputShader.name,
+        uniforms: this.uniforms,
+        vertexShader: OutputShader.vertexShader,
+        fragmentShader: OutputShader.fragmentShader
+      });
+      this._fsQuad = new FullScreenQuad(this.material);
+      this._outputColorSpace = null;
+      this._toneMapping = null;
+    }
+    /**
+     * Performs the output pass.
+     *
+     * @param {WebGLRenderer} renderer - The renderer.
+     * @param {WebGLRenderTarget} writeBuffer - The write buffer. This buffer is intended as the rendering
+     * destination for the pass.
+     * @param {WebGLRenderTarget} readBuffer - The read buffer. The pass can access the result from the
+     * previous pass from this buffer.
+     * @param {number} deltaTime - The delta time in seconds.
+     * @param {boolean} maskActive - Whether masking is active or not.
+     */
+    render(renderer, writeBuffer, readBuffer) {
+      this.uniforms["tDiffuse"].value = readBuffer.texture;
+      this.uniforms["toneMappingExposure"].value = renderer.toneMappingExposure;
+      if (this._outputColorSpace !== renderer.outputColorSpace || this._toneMapping !== renderer.toneMapping) {
+        this._outputColorSpace = renderer.outputColorSpace;
+        this._toneMapping = renderer.toneMapping;
+        this.material.defines = {};
+        if (ColorManagement.getTransfer(this._outputColorSpace) === SRGBTransfer) this.material.defines.SRGB_TRANSFER = "";
+        if (this._toneMapping === LinearToneMapping) this.material.defines.LINEAR_TONE_MAPPING = "";
+        else if (this._toneMapping === ReinhardToneMapping) this.material.defines.REINHARD_TONE_MAPPING = "";
+        else if (this._toneMapping === CineonToneMapping) this.material.defines.CINEON_TONE_MAPPING = "";
+        else if (this._toneMapping === ACESFilmicToneMapping) this.material.defines.ACES_FILMIC_TONE_MAPPING = "";
+        else if (this._toneMapping === AgXToneMapping) this.material.defines.AGX_TONE_MAPPING = "";
+        else if (this._toneMapping === NeutralToneMapping) this.material.defines.NEUTRAL_TONE_MAPPING = "";
+        else if (this._toneMapping === CustomToneMapping) this.material.defines.CUSTOM_TONE_MAPPING = "";
+        this.material.needsUpdate = true;
+      }
+      if (this.renderToScreen === true) {
+        renderer.setRenderTarget(null);
+        this._fsQuad.render(renderer);
+      } else {
+        renderer.setRenderTarget(writeBuffer);
+        if (this.clear) renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+        this._fsQuad.render(renderer);
+      }
+    }
+    /**
+     * Frees the GPU-related resources allocated by this instance. Call this
+     * method whenever the pass is no longer used in your app.
+     */
+    dispose() {
+      this.material.dispose();
+      this._fsQuad.dispose();
+    }
+  };
+
+  // src/cinema.js
+  var LOOKS = [
+    { expo: 1.15, contraste: 1.1, saturation: 1.1, ombres: [-0.01, -5e-3, 0.045], lumieres: [1.08, 0.99, 0.88], bloom: 0.55, seuil: 0.8 },
+    // crypte : bleu nuit / bougie
+    { expo: 1.18, contraste: 1.08, saturation: 1.05, ombres: [-0.012, 0.012, 0.04], lumieres: [0.93, 1.02, 1.1], bloom: 0.6, seuil: 0.78 },
+    // nuit de lune
+    { expo: 1.05, contraste: 1.1, saturation: 1.15, ombres: [-0.015, 0.012, 0.035], lumieres: [1.12, 1, 0.87], bloom: 0.4, seuil: 0.85 },
+    // orange / sarcelle
+    { expo: 1.05, contraste: 1.08, saturation: 1.18, ombres: [-8e-3, 5e-3, 0.02], lumieres: [1.04, 1.02, 0.97], bloom: 0.25, seuil: 0.9 },
+    { expo: 1.1, contraste: 1.12, saturation: 1.15, ombres: [0, -5e-3, 0.03], lumieres: [1.04, 1, 1.02], bloom: 0.7, seuil: 0.7 },
+    { expo: 1.1, contraste: 1.12, saturation: 1.2, ombres: [0.015, -8e-3, 0.03], lumieres: [1.03, 0.98, 1.07], bloom: 0.75, seuil: 0.68 },
+    { expo: 1.1, contraste: 1.15, saturation: 1.2, ombres: [-5e-3, 0, 0.035], lumieres: [1, 1.02, 1.08], bloom: 0.8, seuil: 0.66 }
+  ];
+  var Etalonnage = {
+    uniforms: {
+      tDiffuse: { value: null },
+      temps: { value: 0 },
+      flou: { value: 1 },
+      texel: { value: new Vector2() },
+      contraste: { value: 1 },
+      saturation: { value: 1 },
+      ombres: { value: new Vector3() },
+      lumieres: { value: new Vector3(1, 1, 1) }
+    },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float temps, flou, contraste, saturation;
+    uniform vec2 texel; uniform vec3 ombres, lumieres; varying vec2 vUv;
+    void main(){
+      // Flou en haut et en bas de l'\xE9cran (effet maquette), net au centre.
+      float f = smoothstep(0.24, 0.5, abs(vUv.y - 0.5)) * flou;
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (f > 0.01) {
+        for (int i = 0; i < 8; i++) {
+          float a = float(i) * 0.785398;
+          c += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * texel * f * 4.0).rgb;
+        }
+        c /= 9.0;
+      }
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, saturation);
+      c = (c - 0.5) * contraste + 0.5;
+      c += ombres * (1.0 - smoothstep(0.0, 0.6, l));
+      c *= mix(vec3(1.0), lumieres, smoothstep(0.2, 0.9, l));
+      vec2 d = vUv - 0.5;
+      c *= 1.0 - dot(d, d) * 0.55;
+      float grain = fract(sin(dot(vUv * 913.0 + fract(temps), vec2(12.9898, 78.233))) * 43758.5453);
+      c += (grain - 0.5) * 0.028;
+      gl_FragColor = vec4(c, 1.0);
+    }`
+  };
+  function creerCinema(rendu2, scene2, camera2) {
+    rendu2.toneMapping = ACESFilmicToneMapping;
+    const cible = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    const composeur = new EffectComposer(rendu2, cible);
+    const halo2 = new UnrealBloomPass(new Vector2(256, 256), 0.5, 0.5, 0.8);
+    const etalonnage = new ShaderPass(Etalonnage);
+    composeur.addPass(new RenderPass(scene2, camera2));
+    composeur.addPass(halo2);
+    composeur.addPass(new OutputPass());
+    composeur.addPass(etalonnage);
+    const u = etalonnage.uniforms;
+    let actif = true;
+    return {
+      regler(i) {
+        const k = LOOKS[i];
+        rendu2.toneMappingExposure = k.expo;
+        halo2.strength = k.bloom;
+        halo2.threshold = k.seuil;
+        u.contraste.value = k.contraste;
+        u.saturation.value = k.saturation;
+        u.ombres.value.fromArray(k.ombres);
+        u.lumieres.value.fromArray(k.lumieres);
+      },
+      taille(l, h, ratio) {
+        composeur.setPixelRatio(ratio);
+        composeur.setSize(l, h);
+        u.texel.value.set(1 / l, 1 / h);
+      },
+      qualite(haute) {
+        actif = haute;
+      },
+      dessiner(temps) {
+        u.temps.value = temps;
+        if (actif) composeur.render();
+        else rendu2.render(scene2, camera2);
+      }
+    };
+  }
+
+  // node_modules/three/examples/jsm/objects/Reflector.js
+  var Reflector = class _Reflector extends Mesh {
+    /**
+     * Constructs a new reflector.
+     *
+     * @param {BufferGeometry} geometry - The reflector's geometry.
+     * @param {Reflector~Options} [options] - The configuration options.
+     */
+    constructor(geometry, options = {}) {
+      super(geometry);
+      this.isReflector = true;
+      this.type = "Reflector";
+      this.forceUpdate = false;
+      this.camera = new PerspectiveCamera();
+      const scope = this;
+      const color = options.color !== void 0 ? new Color(options.color) : new Color(8355711);
+      const textureWidth = options.textureWidth || 512;
+      const textureHeight = options.textureHeight || 512;
+      const clipBias = options.clipBias || 0;
+      const shader = options.shader || _Reflector.ReflectorShader;
+      const multisample = options.multisample !== void 0 ? options.multisample : 4;
+      const reflectorPlane = new Plane();
+      const normal = new Vector3();
+      const reflectorWorldPosition = new Vector3();
+      const cameraWorldPosition = new Vector3();
+      const rotationMatrix = new Matrix4();
+      const lookAtPosition = new Vector3(0, 0, -1);
+      const clipPlane = new Vector4();
+      const view = new Vector3();
+      const target = new Vector3();
+      const q = new Vector4();
+      const textureMatrix = new Matrix4();
+      const virtualCamera = this.camera;
+      const renderTarget = new WebGLRenderTarget(textureWidth, textureHeight, { samples: multisample, type: HalfFloatType });
+      const material = new ShaderMaterial({
+        name: shader.name !== void 0 ? shader.name : "unspecified",
+        uniforms: UniformsUtils.clone(shader.uniforms),
+        fragmentShader: shader.fragmentShader,
+        vertexShader: shader.vertexShader
+      });
+      material.uniforms["tDiffuse"].value = renderTarget.texture;
+      material.uniforms["color"].value = color;
+      material.uniforms["textureMatrix"].value = textureMatrix;
+      this.material = material;
+      this.onBeforeRender = function(renderer, scene2, camera2) {
+        reflectorWorldPosition.setFromMatrixPosition(scope.matrixWorld);
+        cameraWorldPosition.setFromMatrixPosition(camera2.matrixWorld);
+        rotationMatrix.extractRotation(scope.matrixWorld);
+        normal.set(0, 0, 1);
+        normal.applyMatrix4(rotationMatrix);
+        view.subVectors(reflectorWorldPosition, cameraWorldPosition);
+        const isFacingAway = view.dot(normal) > 0;
+        if (isFacingAway === true && this.forceUpdate === false) return;
+        view.reflect(normal).negate();
+        view.add(reflectorWorldPosition);
+        rotationMatrix.extractRotation(camera2.matrixWorld);
+        lookAtPosition.set(0, 0, -1);
+        lookAtPosition.applyMatrix4(rotationMatrix);
+        lookAtPosition.add(cameraWorldPosition);
+        target.subVectors(reflectorWorldPosition, lookAtPosition);
+        target.reflect(normal).negate();
+        target.add(reflectorWorldPosition);
+        virtualCamera.position.copy(view);
+        virtualCamera.up.set(0, 1, 0);
+        virtualCamera.up.applyMatrix4(rotationMatrix);
+        virtualCamera.up.reflect(normal);
+        virtualCamera.lookAt(target);
+        virtualCamera.far = camera2.far;
+        virtualCamera.updateMatrixWorld();
+        virtualCamera.projectionMatrix.copy(camera2.projectionMatrix);
+        textureMatrix.set(
+          0.5,
+          0,
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0,
+          0.5,
+          0.5,
+          0,
+          0,
+          0,
+          1
+        );
+        textureMatrix.multiply(virtualCamera.projectionMatrix);
+        textureMatrix.multiply(virtualCamera.matrixWorldInverse);
+        textureMatrix.multiply(scope.matrixWorld);
+        reflectorPlane.setFromNormalAndCoplanarPoint(normal, reflectorWorldPosition);
+        reflectorPlane.applyMatrix4(virtualCamera.matrixWorldInverse);
+        clipPlane.set(reflectorPlane.normal.x, reflectorPlane.normal.y, reflectorPlane.normal.z, reflectorPlane.constant);
+        const projectionMatrix = virtualCamera.projectionMatrix;
+        q.x = (Math.sign(clipPlane.x) + projectionMatrix.elements[8]) / projectionMatrix.elements[0];
+        q.y = (Math.sign(clipPlane.y) + projectionMatrix.elements[9]) / projectionMatrix.elements[5];
+        q.z = -1;
+        q.w = (1 + projectionMatrix.elements[10]) / projectionMatrix.elements[14];
+        clipPlane.multiplyScalar(2 / clipPlane.dot(q));
+        projectionMatrix.elements[2] = clipPlane.x;
+        projectionMatrix.elements[6] = clipPlane.y;
+        projectionMatrix.elements[10] = clipPlane.z + 1 - clipBias;
+        projectionMatrix.elements[14] = clipPlane.w;
+        scope.visible = false;
+        const currentRenderTarget = renderer.getRenderTarget();
+        const currentXrEnabled = renderer.xr.enabled;
+        const currentShadowAutoUpdate = renderer.shadowMap.autoUpdate;
+        renderer.xr.enabled = false;
+        renderer.shadowMap.autoUpdate = false;
+        renderer.setRenderTarget(renderTarget);
+        renderer.state.buffers.depth.setMask(true);
+        if (renderer.autoClear === false) renderer.clear();
+        renderer.render(scene2, virtualCamera);
+        renderer.xr.enabled = currentXrEnabled;
+        renderer.shadowMap.autoUpdate = currentShadowAutoUpdate;
+        renderer.setRenderTarget(currentRenderTarget);
+        const viewport = camera2.viewport;
+        if (viewport !== void 0) {
+          renderer.state.viewport(viewport);
+        }
+        scope.visible = true;
+        this.forceUpdate = false;
+      };
+      this.getRenderTarget = function() {
+        return renderTarget;
+      };
+      this.dispose = function() {
+        renderTarget.dispose();
+        scope.material.dispose();
+      };
+    }
+  };
+  Reflector.ReflectorShader = {
+    name: "ReflectorShader",
+    uniforms: {
+      "color": {
+        value: null
+      },
+      "tDiffuse": {
+        value: null
+      },
+      "textureMatrix": {
+        value: null
+      }
+    },
+    vertexShader: (
+      /* glsl */
+      `
+		uniform mat4 textureMatrix;
+		varying vec4 vUv;
+
+		#include <common>
+		#include <logdepthbuf_pars_vertex>
+
+		void main() {
+
+			vUv = textureMatrix * vec4( position, 1.0 );
+
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+			#include <logdepthbuf_vertex>
+
+		}`
+    ),
+    fragmentShader: (
+      /* glsl */
+      `
+		uniform vec3 color;
+		uniform sampler2D tDiffuse;
+		varying vec4 vUv;
+
+		#include <logdepthbuf_pars_fragment>
+
+		float blendOverlay( float base, float blend ) {
+
+			return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
+
+		}
+
+		vec3 blendOverlay( vec3 base, vec3 blend ) {
+
+			return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
+
+		}
+
+		void main() {
+
+			#include <logdepthbuf_fragment>
+
+			vec4 base = texture2DProj( tDiffuse, vUv );
+			gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );
+
+			#include <tonemapping_fragment>
+			#include <colorspace_fragment>
+
+		}`
+    )
+  };
+
+  // src/volume.js
+  var BRUIT = `
+  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float bruit(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }`;
+  function matiere(couleur, force, fragment2) {
+    return new ShaderMaterial({
+      uniforms: { couleur: { value: new Color(couleur) }, force: { value: force }, temps: { value: 0 } },
+      vertexShader: `varying vec2 vUv; varying vec3 vN, vVue, vMonde;
+      void main(){ vUv = uv; vec4 m = modelMatrix * vec4(position, 1.0); vMonde = m.xyz;
+        vec4 v = viewMatrix * m; vVue = -v.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }`,
+      fragmentShader: `uniform vec3 couleur; uniform float force, temps; varying vec2 vUv; varying vec3 vN, vVue, vMonde; ${BRUIT} ${fragment2}`,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      blending: AdditiveBlending
+    });
+  }
+  function rayon(haut, bas, rayonHaut, rayonBas, couleur, force) {
+    const a = new Vector3(...haut), b = new Vector3(...bas);
+    const geo = new CylinderGeometry(rayonHaut, rayonBas, a.distanceTo(b), 20, 1, true);
+    const mat2 = matiere(couleur, force, `void main(){
+    // Plus dense au coeur du faisceau, fondu aux bords et vers le sol.
+    float coeur = pow(abs(dot(normalize(vN), normalize(vVue))), 2.0);
+    float chute = smoothstep(0.0, 0.35, vUv.y) * (0.35 + 0.65 * vUv.y);
+    float poussiere = 0.65 + 0.7 * bruit(vec2(vUv.x * 14.0, vUv.y * 5.0 - temps * 0.25));
+    gl_FragColor = vec4(couleur, coeur * chute * poussiere * force);
+  }`);
+    const m = new Mesh(geo, mat2);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), a.clone().sub(b).normalize());
+    return m;
+  }
+  function brume(taille, hauteur, couleur, force) {
+    const mat2 = matiere(couleur, force, `void main(){
+    vec2 p = vMonde.xz * 0.055 + vec2(temps * 0.05, temps * 0.022 + vMonde.y);
+    float n = bruit(p) * 0.65 + bruit(p * 2.7) * 0.35;
+    float bord = 1.0 - smoothstep(0.35, 0.5, length(vUv - 0.5));
+    gl_FragColor = vec4(couleur, smoothstep(0.42, 0.85, n) * force * bord);
+  }`);
+    const m = new Mesh(new PlaneGeometry(taille, taille), mat2);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = hauteur;
+    return m;
   }
 
   // src/decor.js
@@ -27938,11 +29383,31 @@ void main() {
         pts.position.x = Math.sin(t * vitesse * 0.4) * 2;
       });
     };
+    const miroirs = [];
+    const refleter = (surface, opacite, teinte) => {
+      const m = poser(new Reflector(
+        garder(new PlaneGeometry(demi * 2, demi * 2)),
+        { textureWidth: 768, textureHeight: 768, color: teinte, clipBias: 3e-3 }
+      ), 0, -0.04, 0);
+      m.rotation.x = -Math.PI / 2;
+      jetables.push(m);
+      surface.material.transparent = true;
+      miroirs.push({ m, surface, opacite });
+    };
+    const volume = (m, force) => {
+      groupe.add(m);
+      jetables.push(m.geometry, m.material);
+      m.renderOrder = 2;
+      anims.push((t) => {
+        m.material.uniforms.temps.value = t;
+      });
+      return m;
+    };
     let fond, lumiere = { ciel: 13621503, sol: 3811914, amb: 1.5, sun: 16773590, fort: 1.8 };
     if (niveau === 0) {
       fond = "#0b0712";
       lumiere = { ciel: 10259711, sol: 2757664, amb: 1.6, sun: 16763274, fort: 1.7 };
-      sol("dalles", 9);
+      refleter(sol("dalles", 9), 0.8, 9078432);
       plan(garder(toile(256, (g, s) => {
         g.fillStyle = "#7d1128";
         g.fillRect(0, 0, s, s);
@@ -27975,6 +29440,7 @@ void main() {
         forme(new CircleGeometry(2.5, 20), c, x, 12, -demi + 0.1, true);
         forme(new BoxGeometry(0.3, 11, 0.2), 1840936, x, 8.5, -demi + 0.2);
         lueurA(c, 18, x, 9, -demi + 1, 0.45);
+        volume(rayon([x, 11, -demi + 0.5], [x + 7, 0, -demi + 24], 2.4, 6.5, c, 0.3));
         plan(
           garder(toile(64, (g) => halo(g, 32, 32, 32, "#ffffff"))),
           12,
@@ -28014,6 +29480,8 @@ void main() {
         b.rotation.y = -cote * Math.PI / 2;
       }
       particules(260, 16757850, 0.35, 12, 0.5);
+      for (let z = -36; z <= 36; z += 36) for (const x of [-30, 30]) volume(rayon([x - 6, 30, z - 8], [x, 0, z], 1.5, 8, 10128639, 0.2));
+      volume(brume(demi * 2, 0.5, 6970024, 0.16));
     } else if (niveau === 1) {
       fond = ciel("#0d0a2b", "#4a2d6b");
       lumiere = { ciel: 9413887, sol: 1320476, amb: 1.7, sun: 13228287, fort: 1.8 };
@@ -28050,10 +29518,16 @@ void main() {
         });
       }
       particules(220, 13107050, 0.45, 7, 0.7);
+      for (let i = 0; i < 7; i++) {
+        const x = al(-55, 55), z = al(-55, 55);
+        volume(rayon([x - 18, 48, z - 26], [x, 0, z], 2, al(6, 10), 11190271, 0.17));
+      }
+      volume(brume(demi * 3, 0.6, 9085152, 0.24));
+      volume(brume(demi * 3, 1.7, 7375048, 0.12));
     } else if (niveau === 2) {
       fond = ciel("#4a6fc4", "#ffb27a");
       lumiere = { ciel: 16769996, sol: 4866128, amb: 1.6, sun: 16761466, fort: 2.4 };
-      sol("rues", 6);
+      refleter(sol("rues", 6), 0.84, 7829384);
       terrainAutour(4013898);
       autour(150, 45, (x, z) => {
         const l = al(5, 9), h = al(7, 28);
@@ -28062,10 +29536,15 @@ void main() {
       });
       forme(new CircleGeometry(30, 32), 16765818, 90, 6, -demi - 140, true);
       lueurA(16751189, 150, 90, 6, -demi - 135, 0.6);
+      for (let i = 0; i < 6; i++) {
+        const x = -55 + i * 22;
+        volume(rayon([x + 22, 45, -demi], [x, 0, al(-35, 30)], 1.5, al(5, 9), 16756848, 0.12));
+      }
     } else if (niveau === 3) {
       fond = ciel("#06122b", "#2a6aa8");
       lumiere = { ciel: 14348543, sol: 1718869, amb: 1.7, sun: 16774365, fort: 2 };
       const mer = sol("ocean", 5);
+      refleter(mer, 0.82, 6986432);
       anims.push((t) => mer.material.map.offset.set(Math.sin(t * 0.08) * 0.05, t * 6e-3));
       terrainAutour(1328751);
       for (let i = 0; i < 26; i++) {
@@ -28114,6 +29593,12 @@ void main() {
       brume: [722706, 3810646, 14259839, 2052479][niveau] ?? null,
       lumiere,
       animer: (t) => anims.forEach((a) => a(t)),
+      reflets(actifs) {
+        for (const { m, surface, opacite } of miroirs) {
+          m.visible = actifs;
+          surface.material.opacity = actifs ? opacite : 1;
+        }
+      },
       liberer: () => jetables.forEach((j) => j.dispose())
     };
   }
@@ -28154,10 +29639,10 @@ void main() {
   var DEMI = 75;
   var $ = (id) => document.getElementById(id);
   var rendu = new WebGLRenderer({ antialias: true });
-  rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
   document.body.prepend(rendu.domElement);
   var scene = new Scene();
   var camera = new PerspectiveCamera(50, 1, 0.5, 2e3);
+  var cinema = creerCinema(rendu, scene, camera);
   rendu.shadowMap.enabled = true;
   rendu.shadowMap.type = PCFSoftShadowMap;
   var ambiance = new HemisphereLight(14673663, 3811914, 1.7);
@@ -28168,13 +29653,24 @@ void main() {
   soleil.shadow.camera.far = 400;
   scene.add(ambiance, soleil, soleil.target);
   var eclats = creerEclats(scene);
+  var qualite = matchMedia("(pointer: coarse)").matches ? 1 : 2;
+  var qualiteChoisie = false;
   function redimensionner() {
+    const ratio = Math.min(devicePixelRatio, qualite === 2 ? 1.75 : 1.25);
+    rendu.setPixelRatio(ratio);
     rendu.setSize(innerWidth, innerHeight, false);
+    cinema.taille(innerWidth, innerHeight, ratio);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
+  function appliquerQualite(q) {
+    qualite = q;
+    cinema.qualite(q > 0);
+    habillage?.reflets(q === 2);
+    redimensionner();
+    $("qualite").textContent = `Image : ${["simple", "belle", "cin\xE9ma"][q]}`;
+  }
   addEventListener("resize", redimensionner);
-  redimensionner();
   var heros = gloup();
   heros.traverse((n) => {
     if (n.isMesh) n.castShadow = !n.material.isMeshBasicMaterial;
@@ -28201,26 +29697,27 @@ void main() {
     anneaux.instanceMatrix.needsUpdate = true;
   }
   var zoom = 1;
+  var secousse = 0;
   var etat = { mode: "titre", niveau: 0, rayon: 1, x: 0, z: 0, avales: 0, objets: [], invincible: 0, temps: 0 };
   var decor = null;
   var audio = null;
-  function son(freq, duree = 0.12, type = "square") {
+  function son(freq, duree2 = 0.12, type = "square") {
     if (!audio) return;
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
-    o.frequency.exponentialRampToValueAtTime(freq * 2, t + duree);
+    o.frequency.exponentialRampToValueAtTime(freq * 2, t + duree2);
     g.gain.setValueAtTime(0.06, t);
-    g.gain.exponentialRampToValueAtTime(1e-3, t + duree);
+    g.gain.exponentialRampToValueAtTime(1e-3, t + duree2);
     o.connect(g).connect(audio.destination);
     o.start(t);
-    o.stop(t + duree);
+    o.stop(t + duree2);
   }
   var finMessage = 0;
-  function message(texte, duree = 2.5) {
+  function message(texte, duree2 = 2.5) {
     $("msg").textContent = texte;
     $("msg").style.opacity = 1;
-    finMessage = etat.temps + duree;
+    finMessage = etat.temps + duree2;
   }
   function placeLibre(r, loin) {
     let x = 0, z = 0;
@@ -28274,6 +29771,15 @@ void main() {
     ambiance.intensity = l.amb;
     soleil.color.set(l.sun);
     soleil.intensity = l.fort;
+    cinema.regler(i);
+    habillage.reflets(qualite === 2);
+    secousse = 0;
+    $("fondu").style.transition = "none";
+    $("fondu").style.opacity = 1;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      $("fondu").style.transition = "opacity 1.1s";
+      $("fondu").style.opacity = 0;
+    }));
     ajouter(niv.final[0], RAYON_FINAL, 4, {}, { x: 0, z: -DEMI + RAYON_FINAL + 3 });
     for (let p2 = PALIERS.length - 1; p2 >= 0; p2--) {
       const { r, n } = PALIERS[p2];
@@ -28375,6 +29881,7 @@ void main() {
     o.vivant = false;
     o.mesh.visible = false;
     etat.avales++;
+    if (o.r > etat.rayon * 0.5) secousse = Math.min(1, o.r / etat.rayon);
     eclats.lancer(o.x, o.z, o.r, o.mesh.children.filter((c) => c.isMesh).map((c) => c.material.color.getHex()));
     etat.rayon = Math.sqrt(etat.rayon ** 2 + o.r ** 2 * 0.8);
     son(Math.max(90, 500 - o.r * 40));
@@ -28384,6 +29891,7 @@ void main() {
   function mordu(dx, dz) {
     if (etat.invincible > 0) return;
     etat.invincible = 2.5;
+    secousse = 1.4;
     etat.rayon = Math.max(1, etat.rayon * 0.85);
     etat.x = MathUtils.clamp(etat.x - Math.sign(dx) * 5, -DEMI + 1, DEMI - 1);
     etat.z = MathUtils.clamp(etat.z - Math.sign(dz) * 5, -DEMI + 1, DEMI - 1);
@@ -28414,6 +29922,7 @@ void main() {
     $("jouer").blur();
   }
   $("jouer").addEventListener("click", jouer);
+  var calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var vue = new Vector3();
   var bouchePos = new Vector3();
   function dessiner(dt) {
@@ -28421,6 +29930,11 @@ void main() {
     const recul = (camera.aspect < 1 ? 1.45 : 1) * (18 + zoom * 4.2);
     camera.position.lerp(vue.set(etat.x, recul, etat.z + recul * 0.72), Math.min(1, dt * 6));
     camera.lookAt(etat.x, zoom * 0.6, etat.z);
+    secousse = Math.max(0, secousse - dt * 3);
+    if (!calme) {
+      camera.position.x += Math.sin(etat.temps * 61) * secousse * zoom * 0.14;
+      camera.position.y += Math.cos(etat.temps * 53) * secousse * zoom * 0.14;
+    }
     heros.position.set(etat.x, Math.abs(Math.sin(etat.temps * 7)) * etat.rayon * 0.12, etat.z);
     heros.scale.setScalar(etat.rayon);
     heros.visible = etat.invincible <= 0 || Math.floor(etat.temps * 10) % 2 === 0;
@@ -28447,7 +29961,7 @@ void main() {
     marquer();
     bouchePos.set(etat.x, etat.rayon * 0.8, etat.z);
     eclats.avancer(dt, bouchePos);
-    rendu.render(scene, camera);
+    cinema.dessiner(etat.temps);
   }
   function demarrer(memoire) {
     const n = Math.min(NIVEAUX.length - 1, memoire?.niveau | 0);
@@ -28460,12 +29974,30 @@ void main() {
   window.claude?.hot?.snapshot?.(() => etat.mode === "titre" ? {} : { niveau: etat.niveau, avales: etat.avales });
   if (window.claude?.hot?.ready) window.claude.hot.ready(demarrer);
   else demarrer(window.claude?.hot?.data);
+  appliquerQualite(qualite);
+  $("qualite").addEventListener("click", () => {
+    qualiteChoisie = true;
+    appliquerQualite((qualite + 2) % 3);
+    $("qualite").blur();
+  });
+  var images = 0;
+  var duree = 0;
+  function surveiller(dt) {
+    if (qualiteChoisie || window.__jeu.manuel || etat.mode !== "jeu" || document.hidden) return;
+    images++;
+    duree += dt;
+    if (images < 120) return;
+    if (duree / images > 0.031 && qualite > 0) appliquerQualite(qualite - 1);
+    images = 0;
+    duree = 0;
+  }
   var avant = performance.now();
   rendu.setAnimationLoop((t) => {
     const dt = Math.min(0.05, Math.max(0, (t - avant) / 1e3));
     avant = t;
     if (!window.__jeu.manuel) avancer(dt);
     dessiner(dt);
+    surveiller(dt);
   });
   window.__jeu = { etat, avancer, charger, mangeable, manuel: false };
 })();
