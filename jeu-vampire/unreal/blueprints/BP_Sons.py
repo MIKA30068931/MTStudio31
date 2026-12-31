@@ -128,7 +128,7 @@ ev('Evenements', f'''(bind sang {lire("Sang")})
     {jouer(alea("Souffles", 2), "0.4", "0.85")})
   (if (and (!= chauve $AvantChauve) (not chauve))
     {jouer(alea("Souffles", 2), "0.6")})
-  (if (and (and chauve (not $AvantChauve)) (not $Volute))
+  (if (and chauve (not $AvantChauve))
     {jouer("$Envol", "0.5")}
     {jouer("$Siffle", "0.3", "0.7")})
   (if (and (!= dehors $AvantDehors) (not chauve))

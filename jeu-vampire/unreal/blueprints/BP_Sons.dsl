@@ -110,7 +110,7 @@
     (`GameplayStatics.PlaySound2D` :`Sound` (`|GetArrayItem` (`self.Souffles`) (`KismetMathLibrary.RandomIntegerInRange` 0 1)) :`VolumeMultiplier` 0.4 :`PitchMultiplier` 0.85))
   (if (and (!= chauve (`self.AvantChauve`)) (not chauve))
     (`GameplayStatics.PlaySound2D` :`Sound` (`|GetArrayItem` (`self.Souffles`) (`KismetMathLibrary.RandomIntegerInRange` 0 1)) :`VolumeMultiplier` 0.6 :`PitchMultiplier` (`KismetMathLibrary.RandomFloatInRange` 0.94 1.06)))
-  (if (and (and chauve (not (`self.AvantChauve`))) (not (`self.Volute`)))
+  (if (and chauve (not (`self.AvantChauve`)))
     (`GameplayStatics.PlaySound2D` :`Sound` (`self.Envol`) :`VolumeMultiplier` 0.5 :`PitchMultiplier` (`KismetMathLibrary.RandomFloatInRange` 0.94 1.06))
     (`GameplayStatics.PlaySound2D` :`Sound` (`self.Siffle`) :`VolumeMultiplier` 0.3 :`PitchMultiplier` 0.7))
   (if (and (!= dehors (`self.AvantDehors`)) (not chauve))
