@@ -365,7 +365,7 @@
           (`self.Mordre` c (`self.Morsure`)))))))
 
 (event `Hypnose`
-(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdH`) 0.0 (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))))
+(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdH`) 0.0) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))))
     (set `self.Fait` false)
     (`self.HypnoseDefi`)
     (if (not (`self.Fait`))
@@ -410,7 +410,7 @@
                   (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "Il dort debout. Approchez sans crainte." 2.0 :`self` (`self.Maitre`)))))))))))))
 
 (event `Brume`
-(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdB`) 0.0 (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))))
+(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdB`) 0.0) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))))
     (if (or (== (`self.Interdit`) 1) (or (== (`self.Defi`) 11) (`self.PasB`)))
       (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "La brume est scellée pour ce défi." 2.0 :`self` (`self.Maitre`))
       (elif (< (`/Game/Glencairn/Jeu/BP_Jeu.Sang` (`self.Maitre`)) 11.0)

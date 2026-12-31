@@ -410,7 +410,7 @@ ev('Agripper', f'''{mettre("Choisi", "-1")}
           (`self.Mordre` c $Morsure)))))''')
 
 # ================================================================ pouvoirs
-ev('Hypnose', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (and (<= $CdH 0.0 (not {lire("Chauve")}))))
+ev('Hypnose', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (and (<= $CdH 0.0) (not {lire("Chauve")}))))
     {mettre("Fait", "false")}
     (`self.HypnoseDefi`)
     (if (not $Fait)
@@ -454,7 +454,7 @@ ev('Hypnose', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (and (<= $CdH 0.0 
                   (`self.Animer` c 0 0.25)
                   {dire("Il dort debout. Approchez sans crainte.", 2.0)}))))))))))''')
 
-ev('Brume', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (and (<= $CdB 0.0 (not {lire("Chauve")}))))
+ev('Brume', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (and (<= $CdB 0.0) (not {lire("Chauve")}))))
     (if (or (== $Interdit 1) (or (== $Defi 11) $PasB))
       {dire("La brume est scellée pour ce défi.", 2.0)}
       (elif (< {lire("Sang")} 11.0)
