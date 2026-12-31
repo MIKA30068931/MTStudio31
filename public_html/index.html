@@ -176,6 +176,9 @@
       <label for="c-nom">Nom et prénom</label><input id="c-nom" autocomplete="name" maxlength="80">
       <label for="c-email">Email</label><input id="c-email" type="email" autocomplete="email" maxlength="120">
       <label for="c-tel">Téléphone (si pas d’email)</label><input id="c-tel" type="tel" autocomplete="tel" maxlength="30">
+      <label for="c-rue">Adresse (numéro et rue)</label><input id="c-rue" autocomplete="street-address" maxlength="150" required>
+      <label for="c-cp">Code postal</label><input id="c-cp" autocomplete="postal-code" inputmode="numeric" maxlength="5" required>
+      <label for="c-ville">Ville</label><input id="c-ville" autocomplete="address-level2" maxlength="80" required>
       <input id="c-site" tabindex="-1" autocomplete="off" aria-hidden="true" class="sr">
       <small>Ces informations servent à traiter votre commande. <a href="confidentialite.html">Confidentialité</a></small>
     </fieldset>
@@ -193,6 +196,6 @@
 <button class="bulle" type="button" data-chat aria-label="Discuter de votre projet">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 5h16v11H10l-5 4v-4H4z"/></svg>
 </button>
-<script src="script.js?v=49"></script>
+<script src="script.js?v=50"></script>
 </body>
 </html>

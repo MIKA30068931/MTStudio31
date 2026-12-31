@@ -235,8 +235,14 @@ def commander(d):
     pieces, ports = catalogue()
     client, email, tel = texte(d, 'nom', 80), texte(d, 'email', 120), texte(d, 'telephone', 30)
     adresse, transport = texte(d, 'adresse', 300), texte(d, 'transport', 60)
-    if not client or not adresse:
-        raise ValueError('Indiquez votre nom et votre adresse ou point retrait.')
+    rue, cp, ville = texte(d, 'rue', 150), texte(d, 'cp', 5), texte(d, 'ville', 80)
+    relais = 'relais' in transport or 'retrait' in transport
+    if not client or (relais and not adresse):
+        raise ValueError('Indiquez votre nom et votre point retrait.')
+    if not rue or not ville or not re.fullmatch(r'\d{5}', cp):
+        raise ValueError('Indiquez votre adresse postale complète : rue, code postal et ville.')
+    postale = f'{rue}, {cp} {ville}'
+    adresse = f'{adresse} · Adresse du client : {postale}' if relais else postale
     if not (re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email) or len(re.sub(r'\D', '', tel)) >= 9):
         raise ValueError('Indiquez un email ou un numéro de téléphone valide.')
     lignes = d.get('lignes')

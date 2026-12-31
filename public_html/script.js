@@ -165,7 +165,9 @@ const fraisPort=(t=transporteur())=>{const g=lignes().reduce((s,l)=>s+l.n*poids(
 const prixPort=f=>f==null?'à confirmer':euros(f);
 const totalTexte=()=>{const f=fraisPort();return 'Total : '+euros(total()+(f||0))+(f==null?' + frais de port':'')+(aDevis()?' + pièces sur devis':'')};
 const resume=()=>'Articles : '+euros(total())+(aDevis()?' + pièces sur devis':'')+'\nFrais de port ('+transporteur()+') : '+prixPort(fraisPort())+'\n'+totalTexte();
-const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\n'+(PORT[transporteur()].relais&&point?'Point retrait choisi : '+point:(PORT[transporteur()].relais?'Point relais souhaité':'Adresse de livraison')+' : '+$('#relais').value.trim())+'\n\n';
+const champ=id=>$(id).value.trim();
+const adressePostale=()=>champ('#c-rue')+', '+champ('#c-cp')+' '+champ('#c-ville');
+const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\n'+(PORT[transporteur()].relais&&point?'Point retrait choisi : '+point:(PORT[transporteur()].relais?'Point relais souhaité : '+$('#relais').value.trim():'Livraison à domicile'))+'\nMon adresse : '+adressePostale()+'\n\n';
 const boite=$('#panier');
 // Choix du point retrait : module officiel Mondial Relay, chargé seulement à la demande
 let point='';
@@ -222,7 +224,9 @@ function panier(){
   if(lettre.disabled&&lettre.checked)document.querySelector('[value="Mondial Relay, point relais"]').checked=true;
   $('#note-lettre').hidden=!lettre.disabled;
   document.querySelectorAll('[data-port]').forEach(s=>s.textContent=s.dataset.port==='Lettre suivie'&&lettre.disabled?'indisponible':prixPort(fraisPort(s.dataset.port)));
-  $('#relais-label').textContent=PORT[transporteur()].relais?'Ville ou code postal du point relais':'Adresse de livraison';
+  // À domicile, l'adresse postale des coordonnées suffit
+  $('#relais-label').textContent='Ville ou code postal du point relais';
+  $('#relais-label').hidden=$('#relais').hidden=!PORT[transporteur()].relais;
   $('#mr').hidden=!PORT[transporteur()].relais;
   $('#mr-chercher').textContent='Voir les points retrait '+transporteur().split(',')[0];
   $('#panier-total').textContent=totalTexte();
@@ -239,10 +243,10 @@ boite.addEventListener('click',e=>{if(e.target===boite)boite.close()});
 $('#cart-quote').addEventListener('click',async()=>{
   const b=$('#cart-quote'),etat=$('#c-etat'),relais=PORT[transporteur()].relais;
   const d={nom:$('#c-nom').value.trim(),email:$('#c-email').value.trim(),telephone:$('#c-tel').value.trim(),site:$('#c-site').value,
-    adresse:(relais&&point)||$('#relais').value.trim(),transport:transporteur(),port:fraisPort(),
+    adresse:relais?point||champ('#relais'):'',rue:champ('#c-rue'),cp:champ('#c-cp'),ville:champ('#c-ville'),transport:transporteur(),port:fraisPort(),
     lignes:Object.keys(qte).map(cle=>({cle,n:qte[cle]}))};
-  const manque=!d.adresse?$('#relais'):!d.nom?$('#c-nom'):!d.email&&!d.telephone?$('#c-email'):null;
-  if(manque){etat.textContent=manque.id==='relais'?'Indiquez votre adresse ou votre point retrait.':manque.id==='c-nom'?'Indiquez votre nom.':'Indiquez un email ou un téléphone.';manque.focus();return}
+  const manque=relais&&!d.adresse?$('#relais'):!d.nom?$('#c-nom'):!d.email&&!d.telephone?$('#c-email'):!d.rue?$('#c-rue'):!/^\d{5}$/.test(d.cp)?$('#c-cp'):!d.ville?$('#c-ville'):null;
+  if(manque){etat.textContent=({relais:'Choisissez votre point retrait.','c-nom':'Indiquez votre nom.','c-rue':'Indiquez votre adresse (numéro et rue).','c-cp':'Indiquez un code postal à 5 chiffres.','c-ville':'Indiquez votre ville.'})[manque.id]||'Indiquez un email ou un téléphone.';manque.focus();return}
   b.disabled=true;etat.textContent='Envoi de la commande…';
   try{
     const r=await fetch('/api/commande',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();
