@@ -177,7 +177,7 @@ ev('Blesser', f'''(if (== $Phase 2)
     {poser("Sang", f"(- {lire('Sang')} n)")}
     {poser("Voile", "0.3")}
     {son("Lame", 0.9, 0.8)}
-    {dire("texte", 2.0)}
+    (`{JEU}.Dire` texte 2.0 :`self` $Maitre)
     (if (== $Defi 15)
       (`self.Echouer` "Le pieu a trouvé votre cœur."))
     (if (== $Defi 6)

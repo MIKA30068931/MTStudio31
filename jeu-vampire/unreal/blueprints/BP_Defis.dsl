@@ -124,7 +124,7 @@
     (set `/Game/Glencairn/Jeu/BP_Jeu.Sang` (`self.Maitre`) (- (`/Game/Glencairn/Jeu/BP_Jeu.Sang` (`self.Maitre`)) n))
     (set `/Game/Glencairn/Jeu/BP_Jeu.Voile` (`self.Maitre`) 0.3)
     (`GameplayStatics.PlaySound2D` :`Sound` (`self.SonLame`) :`VolumeMultiplier` 0.9 :`PitchMultiplier` 0.8)
-    (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "texte" 2.0 :`self` (`self.Maitre`))
+    (`/Game/Glencairn/Jeu/BP_Jeu.Dire` texte 2.0 :`self` (`self.Maitre`))
     (if (== (`self.Defi`) 15)
       (`self.Echouer` "Le pieu a trouvé votre cœur."))
     (if (== (`self.Defi`) 6)
