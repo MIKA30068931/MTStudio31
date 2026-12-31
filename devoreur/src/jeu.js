@@ -408,18 +408,20 @@ function dessiner(dt) {
   cinema.dessiner(etat.temps);
 }
 
+// Le premier niveau est prêt tout de suite ; la reprise, elle, peut répondre plus tard (ou jamais).
+charger(0);
 // Reprend au bon niveau si la page est rechargée par une mise à jour.
-function demarrer(memoire) {
+function reprendre(memoire) {
   const n = Math.min(NIVEAUX.length - 1, memoire?.niveau | 0);
+  if (!n || etat.mode !== 'titre') return;
   charger(n);
-  if (!n) return;
   etat.avales = memoire.avales | 0;
   etat.mode = 'jeu';
   $('ecran').hidden = true;
 }
 window.claude?.hot?.snapshot?.(() => (etat.mode === 'titre' ? {} : { niveau: etat.niveau, avales: etat.avales }));
-if (window.claude?.hot?.ready) window.claude.hot.ready(demarrer);
-else demarrer(window.claude?.hot?.data);
+if (window.claude?.hot?.ready) window.claude.hot.ready(reprendre);
+else reprendre(window.claude?.hot?.data);
 appliquerQualite(qualite);
 $('qualite').addEventListener('click', () => { qualiteChoisie = true; appliquerQualite((qualite + 2) % 3); $('qualite').blur(); });
 
@@ -434,13 +436,26 @@ function surveiller(dt) {
   images = 0;
   duree = 0;
 }
+let signale = false;
+function signaler(e) {
+  if (signale) return;
+  signale = true;
+  console.error(e);
+  message(`Problème d'affichage : ${e.message}`, 30);
+  $('msg').style.opacity = 1;
+}
 let avant = performance.now();
 rendu.setAnimationLoop((t) => {
   const dt = Math.min(0.05, Math.max(0, (t - avant) / 1000));
   avant = t;
-  if (!window.__jeu.manuel) avancer(dt);
-  dessiner(dt);
-  surveiller(dt);
+  // Une erreur sur une image ne doit pas figer l'écran : la boucle continue.
+  try {
+    if (!window.__jeu.manuel) avancer(dt);
+    dessiner(dt);
+    surveiller(dt);
+  } catch (e) {
+    signaler(e);
+  }
 });
 
 // Accès pour les tests automatiques.

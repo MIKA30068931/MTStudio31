@@ -31341,17 +31341,18 @@ void main() {
     eclats.avancer(dt, bouchePos);
     cinema.dessiner(etat.temps);
   }
-  function demarrer(memoire) {
+  charger(0);
+  function reprendre(memoire) {
     const n = Math.min(NIVEAUX.length - 1, memoire?.niveau | 0);
+    if (!n || etat.mode !== "titre") return;
     charger(n);
-    if (!n) return;
     etat.avales = memoire.avales | 0;
     etat.mode = "jeu";
     $("ecran").hidden = true;
   }
   window.claude?.hot?.snapshot?.(() => etat.mode === "titre" ? {} : { niveau: etat.niveau, avales: etat.avales });
-  if (window.claude?.hot?.ready) window.claude.hot.ready(demarrer);
-  else demarrer(window.claude?.hot?.data);
+  if (window.claude?.hot?.ready) window.claude.hot.ready(reprendre);
+  else reprendre(window.claude?.hot?.data);
   appliquerQualite(qualite);
   $("qualite").addEventListener("click", () => {
     qualiteChoisie = true;
@@ -31369,13 +31370,25 @@ void main() {
     images = 0;
     duree = 0;
   }
+  var signale = false;
+  function signaler(e) {
+    if (signale) return;
+    signale = true;
+    console.error(e);
+    message(`Probl\xE8me d'affichage : ${e.message}`, 30);
+    $("msg").style.opacity = 1;
+  }
   var avant = performance.now();
   rendu.setAnimationLoop((t) => {
     const dt = Math.min(0.05, Math.max(0, (t - avant) / 1e3));
     avant = t;
-    if (!window.__jeu.manuel) avancer(dt);
-    dessiner(dt);
-    surveiller(dt);
+    try {
+      if (!window.__jeu.manuel) avancer(dt);
+      dessiner(dt);
+      surveiller(dt);
+    } catch (e) {
+      signaler(e);
+    }
   });
   window.__jeu = { etat, avancer, charger, mangeable, manuel: false };
 })();
