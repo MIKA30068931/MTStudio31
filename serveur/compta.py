@@ -3,12 +3,16 @@ Les données sont dans DATA/compta.db, hors du dépôt. Aucune donnée client ne
 import base64, csv, hashlib, hmac, html, io, json, os, re, secrets, sqlite3, time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 DATA = os.environ.get('DATA', '/data')
 SITE = os.environ.get('SITE', os.path.join(os.path.dirname(__file__), '..', 'public_html'))
 UTILISATEUR = 'beatrice'
+ADRESSE_SITE = os.environ.get('ADRESSE_SITE', 'https://augresdesenvies.com')
+STRIPE_API = os.environ.get('STRIPE_API', 'https://api.stripe.com/v1/')
 PARIS = ZoneInfo('Europe/Paris')
 MODES = ['Virement', 'Carte bancaire', 'Espèces', 'Chèque', 'PayPal', 'Autre']
 STATUTS = {'nouvelle': 'Nouvelle', 'confirmee': 'Confirmée', 'payee': 'Payée', 'annulee': 'Annulée'}
@@ -86,6 +90,8 @@ def initialiser():
         CREATE TABLE IF NOT EXISTS stock(piece TEXT PRIMARY KEY, total INTEGER NOT NULL);''')
     with base() as b:
         deja = {c[1] for c in b.execute('PRAGMA table_info(ventes)')}
+        if 'stripe' not in deja:
+            b.execute("ALTER TABLE ventes ADD COLUMN stripe TEXT NOT NULL DEFAULT ''")
         if 'suivi' not in deja:
             b.execute("ALTER TABLE ventes ADD COLUMN suivi TEXT NOT NULL DEFAULT 'preparation'")
             b.execute("ALTER TABLE ventes ADD COLUMN colis TEXT NOT NULL DEFAULT ''")
@@ -187,6 +193,93 @@ def commander(d):
         return numero
 
 
+# ---------- paiement par carte (Stripe Checkout) ----------
+# La clé est saisie dans l'espace de gestion et reste dans DATA : jamais dans le dépôt.
+def reglage(cle):
+    with base() as b:
+        l = b.execute('SELECT valeur FROM reglages WHERE cle=?', (cle,)).fetchone()
+    return l[0] if l else ''
+
+
+def stripe(chemin, champs, cle):
+    r = Request(STRIPE_API + chemin, urlencode(champs).encode(), {'Authorization': 'Bearer ' + cle})
+    try:
+        with urlopen(r, timeout=15) as x:
+            return json.load(x)
+    except HTTPError as x:
+        raise ValueError('Stripe a refusé la demande : ' + json.load(x).get('error', {}).get('message', str(x.code)))
+
+
+def activer_paiement(cle):
+    """Vérifie la clé en déclarant à Stripe l'adresse de confirmation des paiements. Une clé vide désactive."""
+    if cle:
+        if not re.fullmatch(r'(sk|rk)_(live|test)_[A-Za-z0-9]{10,250}', cle):
+            raise ValueError('La clé secrète commence par sk_live_ ou sk_test_.')
+        secret = stripe('webhook_endpoints', [('url', ADRESSE_SITE + '/api/stripe'),
+                        ('enabled_events[0]', 'checkout.session.completed'),
+                        ('enabled_events[1]', 'checkout.session.expired')], cle)['secret']
+    with base() as b:
+        b.execute("INSERT OR REPLACE INTO reglages VALUES('stripe_cle',?)", (cle,))
+        if cle:  # les anciens secrets restent valables pour les paiements déjà commencés
+            anciens = reglage('stripe_secrets').split()[-4:]
+            b.execute("INSERT OR REPLACE INTO reglages VALUES('stripe_secrets',?)", (' '.join(anciens + [secret]),))
+
+
+def page_paiement(numero):
+    """Adresse de la page de paiement, ou None : sur devis, paiement désactivé ou Stripe injoignable."""
+    cle = reglage('stripe_cle')
+    with base() as b:
+        v = b.execute('SELECT * FROM ventes WHERE id=?', (numero,)).fetchone()
+    if not cle or v['sur_devis'] or v['articles'] < 50:
+        return None
+    champs = [('mode', 'payment'), ('payment_method_types[0]', 'card'), ('locale', 'fr'),
+              ('metadata[numero]', numero), ('expires_at', int(time.time()) + 31 * 60),
+              ('success_url', ADRESSE_SITE + '/merci.html'), ('cancel_url', ADRESSE_SITE + '/')]
+    postes = [(f'Commande n° {numero}', v['articles'])] + ([('Frais de port', v['port'])] if v['port'] else [])
+    for i, (nom, montant) in enumerate(postes):
+        p = f'line_items[{i}]'
+        champs += [(p + '[quantity]', 1), (p + '[price_data][currency]', 'eur'),
+                   (p + '[price_data][unit_amount]', montant), (p + '[price_data][product_data][name]', nom)]
+    if '@' in (v['email'] or ''):
+        champs.append(('customer_email', v['email']))
+    try:
+        s = stripe('checkout/sessions', champs, cle)
+        with base() as b:
+            b.execute('UPDATE ventes SET stripe=? WHERE id=?', (s['id'], numero))
+        return s['url']
+    except (ValueError, KeyError, OSError) as x:
+        print('PAIEMENT - commande', numero, ':', x, flush=True)
+        return None
+
+
+def signature_valide(corps, entete):
+    champs = [x.partition('=') for x in entete.split(',')]
+    t = next((v for k, _, v in champs if k == 't'), '')
+    if not t.isdigit() or abs(time.time() - int(t)) > 300:
+        return False
+    return any(hmac.compare_digest(hmac.new(s.encode(), f'{t}.{corps}'.encode(), hashlib.sha256).hexdigest().encode(), v.encode())
+               for s in reglage('stripe_secrets').split() for k, _, v in champs if k == 'v1')
+
+
+def evenement_stripe(ev):
+    """Paiement reçu : commande « Payée ». Page expirée sans paiement : commande annulée, stock libéré."""
+    s = ev['data']['object']
+    with base() as b:
+        if ev['type'] == 'checkout.session.completed' and s.get('payment_status') == 'paid':
+            b.execute("UPDATE ventes SET statut='payee',paye_le=?,mode='Carte bancaire' WHERE stripe=? AND statut!='payee' AND articles+port=?",
+                      (maintenant().date().isoformat(), s['id'], s['amount_total']))
+        elif ev['type'] == 'checkout.session.expired':
+            b.execute("UPDATE ventes SET statut='annulee' WHERE stripe=? AND statut='nouvelle'", (s['id'],))
+
+
+def section_paiement():
+    cle = reglage('stripe_cle')
+    etat = 'Désactivé.' if not cle else ('Activé en mode TEST : aucun argent n’est encaissé. Annulez ensuite les commandes d’essai.' if '_test_' in cle else 'Activé.')
+    return f'''<section><h2>Paiement en ligne par carte</h2><p><b>{etat}</b></p><form method="post" action="/gestion/stripe">
+<label>Clé secrète Stripe<input type="password" name="cle" autocomplete="off" maxlength="260" size="34"></label><label>&nbsp;<button>Enregistrer</button></label></form>
+<p class="s">Champ vide puis « Enregistrer » : le paiement est désactivé. Ne communiquez cette clé à personne.</p></section>'''
+
+
 # ---------- espace de gestion ----------
 STYLE = '''body{font:16px/1.5 system-ui,sans-serif;background:#f5f0e8;color:#3a332c;margin:0;padding:16px}main{max-width:900px;margin:auto}
 h1,h2{font-family:Georgia,serif;font-weight:500}section,article{background:#fff;padding:16px;margin:0 0 16px;border:1px solid #e4d9c9}
@@ -263,6 +356,7 @@ def page_gestion(annee, message):
 <a class="b" href="/gestion/export.csv?annee={annee}">Télécharger le livre des recettes {annee}</a></section>
 {tableau_suivi(ventes)}
 {tableau_stock()}
+{section_paiement()}
 <h2>Paiements à traiter ({len(attente)})</h2>{''.join(map(fiche, attente)) or '<section>Aucune commande en attente.</section>'}
 <section><h2>Ajouter une vente faite hors du site</h2><form method="post" action="/gestion/ajout">
 <label>Date<input type="date" name="paye_le" required value="{maintenant().date()}"></label><label>Client<input name="client" required maxlength="80"></label>
@@ -355,6 +449,8 @@ class Appli(BaseHTTPRequestHandler):
         if u.path == '/api/stock':
             with base() as b:
                 return self.envoyer(200, json.dumps({i: r for i, (r, _) in etat_stock(b).items()}), 'application/json')
+        if u.path == '/api/paiement':
+            return self.envoyer(200, json.dumps({'actif': bool(reglage('stripe_cle'))}), 'application/json')
         if u.path not in ('/gestion', '/gestion/', '/gestion/export.csv'):
             return self.envoyer(404, 'Page introuvable.')
         if not self.autorise():
@@ -368,6 +464,15 @@ class Appli(BaseHTTPRequestHandler):
 
     def do_POST(self):
         chemin = urlsplit(self.path).path
+        if chemin == '/api/stripe':  # appelé par Stripe : authentifié par sa signature
+            try:
+                corps = self.corps()
+                if not signature_valide(corps, self.headers.get('Stripe-Signature', '')):
+                    return self.envoyer(400, 'Signature refusée.')
+                evenement_stripe(json.loads(corps))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                return self.envoyer(400, 'Message illisible.')
+            return self.envoyer(200, 'ok')
         # même origine exigée : un autre site ne peut pas envoyer de formulaire à notre place
         if urlsplit(self.headers.get('Origin', '')).netloc != self.headers.get('Host'):
             return self.envoyer(403, 'Origine refusée.')
@@ -382,7 +487,7 @@ class Appli(BaseHTTPRequestHandler):
                 numero = commander(d)
                 noter(cle)
                 noter('commandes')
-                return self.envoyer(201, json.dumps({'numero': numero}), 'application/json')
+                return self.envoyer(201, json.dumps({'numero': numero, 'paiement': page_paiement(numero)}), 'application/json')
             if not chemin.startswith('/gestion/'):
                 return self.envoyer(404)
             if not self.autorise():
@@ -390,7 +495,9 @@ class Appli(BaseHTTPRequestHandler):
             brut = {k: v[0] for k, v in parse_qs(self.corps(), keep_blank_values=True).items()}
             f = {k: v.strip() for k, v in brut.items()}
             f['mdp'] = brut.get('mdp', '')  # un mot de passe est gardé tel que saisi, espaces compris
-            if chemin == '/gestion/suivi':
+            if chemin == '/gestion/stripe':
+                activer_paiement(f.get('cle', ''))
+            elif chemin == '/gestion/suivi':
                 if f['suivi'] not in SUIVI:
                     raise ValueError('Étape inconnue.')
                 with base() as b:
@@ -449,11 +556,11 @@ class Appli(BaseHTTPRequestHandler):
             else:
                 return self.envoyer(404)
             self.envoyer(303, entetes=(('Location', '/gestion?ok=1'),))
-        except (ValueError, KeyError, TypeError, AttributeError) as x:
+        except (ValueError, KeyError, TypeError, AttributeError, OSError) as x:
             if chemin == '/api/commande':
                 m = str(x) if isinstance(x, ValueError) and not isinstance(x, json.JSONDecodeError) else 'Commande illisible.'
                 return self.envoyer(409 if isinstance(x, Rupture) else 400, json.dumps({'erreur': m}), 'application/json')
-            self.envoyer(400, 'Saisie invalide : revenez en arrière et vérifiez les champs.')
+            self.envoyer(400, e(x) if chemin == '/gestion/stripe' else 'Saisie invalide : revenez en arrière et vérifiez les champs.')
 
 
 if __name__ == '__main__':

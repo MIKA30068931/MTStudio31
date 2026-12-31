@@ -167,6 +167,8 @@ const totalTexte=()=>{const f=fraisPort();return 'Total : '+euros(total()+(f||0)
 const resume=()=>'Articles : '+euros(total())+(aDevis()?' + pièces sur devis':'')+'\nFrais de port ('+transporteur()+') : '+prixPort(fraisPort())+'\n'+totalTexte();
 const demande=()=>'Bonjour, je souhaite commander :\n'+lignes().map(l=>'- '+l.n+' × '+l.nom+' ('+l.p.famille+', '+(l.p.prix==null?'prix à confirmer':euros(l.p.prix)+' pièce')+')').join('\n')+'\n'+resume()+'\n'+(PORT[transporteur()].relais&&point?'Point retrait choisi : '+point:(PORT[transporteur()].relais?'Point relais souhaité':'Adresse de livraison')+' : '+$('#relais').value.trim())+'\n\n';
 const boite=$('#panier');
+// Le bouton annonce le paiement seulement si le serveur dit qu'il est activé
+let enLigne=false;
 // Choix du point retrait : module officiel Mondial Relay, chargé seulement à la demande
 let point='';
 const estMondial=()=>transporteur().startsWith('Mondial');
@@ -227,7 +229,9 @@ function panier(){
   $('#mr-chercher').textContent='Voir les points retrait '+transporteur().split(',')[0];
   $('#panier-total').textContent=totalTexte();
   $('#panier-detail').textContent='Articles '+euros(total())+' + port '+prixPort(fraisPort());
-  $('#cart-quote').textContent=aDevis()?'Demander un devis':'Commander';
+  const payer=enLigne&&!aDevis()&&fraisPort()!=null;
+  $('#cart-quote').textContent=aDevis()?'Demander un devis':payer?'Commander et payer':'Commander';
+  $('#note-paiement').textContent=payer?'Paiement par carte sur la page sécurisée Stripe. En payant, vous acceptez les conditions de vente.':'Aucun paiement à cette étape : la commande est d’abord confirmée par la créatrice.';
   const w=$('#cart-wa');w.hidden=!t||!REGLAGES.whatsapp;if(REGLAGES.whatsapp)w.href=lienWa(demande())}
 document.querySelectorAll('[name=port]').forEach(r=>r.addEventListener('change',()=>{point='';$('#mr-etat').textContent='';$('#mr-carte').replaceChildren();panier()}));
 $('#relais').addEventListener('input',panier);
@@ -250,6 +254,7 @@ $('#cart-quote').addEventListener('click',async()=>{
     if(r.status===409&&!lignes().length){const m=$('#panier-merci');m.textContent=j.erreur+' Elle a été retirée de votre panier.';m.hidden=false;$('#panier-vide').hidden=true}
     if(!r.ok)throw new Error(j.erreur);
     Object.keys(qte).forEach(k=>delete qte[k]);etat.textContent='';panier();
+    if(j.paiement){location.href=j.paiement;return}
     $('#panier-vide').hidden=true;const m=$('#panier-merci');lireStock();m.replaceChildren(el('b','','Au Grès des Envies vous remercie pour votre achat.'),el('span','','Votre commande n° '+j.numero+' est enregistrée. La créatrice vous contacte pour la confirmer. Aucun paiement n’a été effectué.'));m.hidden=false;boite.scrollTop=0;
   }catch(x){etat.textContent=(x instanceof TypeError||x instanceof SyntaxError||!x.message)?'La commande n’a pas pu être envoyée. Réessayez dans un instant.':x.message}
   b.disabled=false;
@@ -258,6 +263,7 @@ $('#cart-quote').addEventListener('click',async()=>{
 let garde={};try{garde=JSON.parse(localStorage.getItem('agde_panier'))||{}}catch(e){}
 Object.entries(garde).forEach(([k,n])=>borne(k,n));
 montrer(0);panier();
+fetch('/api/paiement').then(r=>r.json()).then(j=>{enLigne=!!j.actif;panier()}).catch(()=>{});
 // Stock réel : les boutons et le panier sont ajustés dès que le serveur répond
 async function lireStock(){
   try{const r=await fetch('/api/stock');if(!r.ok)return;EN_STOCK=await r.json()}catch(e){return}
