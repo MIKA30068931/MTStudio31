@@ -58,6 +58,20 @@ for (let n = 0; n < 7; n++) {
   if (n < 6) await page.click('#jouer');
 }
 
+// Le diablotin se rapproche d'un Gloup immobile et finit par le mordre.
+const chasse = await page.evaluate(() => {
+  const { etat, avancer, charger } = window.__jeu;
+  charger(0);
+  etat.mode = 'jeu';
+  etat.rayon = 3;
+  const d = etat.objets.find((o) => o.traqueur);
+  etat.objets = [d];
+  const avant = Math.hypot(d.x - etat.x, d.z - etat.z);
+  for (let i = 0; i < 600 && etat.rayon === 3; i++) avancer(1 / 30, [0, 0]);
+  return { avant, apres: Math.hypot(d.x - etat.x, d.z - etat.z), rayon: etat.rayon };
+});
+assert.ok(chasse.apres < chasse.avant && chasse.rayon < 3, 'le diablotin rattrape et mord');
+
 // Écran de téléphone : toucher et glisser.
 const tel = await navigateur.newPage({ ...playwright.devices['iPhone 13'] });
 tel.on('pageerror', (e) => erreurs.push(e.message));

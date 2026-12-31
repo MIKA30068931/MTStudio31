@@ -39,7 +39,86 @@ function vampire(g, cape = 0x2b0b3a, doublure = 0xb3122e) {
   for (const x of [-0.08, 0.08]) p(g, 'cone', 0xffffff, [x, 1.36, 0.38], [0.04, 0.14, 0.04]).rotation.x = Math.PI;
 }
 
+// ---------- Le diablotin jaune, d'après l'image fournie par le joueur ----------
+const lisse = (color, roughness = 0.45) => new THREE.MeshStandardMaterial({ color, roughness });
+const PEAU = lisse(0xe2a22c), CORNE = lisse(0x4a1f1a, 0.3), OEIL = lisse(0xd81e14, 0.2), NOIR = lisse(0x14060c, 0.6), DENT = lisse(0xcfc9c4, 0.4);
+
+function corne(cote) {
+  const courbe = new THREE.CatmullRomCurve3([[0.42, 1.8, 0], [0.76, 2.1, 0], [0.92, 2.44, 0], [0.82, 2.82, 0]]
+    .map(([x, y, z]) => new THREE.Vector3(x * cote, y, z)));
+  const anneaux = 20, faces = 10;
+  const geo = new THREE.TubeGeometry(courbe, anneaux, 0.19, faces, false);
+  const pos = geo.attributes.position, v = new THREE.Vector3(), centre = new THREE.Vector3();
+  // La corne s'affine jusqu'à la pointe.
+  for (let i = 0; i <= anneaux; i++) {
+    courbe.getPointAt(i / anneaux, centre);
+    for (let j = 0; j <= faces; j++) {
+      const k = i * (faces + 1) + j;
+      v.fromBufferAttribute(pos, k).sub(centre).multiplyScalar(1 - (i / anneaux) * 0.95).add(centre);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Point posé sur la face avant de la tête (sphère de rayon 1 centrée en y = 1).
+const surFace = (x, y, k = 1) => [x * k, 1 + y * k, Math.sqrt(Math.max(0, 1 - x * x - y * y)) * k];
+const L = 0.66;
+const levreHaute = (x) => -0.22 + (x / L) ** 2 * 0.28;
+const levreBasse = (x) => -0.66 + (x / L) ** 2 * 0.72;
+
+function bouche() {
+  const nx = 24, ny = 8, pos = [], idx = [];
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
+    const x = -L + (2 * L * i) / nx;
+    pos.push(...surFace(x, levreBasse(x) + ((levreHaute(x) - levreBasse(x)) * j) / ny, 1.012));
+  }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const a = i * (ny + 1) + j, b = a + ny + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function diablotin(racine) {
+  // Tête relevée autour de son centre, pour que le sourire se voie d'en haut.
+  const pivot = new THREE.Group(), g = new THREE.Group();
+  pivot.position.y = 1;
+  pivot.rotation.x = -0.45;
+  g.position.y = -1;
+  pivot.add(g);
+  racine.add(pivot);
+  const piece = (geo, matiere, position = [0, 0, 0], echelle = [1, 1, 1]) => {
+    const x = new THREE.Mesh(geo, matiere);
+    x.position.set(...position);
+    x.scale.set(...echelle);
+    g.add(x);
+    return x;
+  };
+  piece(new THREE.SphereGeometry(1, 48, 36), PEAU, [0, 1, 0]);
+  piece(bouche(), NOIR);
+  for (const x of [-0.42, -0.15, 0.13, 0.41])
+    piece(new THREE.ConeGeometry(0.085, 0.2, 10), DENT, surFace(x, levreHaute(x) - 0.08, 1.035)).rotation.x = Math.PI;
+  for (const x of [-0.27, 0, 0.27])
+    piece(new THREE.ConeGeometry(0.085, 0.2, 10), DENT, surFace(x, levreBasse(x) + 0.08, 1.035));
+  for (const s of [-1, 1]) {
+    piece(corne(s), CORNE);
+    piece(geos.boule, OEIL, surFace(s * 0.31, 0.34, 0.97), [0.2, 0.2, 0.13]);
+    piece(geos.boule, NOIR, surFace(s * 0.29, 0.33, 1.1), [0.055, 0.11, 0.04]);
+    piece(geos.boule, DENT, surFace(s * 0.33, 0.39, 1.15), [0.028, 0.028, 0.02]);
+    // Sourcils froncés : plus bas vers le nez.
+    piece(new THREE.CylinderGeometry(0.05, 0.05, 0.42, 10), CORNE, surFace(s * 0.33, 0.6, 1.04)).rotation.set(0, s * 0.3, Math.PI / 2 + s * 0.45);
+  }
+}
+
 export const MODELES = {
+  diablotin,
   vampire: (g) => vampire(g),
   seigneur: (g) => vampire(g, 0x8a0f1f, 0x1a0508),
   chandelle(g) {

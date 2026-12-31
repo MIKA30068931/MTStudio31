@@ -166,6 +166,9 @@ function charger(i) {
       ajouter(nom, r, p, { mobile: nom === 'vampire' || nom === 'voiture' });
     }
   }
+  // Le diablotin : il traque Gloup partout, et grandit avec lui.
+  ajouter('diablotin', 1.15, -1, { ennemi: true, traqueur: true, pause: 0 }, { x: -22, z: 22 });
+  etat.objets.at(-1).pause = etat.temps + 4;
   for (let k = 0; k < 3; k++) {
     ajouter(niv.ennemi, 2.2 + k * 1.6, -1, { ennemi: true }, placeLibre(5, 30));
   }
@@ -228,8 +231,9 @@ function avancer(dt, dir = direction()) {
       }
       continue;
     }
+    if (o.traqueur) traquer(o, dt);
     const dx = o.x - etat.x, dz = o.z - etat.z, d = Math.hypot(dx, dz);
-    if (o.mobile || o.ennemi) {
+    if (o.mobile || (o.ennemi && !o.traqueur)) {
       const proche = d < 14 + etat.rayon;
       // Les petits fuient ; les ennemis plus gros que Gloup le poursuivent.
       if (proche) o.cap = o.ennemi && !mangeable(o) ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
@@ -242,7 +246,11 @@ function avancer(dt, dir = direction()) {
     }
     if (d > etat.rayon + o.r * 0.55) continue;
     if (mangeable(o)) avaler(o);
-    else if (o.ennemi) mordu(dx, dz);
+    else if (o.ennemi) {
+      if (o.traqueur && etat.temps < o.pause) continue;
+      mordu(dx, dz, o.traqueur ? 'Le diablotin' : 'Un seigneur vampire');
+      if (o.traqueur) o.pause = etat.temps + 4; // il savoure avant de repartir
+    }
     else {
       // Trop gros : on bute dessus.
       const recul = etat.rayon + o.r * 0.55 - d, n = d || 1;
@@ -251,6 +259,22 @@ function avancer(dt, dir = direction()) {
     }
     if (etat.mode !== 'jeu') break;
   }
+}
+
+// Plus gros que Gloup tant que l'objectif n'est pas atteint, puis c'est lui la proie.
+function traquer(o, dt) {
+  const proie = etat.rayon >= RAYON_FINAL / 0.95;
+  o.r = etat.rayon * (proie ? 0.75 : 1.12);
+  o.mesh.scale.setScalar(o.r);
+  const vers = Math.atan2(etat.x - o.x, etat.z - o.z);
+  if (etat.temps >= o.pause) {
+    const v = (9 + etat.rayon * 1.25) * (proie ? 0.45 : 0.55);
+    const cap = proie ? vers + Math.PI : vers;
+    o.x = THREE.MathUtils.clamp(o.x + Math.sin(cap) * v * dt, -DEMI + 1, DEMI - 1);
+    o.z = THREE.MathUtils.clamp(o.z + Math.cos(cap) * v * dt, -DEMI + 1, DEMI - 1);
+  }
+  o.mesh.position.set(o.x, Math.abs(Math.sin(etat.temps * 6)) * o.r * 0.15, o.z);
+  o.mesh.rotation.y = vers;
 }
 
 function avaler(o) {
@@ -263,10 +287,10 @@ function avaler(o) {
   etat.rayon = Math.sqrt(etat.rayon ** 2 + o.r ** 2 * 0.8);
   son(Math.max(90, 500 - o.r * 40));
   if (o.palier === 4) return victoire();
-  if (!o.ennemi) o.retour = etat.temps + 25;
+  if (!o.ennemi || o.traqueur) o.retour = etat.temps + 25;
 }
 
-function mordu(dx, dz) {
+function mordu(dx, dz, qui) {
   if (etat.invincible > 0) return;
   etat.invincible = 2.5;
   secousse = 1.4;
@@ -274,7 +298,7 @@ function mordu(dx, dz) {
   etat.x = THREE.MathUtils.clamp(etat.x - Math.sign(dx) * 5, -DEMI + 1, DEMI - 1);
   etat.z = THREE.MathUtils.clamp(etat.z - Math.sign(dz) * 5, -DEMI + 1, DEMI - 1);
   son(120, 0.3, 'sawtooth');
-  message('Aïe ! Un seigneur vampire t\'a mordu, tu rétrécis.', 1.8);
+  message(`Aïe ! ${qui} t'a mordu, tu rétrécis.`, 1.8);
 }
 
 function victoire() {
