@@ -602,6 +602,12 @@ ev('MajIntro', f'''{mettre("TIntro", "(+ $TIntro dt)")}
   (if (>= $TIntro 6.5)
     (`self.Commencer`))''', '(dt :type Float)')
 
+ev('Guet', f'''(bind pc (`GameplayStatics.GetPlayerController` 0))
+  (bind rot (`Controller.GetControlRotation` :`self` pc))
+  (bind lacet (.yaw rot))
+  (bind oeil (+ (%pos $Joueur) (%vec (* (%cos lacet) 135.0) (* (%sin lacet) 135.0) 105.0)))
+  (`Actor.K2_SetActorLocationAndRotation` oeil (%rot :`Pitch` (%clamp (+ (* (%norm (.pitch rot)) 0.4) 4.6) -21.8 30.0) :`Yaw` lacet) false true :`self` $CamDefi)''')
+
 ev('Commencer', f'''(if (== $Phase 1)
     {mettre("Phase", "2")}
     {mettre("T", "0.0")}
@@ -610,13 +616,19 @@ ev('Commencer', f'''(if (== $Phase 1)
     {poser("CarteSous", '""')}
     {poser("CarteTexte", '""')}
     {poser("CarteAide", '""')}
-    (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` $Joueur :`BlendTime` 0.5)
+    (if (== $Defi 11)
+      (`self.Guet`)
+      (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` $CamDefi :`BlendTime` 0.5)
+      (else
+        (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` $Joueur :`BlendTime` 0.5)))
     (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` {MOUV})
     (bind k (- $Defi 1))
     {dire("$Consignes[k]", 8.0)})''')
 
 ev('Reussir', f'''(if (== $Phase 2)
     (`self.Rendre`)
+    (if (== $Defi 11)
+      (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` $Joueur :`BlendTime` 0.8))
     {mettre("PriseFig", "-1")}
     {mettre("Phase", "3")}
     {mettre("Gagne", "true")}
@@ -628,6 +640,8 @@ ev('Reussir', f'''(if (== $Phase 2)
 
 ev('Echouer', f'''(if (== $Phase 2)
     (`self.Rendre`)
+    (if (== $Defi 11)
+      (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` $Joueur :`BlendTime` 0.8))
     {mettre("PriseFig", "-1")}
     {mettre("Phase", "3")}
     {mettre("Gagne", "false")}
@@ -1104,6 +1118,8 @@ ev('Vivre', f'''(if (== $Phase 1)
           {mettre("HV1", "1.0")}))
       (`self.MajPrise` dt)
       (`self.MajDefi` dt)
+      (if (and (== $Phase 2) (== $Defi 11))
+        (`self.Guet`))
       (`self.MajTraits` dt)
       (if (and (> $Limite 0.0) (>= $T $Limite))
         (`self.Echouer` "Le temps est écoulé."))

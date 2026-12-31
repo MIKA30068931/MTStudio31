@@ -62,7 +62,7 @@ ev('Guetter', f'''(if (and {DORT} (and (not $Dormait) (not {lire("Presentation")
   {mettre("Dormait", "true")}
   (`self.LancerCoucher`))
 (if (> $Debut 0.0)
-  {mettre("Debut", "(- $Debut dt)")}
+  {mettre("Debut", "(- $Debut (%min dt 0.05))")}
   (if (<= $Debut 0.0)
     (`self.LancerReveil`))
   (elif (and $Dormait (and (not {DORT}) (not {lire("Presentation")})))

@@ -567,6 +567,13 @@
   (if (>= (`self.TIntro`) 6.5)
     (`self.Commencer`)))
 
+(event `Guet`
+(bind pc (`GameplayStatics.GetPlayerController` 0))
+  (bind rot (`Controller.GetControlRotation` :`self` pc))
+  (bind lacet (.yaw rot))
+  (bind oeil (+ (`Actor.K2_GetActorLocation` :`self` (`self.Joueur`)) (`KismetMathLibrary.MakeVector` (* (`KismetMathLibrary.DegCos` lacet) 135.0) (* (`KismetMathLibrary.DegSin` lacet) 135.0) 105.0)))
+  (`Actor.K2_SetActorLocationAndRotation` oeil (`KismetMathLibrary.MakeRotator` :`Pitch` (`KismetMathLibrary.FClamp` (+ (* (`KismetMathLibrary.NormalizeAxis` (.pitch rot)) 0.4) 4.6) -21.8 30.0) :`Yaw` lacet) false true :`self` (`self.CamDefi`)))
+
 (event `Commencer`
 (if (== (`self.Phase`) 1)
     (set `self.Phase` 2)
@@ -576,7 +583,11 @@
     (set `/Game/Glencairn/Jeu/BP_Jeu.CarteSous` (`self.Maitre`) "")
     (set `/Game/Glencairn/Jeu/BP_Jeu.CarteTexte` (`self.Maitre`) "")
     (set `/Game/Glencairn/Jeu/BP_Jeu.CarteAide` (`self.Maitre`) "")
-    (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` (`self.Joueur`) :`BlendTime` 0.5)
+    (if (== (`self.Defi`) 11)
+      (`self.Guet`)
+      (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` (`self.CamDefi`) :`BlendTime` 0.5)
+      (else
+        (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` (`self.Joueur`) :`BlendTime` 0.5)))
     (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` (`Character.CharacterMovement` (`self.Joueur`)))
     (bind k (- (`self.Defi`) 1))
     (`/Game/Glencairn/Jeu/BP_Jeu.Dire` (`|GetArrayItem` (`self.Consignes`) k) 8.0 :`self` (`self.Maitre`))))
@@ -584,6 +595,8 @@
 (event `Reussir` (params (texte :type String))
 (if (== (`self.Phase`) 2)
     (`self.Rendre`)
+    (if (== (`self.Defi`) 11)
+      (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` (`self.Joueur`) :`BlendTime` 0.8))
     (set `self.PriseFig` -1)
     (set `self.Phase` 3)
     (set `self.Gagne` true)
@@ -596,6 +609,8 @@
 (event `Echouer` (params (texte :type String))
 (if (== (`self.Phase`) 2)
     (`self.Rendre`)
+    (if (== (`self.Defi`) 11)
+      (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` (`self.Joueur`) :`BlendTime` 0.8))
     (set `self.PriseFig` -1)
     (set `self.Phase` 3)
     (set `self.Gagne` false)
@@ -1399,6 +1414,8 @@
           (set `self.HV1` 1.0)))
       (`self.MajPrise` dt)
       (`self.MajDefi` dt)
+      (if (and (== (`self.Phase`) 2) (== (`self.Defi`) 11))
+        (`self.Guet`))
       (`self.MajTraits` dt)
       (if (and (> (`self.Limite`) 0.0) (>= (`self.T`) (`self.Limite`)))
         (`self.Echouer` "Le temps est écoulé."))

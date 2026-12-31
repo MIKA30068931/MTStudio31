@@ -47,7 +47,7 @@
   (set `self.Dormait` true)
   (`self.LancerCoucher`))
 (if (> (`self.Debut`) 0.0)
-  (set `self.Debut` (- (`self.Debut`) dt))
+  (set `self.Debut` (- (`self.Debut`) (`KismetMathLibrary.FMin` dt 0.05)))
   (if (<= (`self.Debut`) 0.0)
     (`self.LancerReveil`))
   (elif (and (`self.Dormait`) (and (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)))))
