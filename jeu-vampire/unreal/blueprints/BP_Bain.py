@@ -89,14 +89,14 @@ ev('Effets', f'''(bind nappe (.z $Centre))
   (bind g {frac(f"(+ (* $T (select `bool` vif :`false` 0.3 :`true` 0.8)) (* {reel('j')} {1.0 / NB_ONDES}))")})
   (bind large (+ 0.35 (* g 1.0)))
   (bind coeur (+ (.x $Siege) 5.0))
-  {instance("Ondes", "j", "(%vec coeur (.y $Siege) (+ nappe 0.4))", "(%rot :`Roll` 90.0)", "(%vec large (* (- 1.0 g) 0.07) (* large 0.85))")})
+  {instance("Ondes", "j", "(%vec coeur (.y $Siege) (+ nappe 0.4))", "(%rot :`Roll` 90.0)", "(%vec large (* (- 1.0 g) 0.022) (* large 0.85))")})
 (for v (range {NB_VAPEUR})
   (bind s {reel("v")})
   (bind h {frac(f"(+ (* $T 0.14) (* s {1.0 / NB_VAPEUR}))")})
   (bind ou (%vec (+ (.x $Centre) (* (%sin (* s 97.0)) 150.0)) (+ (.y $Centre) (* (%cos (* s 61.0)) 90.0)) (+ nappe (* h 130.0))))
   (bind gros (* (%sin (* h 180.0)) (+ 0.25 (* h 0.45))))
   {instance("Vapeur", "v", "ou", "(%rot :`Yaw` 0.0)", "(%vec gros gros (* gros 0.7))")})
-(`LightComponent.SetIntensity` (+ 9.0 (+ (* (%sin (* $T 100.0)) 1.5) (select `bool` (and (> $T 12.4) (< $T 14.0)) :`false` 0.0 :`true` 14.0))) :`self` $Lueur)''')
+(`LightComponent.SetIntensity` (+ 5.0 (+ (* (%sin (* $T 100.0)) 0.8) (select `bool` (and (> $T 12.4) (< $T 14.0)) :`false` 0.0 :`true` 8.0))) :`self` $Lueur)''')
 
 ev('Finir', f'''(if $Joue
   {mettre("Joue", "false")}

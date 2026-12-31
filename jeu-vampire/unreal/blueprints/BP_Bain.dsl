@@ -57,14 +57,14 @@
   (bind g (`KismetMathLibrary.Fraction` (+ (* (`self.T`) (select `bool` vif :`false` 0.3 :`true` 0.8)) (* (`KismetMathLibrary.Conv_IntToDouble` j) 0.2))))
   (bind large (+ 0.35 (* g 1.0)))
   (bind coeur (+ (.x (`self.Siege`)) 5.0))
-  (`InstancedStaticMeshComponent.UpdateInstanceTransform` j (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` coeur (.y (`self.Siege`)) (+ nappe 0.4)) (`KismetMathLibrary.MakeRotator` :`Roll` 90.0) (`KismetMathLibrary.MakeVector` large (* (- 1.0 g) 0.07) (* large 0.85))) true true true :`self` (`self.Ondes`)))
+  (`InstancedStaticMeshComponent.UpdateInstanceTransform` j (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` coeur (.y (`self.Siege`)) (+ nappe 0.4)) (`KismetMathLibrary.MakeRotator` :`Roll` 90.0) (`KismetMathLibrary.MakeVector` large (* (- 1.0 g) 0.022) (* large 0.85))) true true true :`self` (`self.Ondes`)))
 (for v (range 16)
   (bind s (`KismetMathLibrary.Conv_IntToDouble` v))
   (bind h (`KismetMathLibrary.Fraction` (+ (* (`self.T`) 0.14) (* s 0.0625))))
   (bind ou (`KismetMathLibrary.MakeVector` (+ (.x (`self.Centre`)) (* (`KismetMathLibrary.DegSin` (* s 97.0)) 150.0)) (+ (.y (`self.Centre`)) (* (`KismetMathLibrary.DegCos` (* s 61.0)) 90.0)) (+ nappe (* h 130.0))))
   (bind gros (* (`KismetMathLibrary.DegSin` (* h 180.0)) (+ 0.25 (* h 0.45))))
   (`InstancedStaticMeshComponent.UpdateInstanceTransform` v (`KismetMathLibrary.MakeTransform` ou (`KismetMathLibrary.MakeRotator` :`Yaw` 0.0) (`KismetMathLibrary.MakeVector` gros gros (* gros 0.7))) true true true :`self` (`self.Vapeur`)))
-(`LightComponent.SetIntensity` (+ 9.0 (+ (* (`KismetMathLibrary.DegSin` (* (`self.T`) 100.0)) 1.5) (select `bool` (and (> (`self.T`) 12.4) (< (`self.T`) 14.0)) :`false` 0.0 :`true` 14.0))) :`self` (`self.Lueur`)))
+(`LightComponent.SetIntensity` (+ 5.0 (+ (* (`KismetMathLibrary.DegSin` (* (`self.T`) 100.0)) 0.8) (select `bool` (and (> (`self.T`) 12.4) (< (`self.T`) 14.0)) :`false` 0.0 :`true` 8.0))) :`self` (`self.Lueur`)))
 
 (event `Finir`
 (if (`self.Joue`)
