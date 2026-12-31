@@ -34,11 +34,84 @@ def catalogue():
         js = f.read()
     pieces = {i: (n.replace("\\'", "'"), None if p == 'null' else round(float(p) * 100))
               for i, n, p in re.findall(r"\{id:'([^']+)',famille:'[^']*'.*?nom:'((?:[^'\\]|\\.)*)'.*?prix:(null|[\d.]+)", js, re.S)}
+    pieces.update({a['id']: (a['nom'], a['prix']) for a in articles_ajoutes()})
     bloc = js[js.index('const PORT='):js.index('const poids=')]
     ports = {}
     for nom, tranches in re.findall(r"'([^']+)':\{tranches:\[(.*?)\]\]", bloc):
         ports[nom] = {round(float(x) * 100) for x in re.findall(r',([\d.]+)', tranches + ']')}
     return pieces, ports
+
+
+def articles_ajoutes():
+    """Les articles créés par la créatrice dans la gestion, encore en boutique."""
+    with base() as b:
+        return b.execute('SELECT * FROM articles WHERE actif=1 ORDER BY rowid').fetchall()
+
+
+def familles():
+    with open(os.path.join(SITE, 'script.js'), encoding='utf-8') as f:
+        liste = re.search(r'const FAMILLES=\[(.*?)\]', f.read(), re.S).group(1)
+    return re.findall(r"'([^']+)'", liste)
+
+
+def dossier_photos():
+    d = os.path.join(DATA, 'photos')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def recevoir_photo(envoi, rang, fin, morceau):
+    """La photo arrive en petits morceaux : le serveur web refuse les envois de plus de 32 ko."""
+    if not re.fullmatch(r'[0-9a-f]{32}', envoi):
+        raise ValueError('photo')
+    partiel = os.path.join(dossier_photos(), envoi + '.part')
+    deja = os.path.getsize(partiel) if rang and os.path.exists(partiel) else 0
+    if rang != deja or deja + len(morceau) > 900_000 or (not rang and not morceau.startswith(b'\xff\xd8\xff')):
+        raise ValueError('photo')
+    with open(partiel, 'ab' if rang else 'wb') as f:
+        f.write(morceau)
+    if fin:
+        os.replace(partiel, partiel[:-5] + '.jpg')
+
+
+def ajouter_article(f):
+    famille, _, groupe = f.get('famille', '').partition('|')
+    nom, desc = texte(f, 'nom', 80), texte(f, 'desc', 200)
+    prix, quantite, photo = centimes(f.get('prix', '')), int(f.get('quantite', '')), f.get('photo', '')
+    if famille not in familles() or groupe not in ('', 'Grands cercles', 'Petits cercles') or not nom or not prix or not 0 <= quantite <= 999:
+        raise ValueError('article')
+    if not re.fullmatch(r'[0-9a-f]{32}', photo) or not os.path.exists(os.path.join(dossier_photos(), photo + '.jpg')):
+        raise ValueError('photo')
+    ident = 'a-' + secrets.token_hex(5)
+    with base() as b:
+        b.execute('INSERT INTO articles(id,famille,groupe,nom,descr,prix,photo,cree,actif) VALUES(?,?,?,?,?,?,?,?,1)',
+                  (ident, famille, groupe, nom, desc, prix, photo, maintenant().isoformat(timespec='minutes')))
+        b.execute('INSERT INTO stock VALUES(?,?)', (ident, quantite))
+
+
+def section_articles():
+    choix = ''.join(f'<option value="{e(v)}">{e(n)}</option>' for f in familles() for v, n in
+                    ([(f + '|Grands cercles', f + ' – grand cercle'), (f + '|Petits cercles', f + ' – petit cercle')] if f == 'Fleurs séchées' else [(f, f)]))
+    liste = ''.join(f'''<form class="carte" method="post" action="/gestion/article-modifier"><input type="hidden" name="id" value="{e(a['id'])}">
+<img src="/api/photo/{e(a['photo'])}.jpg" alt="" style="width:90px"><br><b>{e(a['nom'])}</b><br><small>{e(a['famille'])}</small>
+<label>Prix (€)<input name="prix" inputmode="decimal" size="6" value="{a['prix'] / 100:.2f}"></label><button name="action" value="prix">Changer le prix</button>
+<button class="retour" name="action" value="retirer" onclick="return confirm('Retirer cet article de la boutique ?')">Retirer de la boutique</button></form>''' for a in articles_ajoutes())
+    return f'''<section><h2>Ajouter un article dans la boutique</h2><form id="art" method="post" action="/gestion/article">
+<label>Photo<input type="file" id="fichier" accept="image/*" required></label><input type="hidden" name="photo">
+<label>Nom<input name="nom" required maxlength="80"></label><label>Catégorie<select name="famille">{choix}</select></label>
+<label>Description<input name="desc" maxlength="200" size="34"></label><label>Prix de vente (€)<input name="prix" required inputmode="decimal" size="6"></label>
+<label>Quantité en stock<input type="number" name="quantite" required min="0" max="999" value="1"></label><label>&nbsp;<button>Ajouter à la boutique</button></label>
+<p class="s" id="etat" role="status"></p></form><div class="colonnes">{liste}</div></section><script>{ENVOI_PHOTO}</script>'''
+
+
+# La photo est réduite dans le navigateur (carré, fond crème, sans rien couper), puis envoyée en morceaux
+ENVOI_PHOTO = '''document.getElementById('art').addEventListener('submit',async e=>{
+e.preventDefault();const f=e.target,etat=document.getElementById('etat'),b=f.querySelector('button');b.disabled=true;etat.textContent='Envoi de la photo…';
+try{const img=await createImageBitmap(document.getElementById('fichier').files[0]),c=document.createElement('canvas'),t=Math.min(1100,Math.max(img.width,img.height)),k=t/Math.max(img.width,img.height);
+c.width=c.height=t;const x=c.getContext('2d');x.fillStyle='#f5f0e8';x.fillRect(0,0,t,t);x.drawImage(img,(t-img.width*k)/2,(t-img.height*k)/2,img.width*k,img.height*k);
+const photo=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82)),id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+for(let i=0;i<photo.size;i+=18000){const r=await fetch('/gestion/photo',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Envoi':id,'X-Rang':i,'X-Fin':i+18000>=photo.size?'1':''},body:photo.slice(i,i+18000)});if(!r.ok)throw 0}
+f.photo.value=id;f.submit()}catch(x){etat.textContent='La photo n’a pas pu être envoyée. Essayez avec une image JPG ou PNG.';b.disabled=false}})'''
 
 
 def stock_initial():
@@ -84,7 +157,9 @@ def initialiser():
           statut TEXT NOT NULL, paye_le TEXT, mode TEXT);
         CREATE TABLE IF NOT EXISTS reglages(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS lignes(vente_id INTEGER NOT NULL, piece TEXT NOT NULL, n INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS stock(piece TEXT PRIMARY KEY, total INTEGER NOT NULL);''')
+        CREATE TABLE IF NOT EXISTS stock(piece TEXT PRIMARY KEY, total INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS articles(id TEXT PRIMARY KEY, famille TEXT NOT NULL, groupe TEXT NOT NULL, nom TEXT NOT NULL,
+          descr TEXT NOT NULL, prix INTEGER NOT NULL, photo TEXT NOT NULL, cree TEXT NOT NULL, actif INTEGER NOT NULL);''')
     with base() as b:
         deja = {c[1] for c in b.execute('PRAGMA table_info(ventes)')}
         if 'suivi' not in deja:
@@ -289,6 +364,7 @@ def page_gestion(annee, message):
 <a class="b" href="/gestion/export.csv?annee={annee}">Télécharger le livre des recettes {annee}</a></section>
 {tableau_suivi(ventes)}
 {tableau_stock()}
+{section_articles()}
 <h2>Paiements à traiter ({len(attente)})</h2>{''.join(map(fiche, attente)) or '<section>Aucune commande en attente.</section>'}
 <section><h2>Ajouter une vente faite hors du site</h2><form method="post" action="/gestion/ajout">
 <label>Date<input type="date" name="paye_le" required value="{maintenant().date()}"></label><label>Client<input name="client" required maxlength="80"></label>
@@ -337,7 +413,7 @@ class Appli(BaseHTTPRequestHandler):
         pass
 
     def envoyer(self, code, corps='', type_='text/html; charset=utf-8', entetes=()):
-        octets = corps.encode()
+        octets = corps if isinstance(corps, bytes) else corps.encode()
         self.send_response(code)
         for k, v in (('Content-Type', type_), ('Content-Length', str(len(octets))), ('Cache-Control', 'no-store'),
                      ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'), ('Referrer-Policy', 'same-origin')) + tuple(entetes):
@@ -381,6 +457,16 @@ class Appli(BaseHTTPRequestHandler):
         if u.path == '/api/stock':
             with base() as b:
                 return self.envoyer(200, json.dumps({i: r for i, (r, _) in etat_stock(b).items()}), 'application/json')
+        if u.path == '/api/articles':
+            return self.envoyer(200, json.dumps([{'id': a['id'], 'famille': a['famille'], 'groupe': a['groupe'] or None, 'nom': a['nom'], 'desc': a['descr'],
+                                'prix': a['prix'] / 100, 'img': f"/api/photo/{a['photo']}.jpg", 'carre': True} for a in articles_ajoutes()]), 'application/json')
+        photo = re.fullmatch(r'/api/photo/([0-9a-f]{32}\.jpg)', u.path)
+        if photo:
+            try:
+                with open(os.path.join(dossier_photos(), photo.group(1)), 'rb') as f:
+                    return self.envoyer(200, f.read(), 'image/jpeg')
+            except FileNotFoundError:
+                return self.envoyer(404, 'Photo introuvable.')
         if u.path not in ('/gestion', '/gestion/', '/gestion/export.csv'):
             return self.envoyer(404, 'Page introuvable.')
         if not self.autorise():
@@ -413,10 +499,27 @@ class Appli(BaseHTTPRequestHandler):
                 return self.envoyer(404)
             if not self.autorise():
                 return
+            if chemin == '/gestion/photo':
+                n = int(self.headers.get('Content-Length') or 0)
+                if not 0 < n <= 20000:
+                    raise ValueError('photo')
+                recevoir_photo(self.headers.get('X-Envoi', ''), int(self.headers.get('X-Rang', '')), self.headers.get('X-Fin') == '1', self.rfile.read(n))
+                return self.envoyer(200, 'ok')
             brut = {k: v[0] for k, v in parse_qs(self.corps(), keep_blank_values=True).items()}
             f = {k: v.strip() for k, v in brut.items()}
             f['mdp'] = brut.get('mdp', '')  # un mot de passe est gardé tel que saisi, espaces compris
-            if chemin == '/gestion/annee':
+            if chemin == '/gestion/article':
+                ajouter_article(f)
+            elif chemin == '/gestion/article-modifier':
+                with base() as b:
+                    if f['action'] == 'retirer':
+                        b.execute('UPDATE articles SET actif=0 WHERE id=?', (f['id'],))
+                    else:
+                        prix = centimes(f['prix'])
+                        if not prix:
+                            raise ValueError('prix')
+                        b.execute('UPDATE articles SET prix=? WHERE id=?', (prix, f['id']))
+            elif chemin == '/gestion/annee':
                 ajouter_annee(int(f['annee']))
                 return self.envoyer(303, entetes=(('Location', f"/gestion?annee={int(f['annee'])}&ok=1"),))
             elif chemin == '/gestion/suivi':

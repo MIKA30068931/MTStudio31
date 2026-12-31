@@ -260,7 +260,10 @@ Object.entries(garde).forEach(([k,n])=>borne(k,n));
 montrer(0);panier();
 // Stock réel : les boutons et le panier sont ajustés dès que le serveur répond
 async function lireStock(){
-  try{const r=await fetch('/api/stock');if(!r.ok)return;EN_STOCK=await r.json()}catch(e){return}
+  try{const [r,a]=await Promise.all([fetch('/api/stock'),fetch('/api/articles').catch(()=>null)]);
+    // Articles ajoutés depuis la gestion
+    if(a&&a.ok)(await a.json()).forEach(p=>{const i=CREATIONS.findIndex(x=>x.id===p.id);i<0?CREATIONS.push(p):CREATIONS[i]=p});
+    if(!r.ok)return;EN_STOCK=await r.json()}catch(e){return}
   Object.keys({...garde,...qte}).forEach(k=>borne(k,Math.max(qte[k]||0,garde[k]||0)));garde={};
   montrer(courant);panier();
 }
