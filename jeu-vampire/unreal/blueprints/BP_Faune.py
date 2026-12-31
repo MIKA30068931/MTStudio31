@@ -396,7 +396,7 @@ ev('Tenir', f'''(bind a $Chasseurs[h])
       (bind r (`SceneComponent.GetSocketLocation` "RightHand" :`self` {corps("a")}))
       (bind haut (+ g (+ (* avant 14.0) (%vec 0.0 0.0 42.0))))
       {instance("Manches", "h", "(+ g (+ (* avant 7.0) (%vec 0.0 0.0 20.0)))", "(%rot :`Pitch` -18.0 :`Yaw` $HCap[h])", "(0.045 0.045 0.55)")}
-      {instance("Flammes", "h", "haut", "(%rot :`Yaw` $HCap[h])", "(0.11 0.11 (+ 0.22 (* (%sin (+ (* $Horloge 900.0) (* h 97))) 0.04)))")}
+      {instance("Flammes", "h", "haut", "(%rot :`Yaw` $HCap[h])", "(%vec 0.11 0.11 (+ 0.22 (* (%sin (+ (* $Horloge 900.0) (* h 97))) 0.04)))")}
       (`SceneComponent.SetVisibility` true false :`self` $HLumiere[h])
       (`SceneComponent.K2_SetWorldLocation` (+ haut (+ (* avant 25.0) (%vec 0.0 0.0 25.0))) false false :`self` $HLumiere[h])
       {instance("Arbaletes", "h", "(+ r (* avant 14.0))", "(%rot :`Yaw` $HCap[h])", "(0.62 0.05 0.07)")}
@@ -420,7 +420,7 @@ ev('Tenir', f'''(bind a $Chasseurs[h])
         {cache("SigneJaune", "h")}
         (elif (or (== $HEtat[h] 1) (> $HSoupcon[h] 0.05))
           (bind t (select `bool` (== $HEtat[h] 1) :`false` (+ 0.06 (* $HSoupcon[h] 0.13)) :`true` 0.16))
-          {instance("SigneJaune", "h", "tete", "tourne", "(t t t)")}
+          {instance("SigneJaune", "h", "tete", "tourne", "(%vec t t t)")}
           {cache("SigneRouge", "h")}
           (else
             {cache("SigneJaune", "h")}

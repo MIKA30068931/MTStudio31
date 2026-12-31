@@ -347,7 +347,7 @@
       (bind r (`SceneComponent.GetSocketLocation` "RightHand" :`self` (`SkeletalMeshActor.SkeletalMeshComponent` (cast `SkeletalMeshActor` a))))
       (bind haut (+ g (+ (* avant 14.0) (`KismetMathLibrary.MakeVector` 0.0 0.0 42.0))))
       (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` (+ g (+ (* avant 7.0) (`KismetMathLibrary.MakeVector` 0.0 0.0 20.0))) (`KismetMathLibrary.MakeRotator` :`Pitch` -18.0 :`Yaw` (`|GetArrayItem` (`self.HCap`) h)) (0.045 0.045 0.55)) true true true :`self` (`self.Manches`))
-      (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` haut (`KismetMathLibrary.MakeRotator` :`Yaw` (`|GetArrayItem` (`self.HCap`) h)) (0.11 0.11 (+ 0.22 (* (`KismetMathLibrary.DegSin` (+ (* (`self.Horloge`) 900.0) (* h 97))) 0.04)))) true true true :`self` (`self.Flammes`))
+      (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` haut (`KismetMathLibrary.MakeRotator` :`Yaw` (`|GetArrayItem` (`self.HCap`) h)) (`KismetMathLibrary.MakeVector` 0.11 0.11 (+ 0.22 (* (`KismetMathLibrary.DegSin` (+ (* (`self.Horloge`) 900.0) (* h 97))) 0.04)))) true true true :`self` (`self.Flammes`))
       (`SceneComponent.SetVisibility` true false :`self` (`|GetArrayItem` (`self.HLumiere`) h))
       (`SceneComponent.K2_SetWorldLocation` (+ haut (+ (* avant 25.0) (`KismetMathLibrary.MakeVector` 0.0 0.0 25.0))) false false :`self` (`|GetArrayItem` (`self.HLumiere`) h))
       (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` (+ r (* avant 14.0)) (`KismetMathLibrary.MakeRotator` :`Yaw` (`|GetArrayItem` (`self.HCap`) h)) (0.62 0.05 0.07)) true true true :`self` (`self.Arbaletes`))
@@ -371,7 +371,7 @@
         (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -9000.0) (`KismetMathLibrary.MakeRotator` :`Yaw` 0.0) (0.0 0.0 0.0)) true true true :`self` (`self.SigneJaune`))
         (elif (or (== (`|GetArrayItem` (`self.HEtat`) h) 1) (> (`|GetArrayItem` (`self.HSoupcon`) h) 0.05))
           (bind t (select `bool` (== (`|GetArrayItem` (`self.HEtat`) h) 1) :`false` (+ 0.06 (* (`|GetArrayItem` (`self.HSoupcon`) h) 0.13)) :`true` 0.16))
-          (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` tete tourne (t t t)) true true true :`self` (`self.SigneJaune`))
+          (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` tete tourne (`KismetMathLibrary.MakeVector` t t t)) true true true :`self` (`self.SigneJaune`))
           (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -9000.0) (`KismetMathLibrary.MakeRotator` :`Yaw` 0.0) (0.0 0.0 0.0)) true true true :`self` (`self.SigneRouge`))
           (else
             (`InstancedStaticMeshComponent.UpdateInstanceTransform` h (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -9000.0) (`KismetMathLibrary.MakeRotator` :`Yaw` 0.0) (0.0 0.0 0.0)) true true true :`self` (`self.SigneJaune`))
