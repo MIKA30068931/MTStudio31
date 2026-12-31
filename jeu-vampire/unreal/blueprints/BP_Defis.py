@@ -3,6 +3,7 @@
 # Les positions sont écrites en mètres dans le repère de la première version (x, z au sol, y en hauteur) et
 # converties ici : X = x*100, Y = z*100, Z = y*100 ; cap d'Unreal = 90° - cap de la première version.
 import math
+import os
 import re
 
 from commun import E, nommer_cibles
@@ -178,7 +179,9 @@ ev('Blesser', f'''(if (== $Phase 2)
     {son("Lame", 0.9, 0.8)}
     {dire("texte", 2.0)}
     (if (== $Defi 15)
-      (`self.Echouer` "Le pieu a trouvé votre cœur.")))''', '(n :type Float) (texte :type String)')
+      (`self.Echouer` "Le pieu a trouvé votre cœur."))
+    (if (== $Defi 6)
+      (`self.Echouer` (%cat "Brûlé ! " texte))))''', '(n :type Float) (texte :type String)')
 
 # un coup annoncé : le bras se lève, puis tombe. $Coup : 0 rien, 1 touché, 2 paré
 ev('Frapper', f'''{mettre("Coup", "0")}
@@ -336,7 +339,10 @@ ev('Mordre', f'''{mettre("PriseFig", "i")}
 ev('Rendre', f'''(`SceneComponent.SetVisibility` false false :`self` $MordVictime)
   (`SceneComponent.SetVisibility` false false :`self` $MordComte)
   (`SceneComponent.SetVisibility` true false :`self` {MESH})
-  (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` {MOUV})
+  (if (not {lire("Chauve")})
+    (`CharacterMovementComponent.SetMovementMode` "MOVE_Walking" :`self` {MOUV})
+    (else
+      (`SceneComponent.SetVisibility` false false :`self` {MESH})))
   (if (>= $PriseFig 0)
     (%cacher $Figs[(`KismetMathLibrary.Max` 0 $PriseFig)] false))''')
 
@@ -405,8 +411,13 @@ ev('Agripper', f'''{mettre("Choisi", "-1")}
 
 # ================================================================ pouvoirs
 ev('Hypnose', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (<= $CdH 0.0)))
+    {mettre("Fait", "false")}
+    (`self.HypnoseDefi`)
+    (if (not $Fait)
     (if (== $Interdit 1)
       {dire("Le totem boit votre magie : pas d’hypnose.", 2.0)}
+      (elif $PasH
+      {dire("L’hypnose ne vous sert à rien ici.", 2.0)}
       (elif (< {lire("Sang")} 9.0)
         {dire("Trop faible pour hypnotiser.", 1.5)}
         (else
@@ -441,10 +452,10 @@ ev('Hypnose', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (<= $CdH 0.0)))
                   (%set $FSoup c 0.0)
                   (%set $FElan c 0.0)
                   (`self.Animer` c 0 0.25)
-                  {dire("Il dort debout. Approchez sans crainte.", 2.0)}))))))))''')
+                  {dire("Il dort debout. Approchez sans crainte.", 2.0)}))))))))))''')
 
 ev('Brume', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (<= $CdB 0.0)))
-    (if (or (== $Interdit 1) (== $Defi 11))
+    (if (or (== $Interdit 1) (or (== $Defi 11) $PasB))
       {dire("La brume est scellée pour ce défi.", 2.0)}
       (elif (< {lire("Sang")} 11.0)
         {dire("Trop faible pour vous dissoudre.", 1.5)}
@@ -455,12 +466,19 @@ ev('Brume', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (<= $CdB 0.0)))
           {son("Siffle", 1.0, 0.5)}
           (`SceneComponent.SetVisibility` false false :`self` {MESH})))))''')
 
-ev('Bond', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (<= $CdS 0.0)))
-    {mettre("CdS", "0.9")}
-    {mettre("TEsquive", "0.42")}
-    (bind av (`Actor.GetActorForwardVector` :`self` $Joueur))
-    (`Character.LaunchCharacter` (+ (* av 1100.0) (%vec 0.0 0.0 180.0)) true true :`self` $Joueur)
-    {son("Siffle", 0.7, 0.9)})''')
+ev('Bond', f'''(if (and (== $Phase 2) (and (< $PriseFig 0) (and (<= $CdS 0.0) (not $QOuvert))))
+    (if (== $Defi 12)
+      {dire("Un gentilhomme ne bondit pas.", 1.5)}
+      (else
+        {mettre("CdS", "0.9")}
+        {mettre("TEsquive", "0.42")}
+        {mettre("Fait", "false")}
+        (if (== $Defi 3)
+          (`self.GrandSaut`))
+        (if (not $Fait)
+          (bind av (`Actor.GetActorForwardVector` :`self` $Joueur))
+          (`Character.LaunchCharacter` (+ (* av $BondF) (%vec 0.0 0.0 $BondH)) true true :`self` $Joueur))
+        {son("Siffle", 0.7, 0.9)})))''')
 
 ev('MajPouvoirs', f'''{mettre("CdH", "(- $CdH dt)")}
   {mettre("CdB", "(- $CdB dt)")}
@@ -480,7 +498,7 @@ ev('MajPouvoirs', f'''{mettre("CdH", "(- $CdH dt)")}
         {cacher_instance("IBrume", "k")})
       (if (< $PriseFig 0)
         (`SceneComponent.SetVisibility` true false :`self` {MESH}))))
-  (bind vmax (select `bool` $Marche :`false` (select `bool` $Courir :`false` 340.0 :`true` 620.0) :`true` 170.0))
+  (bind vmax (* $Frein (select `bool` $Marche :`false` (select `bool` $Courir :`false` 340.0 :`true` 620.0) :`true` 170.0)))
   (set `CharacterMovementComponent.MaxWalkSpeed` {MOUV} vmax)
   {mettre("Court", "(> (`KismetMathLibrary.VSizeXY` (`Actor.GetVelocity` :`self` $Joueur)) 500.0)")}
   {mettre("Cache", "false")}
@@ -519,6 +537,9 @@ ev('Vider', f'''(for i (range {N})
   (`InstancedStaticMeshComponent.ClearInstances` $IVelours)
   (`InstancedStaticMeshComponent.ClearInstances` $IVase)
   (`InstancedStaticMeshComponent.ClearInstances` $IColonne)
+  (for k (range 5)
+    {cacher_instance("IHerse", "(* k 20)")})
+  (`self.ViderPlus`)
   (%clear $Route)
   (%clear $Ombres)
   (`self.SansRepere`)
@@ -534,6 +555,15 @@ ev('Vider', f'''(for i (range {N})
   {mettre("Morsure", "0")}
   {mettre("Gain", "20.0")}
   {mettre("Limite", "0.0")}
+  {mettre("Frein", "1.0")}
+  {mettre("Soif", "0.0")}
+  {mettre("BondF", "1100.0")}
+  {mettre("BondH", "180.0")}
+  {mettre("PasH", "false")}
+  {mettre("PasB", "false")}
+  {mettre("QOuvert", "false")}
+  {mettre("Tard", '"Le temps est écoulé."')}
+  {mettre("MortTexte", '"Votre sang ne coule plus."')}
   {mettre("HObj", '""')}
   {mettre("HJ1", '""')}
   {mettre("HJ2", '""')}''')
@@ -580,12 +610,14 @@ ev('Lancer', f'''(if (== $Defi 0)
   (`Actor.K2_SetActorLocationAndRotation` (+ $Depart (%vec 0.0 0.0 98.0)) (%rot :`Yaw` $DepartCap) false true :`self` $Joueur)
   (`Controller.SetControlRotation` (%rot :`Pitch` -12.0 :`Yaw` $DepartCap) :`self` (`GameplayStatics.GetPlayerController` 0))
   {poser("Sang", "$DepartSang")}
+  (if (> $Serie 0)
+    {poser("Sang", "(%max 30.0 (%min $SerieSang $DepartSang))")})
   (`SceneComponent.SetVisibility` true false :`self` {MESH})
   (`MovementComponent.StopMovementImmediately` :`self` {MOUV})
   (`CharacterMovementComponent.DisableMovement` :`self` {MOUV})
   (bind k (- n 1))
   {poser("Presentation", "true")}
-  {poser("CarteNom", "$Titres[k]")}
+  {poser("CarteNom", "(select `bool` (> $Serie 0) :`false` $Titres[k] :`true` (%cat (%cat \"Nuit \" (%str $Serie)) (%cat \" sur 4 — \" $Titres[k])))")}
   {poser("CarteSous", "$Lieux[k]")}
   {poser("CarteTexte", "$Scenes[k]")}
   {poser("CarteAide", '"Entrée : commencer le défi"')}
@@ -634,12 +666,23 @@ ev('Reussir', f'''(if (== $Phase 2)
     {mettre("Gagne", "true")}
     {mettre("ResTitre", '"Défi accompli"')}
     {mettre("ResTexte", "texte")}
-    (%set $Faits (- $Defi 1) true)
+    (if (and (> $Serie 0) (< $Serie 4))
+      {mettre("SerieSang", lire("Sang"))}
+      {mettre("TSuite", "5.0")}
+      {mettre("ResTitre", '(%cat "Nuit " (%cat (%str $Serie) " sur 4 accomplie"))')}
+      {mettre("ResTexte", '"Pas de repos : la suite arrive…"')}
+      (else
+        (if (<= $Defi 16)
+          (%set $Faits (- $Defi 1) true))
+        (if (== $Serie 4)
+          (%set $Faits 15 true))))
     {poser("TMsg", "0.0")}
     {son("Cor", 0.6, 1.3)})''', '(texte :type String)')
 
 ev('Echouer', f'''(if (== $Phase 2)
     (`self.Rendre`)
+    {mettre("QOuvert", "false")}
+    {mettre("Frein", "1.0")}
     (if (== $Defi 11)
       (`PlayerController.SetViewTargetWithBlend` :`self` (`GameplayStatics.GetPlayerController` 0) :`NewViewTarget` $Joueur :`BlendTime` 0.8))
     {mettre("PriseFig", "-1")}
@@ -657,7 +700,9 @@ ev('Quitter', f'''(if (> $Defi 0)
     (`self.Rendre`)
     (`self.Vider`)
     {mettre("Defi", "0")}
+    {mettre("Serie", "0")}
     {mettre("Phase", "0")}
+    (`self.Ranger`)
     {mettre("PauseOuverte", "false")}
     (`self.Decor` false)
     {poser("EnDefi", "false")}
@@ -678,7 +723,7 @@ ev('Quitter', f'''(if (> $Defi 0)
 
 # ================================================================ les touches
 ev('ToucheE', f'''{mettre("EBas", "true")}
-  (if (and (== $Phase 2) (and (< $PriseFig 0) (not $PauseOuverte)))
+  (if (and (== $Phase 2) (and (< $PriseFig 0) (and (not $PauseOuverte) (and (not $QOuvert) (not {lire("Chauve")})))))
     {mettre("Fait", "false")}
     (`self.Agir`)
     (if (not $Fait)
@@ -700,28 +745,44 @@ ev('Choisir', f'''(if $LivreOuvert
     {son("Bois", 0.4, 1.8)})''', '(d :type Integer)')
 ev('Valider', f'''(if $LivreOuvert
     (if (< $Sel $Jouables)
-      (`self.Lancer` $NumLivre[$Sel])
+      (`self.Choix` $NumLivre[$Sel])
       (else
         {dire("Ce défi arrive dans le prochain lot.", 2.5)}))
     (elif (== $Phase 1)
       (if (> $TIntro 0.4)
         (`self.Commencer`))))''')
 # menus de fin et de pause : 1, 2, 3
-ev('Menu', f'''(if (and (== $Phase 3) (> $Defi 0))
+ev('Menu', f'''(if $QOuvert
+    (`self.Repondre` n)
+    (elif (and (== $Phase 3) (and (> $Defi 0) (<= $TSuite 0.0)))
     (if (== n 1)
       (`self.Quitter`)
       (`self.OuvrirLivre`)
       (elif (== n 2)
-        (`self.Lancer` $Defi)
+        (`self.Rejouer`)
         (else
           (`self.Quitter`))))
     (elif $PauseOuverte
       (if (== n 1)
         (`self.ToucheL`)
         (elif (== n 2)
-          (`self.Lancer` $Defi)
+          (`self.Rejouer`)
           (else
-            (`self.Quitter`))))))''', '(n :type Integer)')
+            (`self.Quitter`)))))))''', '(n :type Integer)')
+ev('Choix', f'''(if (== n 16)
+    {mettre("Serie", "1")}
+    {mettre("SerieSang", "100.0")}
+    (`self.Lancer` 9)
+    (else
+      {mettre("Serie", "0")}
+      (`self.Lancer` n)))''', '(n :type Integer)')
+ev('Rejouer', f'''{mettre("TSuite", "0.0")}
+  (if (> $Serie 0)
+    (`self.Choix` 16)
+    (else
+      (`self.Choix` $Defi)))''')
+ev('Suite', f'''{mettre("Serie", "(+ $Serie 1)")}
+  (`self.Lancer` (select `bool` (== $Serie 2) :`false` (select `bool` (== $Serie 3) :`false` 17 :`true` 8) :`true` 10))''')
 
 # ================================================================ les épreuves
 installer, maj, agir, refuser, apresmort, apresgorgee = {}, {}, {}, {}, {}, {}
@@ -1056,7 +1117,7 @@ installer[15] = '\n'.join([
     garde(21, -4, 0, 7.4, [(-3.4, 7), (3.4, 7)], vue=7.5, v=1.35),
 ] + [ombre(x, z, r) for x, z, r in [(10.3, -7, 1.5), (-10.3, -7, 1.5), (10.3, -3, 1.4), (-10.3, -3, 1.4), (6.4, 6.6, 1.1), (-6.4, 6.6, 1.1)]] + [
     boite('IBois', 1.1, 0.7, 2.3, -24.3, ETAGE + 0.35, -2.2), boite('IVelours', 0.9, 0.06, 2.1, -24.3, ETAGE + 0.72, -2.2),
-    repere(-22.8, ETAGE, -2.2), mettre('Gain', '0.0'), mettre('TCoeur', '0.0'),
+    repere(-22.8, ETAGE, -2.2), mettre('Gain', '0.0'), mettre('TCoeur', '0.0'), mettre('PasB', 'true'),
     objectif('Atteignez la Chambre du Comte, à l’étage, à l’ouest.'),
 ])
 maj[15] = '\n'.join([
@@ -1069,6 +1130,10 @@ maj[15] = '\n'.join([
     jauge(1, 'Un seul point de vie', '0.02'), jauge(2, 'Alerte', '$Mefiance'),
     '(set `self.ArgP` $But)\n(`self.Sur` 130.0)\n(if $Vu\n  (`self.Reussir` "Vous arrachez le pieu dans un cri. La force revient, les loups hurlent dehors : votre chambre vous a rendu la nuit."))',
 ])
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+for module in ('defis_outils.py', 'defis_lot2.py', 'defis_lot3.py'):
+    exec(compile(open(os.path.join(ICI, module), encoding='utf-8').read(), module, 'exec'))
 
 # ---------------------------------------------------------------- aiguillage
 JOUABLES = sorted(installer)  # les défis déjà construits
@@ -1089,12 +1154,13 @@ ev('Installer', aiguiller({k: f'(`self.Installer{k}`)' for k in JOUABLES}, 'n'),
 ev('MajDefi', aiguiller({k: f'(`self.Maj{k}` dt)' for k in JOUABLES}, '$Defi'), '(dt :type Float)')
 ev('Agir', aiguiller({k: f'(`self.Agir{k}`)' for k in agir}, '$Defi'))
 ev('Refuser', aiguiller(refuser, '$Defi') or mettre('Fait', 'false'), '(i :type Integer)')
-ev('ApresMort', f'''(if (!= $Defi 2)
+ev('HypnoseDefi', aiguiller(hypnose, '$Defi'))
+ev('ApresMort', f'''(if (and (!= $Defi 2) (!= $Defi 12))
     (`self.Boire` $Gain))
   (if (== $PriseMode 0)
     {dire("Le sang réchauffe vos veines.", 1.5)})
 ''' + aiguiller(apresmort, '$Defi'), '(i :type Integer)')
-ev('ApresGorgee', aiguiller(apresgorgee, '$Defi') or dire("Quelques gorgées. Il ne se souviendra de rien.", 2.0), '(i :type Integer)')
+ev('ApresGorgee', dire("Quelques gorgées. Il ne se souviendra de rien.", 2.0) + '\n' + aiguiller(apresgorgee, '$Defi'), '(i :type Integer)')
 
 # ================================================================ à chaque image
 ev('Vivre', f'''(if (== $Phase 1)
@@ -1117,49 +1183,60 @@ ev('Vivre', f'''(if (== $Phase 1)
           {mettre("HJ1", '"Dissimulé dans l’ombre"')}
           {mettre("HV1", "1.0")}))
       (`self.MajPrise` dt)
+      (if (and (> $Soif 0.0) (< $PriseFig 0))
+        {poser("Sang", f"(- {lire('Sang')} (* $Soif dt))")})
       (`self.MajDefi` dt)
       (if (and (== $Phase 2) (== $Defi 11))
         (`self.Guet`))
       (`self.MajTraits` dt)
       (if (and (> $Limite 0.0) (>= $T $Limite))
-        (`self.Echouer` "Le temps est écoulé."))
+        (`self.Echouer` $Tard))
       (if (and (== $Phase 2) (<= {lire("Sang")} 0.0))
-        (`self.Echouer` "Votre sang ne coule plus."))))
+        (`self.Echouer` $MortTexte))
+      (elif (and (== $Phase 3) (> $TSuite 0.0))
+        {mettre("TSuite", "(- $TSuite dt)")}
+        (if (<= $TSuite 0.0)
+          (`self.Suite`)))))
   (for i (range {N})
     (`self.Habiller` i))
+  (`self.MajAmbiance` dt)
   (if $ButActif
     (bind e (+ 1.0 (* (%sin (* $T 200.0)) 0.06)))
     (`InstancedStaticMeshComponent.UpdateInstanceTransform` 0 (`KismetMathLibrary.MakeTransform` (+ $But (%vec 0.0 0.0 12.0)) (%rot :`Roll` 90.0 :`Yaw` (* $T 40.0)) (%vec e 1.0 e)) true true true :`self` $IRepere))''', '(dt :type Float)')
 
 # ================================================================ le départ
 CARNET = [
-    (1, 'Le Régime strict', 'Les bas-fonds de Kilbrae', 'Traversez le quartier sans tuer un seul humain.', '', ''),
+    (1, 'Le Régime strict', 'Les bas-fonds de Kilbrae', 'Traversez le quartier sans tuer un seul humain.', 'La milice a bouclé le village. La faim vous ronge, les rats couinent sous les grilles. Une seule mort humaine, et tout est perdu.', 'Aucune mort humaine. Mordez les rats (E). Un garde tient la porte du sud : hypnotisez-le (H), ou buvez à peine (tenez E, relâchez à temps).'),
     (2, 'Sangs nobles uniquement', 'La Grande Salle, un soir de réception', 'Trois sangs brillent d’or : ignorez tous les autres.',
      'Du haut du balcon, votre vision sanguine s’éveille : trois cœurs seulement battent d’or écarlate.',
      'Mordez les 3 nobles par derrière en tenant E. E près d’un vase : le briser attire le plus proche.'),
-    (3, 'Contre-la-montre sanguin', 'Le pont en ruine du loch', 'La soif double : courez de proie en proie.', '', ''),
-    (4, 'Résistance à la frénésie', 'Le marché nocturne', 'Affamé, traversez la foule sans toucher personne.', '', ''),
-    (5, 'Danse avec l’aube', 'Les toits de Glencairn', 'Courez d’ombre en ombre pendant que le soleil se lève.', '', ''),
-    (6, 'Zéro brûlure', 'Les cachots et la crypte', 'Flèches, huile et torches : pas une seule brûlure.', '', ''),
-    (7, 'Sans invitation', 'Le château, portes bénies', 'Entrez sans passer par les portes, et volez l’acte.', '', ''),
+    (3, 'Contre-la-montre sanguin', 'Le pont en ruine du loch', 'La soif double : courez de proie en proie.', 'La malédiction du pont : votre cœur s’emballe, votre vue se ferme. Seul le sang chaud repousse le voile rouge.', 'Courez (Maj) vers l’ouest et mordez tout ce qui fuit (E). Le dernier archer donne l’élan : sautez (C) par-dessus le vide.'),
+    (4, 'Résistance à la frénésie', 'Le marché nocturne', 'Affamé, traversez la foule sans toucher personne.', 'Lanternes, épices, viande fraîche. Et tous ces cous nus. Votre jauge est au plus bas : ne mordez personne.', 'Gagnez la ruelle du sud-est sans courir. Tenez E pour résister à l’appel du sang. Ne bousculez personne.'),
+    (5, 'Danse avec l’aube', 'Les toits de Glencairn', 'Courez d’ombre en ombre pendant que le soleil se lève.', 'L’horizon est encore bleu nuit. Dans quelques instants, le soleil percera entre les cheminées : l’ardoise deviendra mortelle.', 'Filez d’ombre en ombre vers l’ouest (Maj, bond : C). La lucarne est au bout des toits.'),
+    (6, 'Zéro brûlure', 'Les cachots et la crypte', 'Flèches, huile et torches : pas une seule brûlure.', 'L’Inquisition tient vos sous-sols. Braseros, huile et poix : un seul faux pas et tout s’embrase.', 'D’est en ouest, sans une brûlure. Un battement de cape (E) souffle une torche proche. Au bout : l’écluse.'),
+    (7, 'Sans invitation', 'Le château, portes bénies', 'Entrez sans passer par les portes, et volez l’acte.', 'Un prêtre a béni les portes en votre absence. Un nouveau maître dort dans vos draps. Reprenez l’acte de propriété, sans passer par l’entrée.', 'Une aura garde chaque porte. F : chauve-souris. Trois accès : cheminée du toit ouest, égout à l’est, terrasse au sud. Évitez le tapis de l’entrée.'),
     (8, 'Vampire « pur jus »', 'La terrasse du donjon, sous la pleine lune', 'Sans pouvoirs : griffes, parades et esquives.',
      'Le chasseur plante son totem : votre magie se brise. Il ne vous reste que vos griffes, et des colonnes fissurées.',
      'Griffez (E). Quand sa lame s’élève, bondissez (C) ou griffez au dernier instant. Attirez sa charge contre une colonne.'),
-    (9, 'Invisible de bout en bout', 'Le camp des chasseurs', 'Videz le camp sans un cri.', '', ''),
-    (10, 'Le Duel au sol', 'Les ruelles de Kilbrae', 'Traquez le renégat dans les venelles.', '', ''),
+    (9, 'Invisible de bout en bout', 'Le camp des chasseurs', 'Videz le camp sans un cri.', 'Tentes, miradors, un feu de garde. Six hommes. Le cor d’alarme est à portée de main : il ne doit jamais sonner.', 'Entrez par la brèche, à l’ouest. Endormez (H), mordez par derrière (E), soufflez le feu central (E) pour plonger le camp dans le noir.'),
+    (10, 'Le Duel au sol', 'Les ruelles de Kilbrae', 'Traquez le renégat dans les venelles.', 'Un brouillard empoisonné couvre les toits. Le renégat connaît chaque ruelle. Vous le traquerez à pied, dans la boue.', 'Courez (Maj) et griffez le renégat (E). Évitez ses fumigènes. Une herse vous barre la route ? Contournez, ou arrachez-la (E).'),
     (11, 'Domination en chaîne', 'La Salle des Gardes', 'Faites s’entretuer la garnison, sans porter un coup.',
      'Un capitaine, cinq soldats, deux archers. Vous êtes derrière le rideau. Un regard suffira.',
      'Restez derrière les rideaux. Dominez (H) un homme : il frappe son voisin. Ne vous montrez jamais.'),
-    (12, 'Le Bal des Masques', 'La Salle du Trône', 'Écoutez, flattez, isolez votre cible, puis dansez.', '', ''),
-    (13, 'Protéger le bétail', 'Kilbrae, assiégé par les torches', 'Sauvez le village sans montrer le monstre.', '', ''),
-    (14, 'Zéro témoin', 'La grande place de Kilbrae', 'Tuez le bailli, puis effacez tout en 30 secondes.', '', ''),
+    (12, 'Le Bal des Masques', 'La Salle du Trône', 'Écoutez, flattez, isolez votre cible, puis dansez.', 'Lustres, violons, champagne. Sous l’un de ces masques, Lord Ravensworth finance vos chasseurs. Il ne doit pas voir la fin du bal.', 'Marchez (X), ne fixez personne, ne bousculez personne. Écoutez les trois conversations, puis parlez au baron (E).'),
+    (13, 'Protéger le bétail', 'Kilbrae, assiégé par les torches', 'Sauvez le village sans montrer le monstre.', 'Ils sont venus brûler le village qu’ils croient hanté. Ces gens sont à vous. Personne ne touche à vos réserves.', 'Mordez les porteurs de torche (E) avant que les maisons ne brûlent. Aucun villageois ne doit vous voir à l’œuvre.'),
+    (14, 'Zéro témoin', 'La grande place de Kilbrae', 'Tuez le bailli, puis effacez tout en 30 secondes.', 'Le bailli s’arrête chaque soir à la fontaine. Douze témoins, quatre ruelles. Dès le premier coup, vous aurez trente secondes.', 'Mordez le bailli (E). Puis onde d’oubli (H) sur les témoins, et traînez le corps (tenez E) dans un cercle à l’ombre d’une ruelle.'),
     (15, 'Le Pieu au cœur', 'Le château, froid comme une tombe', 'Un seul point de vie : atteignez votre chambre.',
      'L’éclat de pieu frôle votre cœur. Au moindre choc, il le percera. Votre cercueil est à l’étage.',
      'Un seul point de vie. Avancez sans courir, restez hors des regards. Gagnez l’étage, puis la Chambre du Comte.'),
-    (16, 'Sans repos', 'Forêt, village, château', 'Quatre nuits d’affilée, blessures comprises.', '', ''),
+    (16, 'Sans repos', 'Forêt, village, château', 'Quatre nuits d’affilée, blessures comprises.', 'Quatre nuits sans dormir : le camp des chasseurs, la traque du renégat, le duel sur le donjon. Puis le cercueil, avant l’aube.', 'Vos blessures vous suivent d’une nuit à l’autre.'),
 ]
+TOMBEAU = (17, 'Le retour au tombeau', 'La crypte de Glencairn, à la dernière minute de la nuit', '',
+           'Votre manteau est en lambeaux. Le sceau du caveau vient de céder, et le jour pointe derrière les collines.',
+           'Courez jusqu’à la crypte par la porte du sud, et couchez-vous dans votre cercueil (E) avant l’aube.')
 # dans le Livre, les défis déjà jouables viennent en premier
-ORDRE = [c for c in CARNET if c[0] in JOUABLES] + [c for c in CARNET if c[0] not in JOUABLES]
+PRETS = [c for c in CARNET if c[0] in JOUABLES or c[0] == 16]
+ORDRE = PRETS + [c for c in CARNET if c not in PRETS]
 def texte(t):
     return '"' + t.replace('"', "'") + '"'
 depart_livre = ['(%clear $NumLivre)', '(%clear $LignesLivre)', '(%clear $ResumeLivre)']
@@ -1168,14 +1245,16 @@ for num, titre, lieu, resume, scene, consigne in ORDRE:
 depart_livre += ['(%clear $Titres)', '(%clear $Lieux)', '(%clear $Scenes)', '(%clear $Consignes)', '(%clear $Faits)']
 for num, titre, lieu, resume, scene, consigne in CARNET:
     depart_livre += [f'(%add $Titres {texte(titre)})', f'(%add $Lieux {texte(lieu)})', f'(%add $Scenes {texte(scene)})', f'(%add $Consignes {texte(consigne)})', '(%add $Faits false)']
+num, titre, lieu, resume, scene, consigne = TOMBEAU
+depart_livre += [f'(%add $Titres {texte(titre)})', f'(%add $Lieux {texte(lieu)})', f'(%add $Scenes {texte(scene)})', f'(%add $Consignes {texte(consigne)})']
 
 zero = '(`KismetMathLibrary.MakeTransform` (%vec 0.0 0.0 -9000.0) (%rot :`Yaw` 0.0) (0.0 0.0 0.0))'
 reserves = ''.join(f'\n  (for k (range {n})\n    (`InstancedStaticMeshComponent.AddInstance` {zero} true :`self` ${c}))'
-                   for c, n in [(c, N) for c in ('ICone', 'IConeVu', 'ISigne', 'IDort', 'IGemOr', 'IGemRouge', 'IGemViolet')] + [('ITraits', NB_TRAITS), ('IBrume', 14)])
+                   for c, n in [(c, N) for c in ('ICone', 'IConeVu', 'ISigne', 'IDort', 'IGemOr', 'IGemRouge', 'IGemViolet')] + [('ITraits', NB_TRAITS), ('IBrume', 14)] + RESERVES_PLUS)
 
 entrees.append(E(f'''(event `self.ReceiveBeginPlay`{reserves}
   {chr(10).join(depart_livre)}
-  {mettre("Jouables", len(JOUABLES))}
+  {mettre("Jouables", len(PRETS))}
   {mettre("Joueur", "(cast `Character` (`GameplayStatics.GetPlayerCharacter` 0))")}
   {mettre("Maitre", f'(cast `{JEU}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{JEU}.BP_Jeu_C"))')}
   {mettre("Ciel", f'(cast `{CIEL}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{CIEL}.BP_Ciel_C"))')}
@@ -1185,7 +1264,7 @@ entrees.append(E('''(event `self.ReceiveTick` (params (DeltaSeconds))
     (if (> $Defi 0)
       (`self.Vivre` (%min DeltaSeconds 0.05)))))'''))
 entrees.append('(event `Key|E` :consume false (:`Pressed` (`self.ToucheE`)) (:`Released` (set `self.EBas` false)))')
-for touche, appel in (('L', '(`self.ToucheL`)'), ('H', '(`self.Hypnose`)'), ('V', '(`self.Brume`)'), ('C', '(`self.Bond`)'),
+for touche, appel in (('F', '(`self.ToucheF`)'), ('L', '(`self.ToucheL`)'), ('H', '(`self.Hypnose`)'), ('V', '(`self.Brume`)'), ('C', '(`self.Bond`)'),
                       ('Up', '(`self.Choisir` -1)'), ('Down', '(`self.Choisir` 1)'), ('Z', '(`self.Choisir` -1)'), ('S', '(`self.Choisir` 1)'),
                       ('Enter', '(`self.Valider`)'), ('One', '(`self.Menu` 1)'), ('Two', '(`self.Menu` 2)'), ('Three', '(`self.Menu` 3)')):
     entrees.append(f'(event `Key|{touche}` :consume false (:`Pressed` {appel}))')
