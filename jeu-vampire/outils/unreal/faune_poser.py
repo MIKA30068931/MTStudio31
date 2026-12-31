@@ -5,7 +5,7 @@ assert not les.is_in_play_in_editor(), 'une partie est en cours'
 acteurs = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 monde = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 assert monde.get_name() == 'Niveau_Chateau', monde.get_name()
-EXPOSANT = 4.4  # la couleur est enregistrée en racine carrée, puis recodée en sRVB à l'import
+EXPOSANT = 2.0  # la couleur est enregistrée en racine carrée
 tous = {a.get_actor_label(): a for a in acteurs.get_all_level_actors()}
 if 'Chasseur_4' not in tous:
     a = acteurs.duplicate_actor(tous['Chasseur_1'])
