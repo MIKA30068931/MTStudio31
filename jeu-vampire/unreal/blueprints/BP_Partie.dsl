@@ -5,7 +5,7 @@
   (`GameplayStatics.SaveGameToSlot` :`SaveGameObject` m :`SlotName` "Glencairn_Marques" :`UserIndex` 0)))
 
 (event `Retenir`
-(if (and (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Jeu`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Jeu`)))) (and (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))) (`NavMovementComponent.IsMovingOnGround` :`self` (`Character.CharacterMovement` (`self.Joueur`)))))
+(if (and (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Jeu`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Jeu`)))) (and (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))) (and (`KismetSystemLibrary.IsValid` (`self.PC`)) (`NavMovementComponent.IsMovingOnGround` :`self` (`Character.CharacterMovement` (`self.Joueur`))))))
   (set `self.Pos` (`Actor.K2_GetActorLocation` :`self` (`self.Joueur`)))
   (set `self.Lacet` (.yaw (`Controller.GetControlRotation` :`self` (`self.PC`))))
   (set `self.PosOk` true)))

@@ -37,7 +37,7 @@ ev('SauverMarques', f'''(if (== (%len {autre(DEFIS, "Faits", "$Defis")}) 16)
   {ecrire("m", MARQUES)})''')
 
 # la position n'est retenue que sur la terre ferme, hors cinéma, hors vol
-ev('Retenir', f'''(if (and (and (not {lire("Presentation")}) (not {lire("Chauve")})) (and (not (`{CIEL}.Dort` $Ciel)) (`NavMovementComponent.IsMovingOnGround` :`self` {MOUV})))
+ev('Retenir', f'''(if (and (and (not {lire("Presentation")}) (not {lire("Chauve")})) (and (not (`{CIEL}.Dort` $Ciel)) (and (`KismetSystemLibrary.IsValid` $PC) (`NavMovementComponent.IsMovingOnGround` :`self` {MOUV}))))
   {mettre("Pos", "(%pos $Joueur)")}
   {mettre("Lacet", "(.yaw (`Controller.GetControlRotation` :`self` $PC))")}
   {mettre("PosOk", "true")})''')
