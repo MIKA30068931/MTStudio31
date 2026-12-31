@@ -5,6 +5,7 @@ assert not les.is_in_play_in_editor(), 'une partie est en cours'
 acteurs = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 monde = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 assert monde.get_name() == 'Niveau_Chateau', monde.get_name()
+EXPOSANT = 4.4  # la couleur est enregistrée en racine carrée, puis recodée en sRVB à l'import
 tous = {a.get_actor_label(): a for a in acteurs.get_all_level_actors()}
 if 'Chasseur_4' not in tous:
     a = acteurs.duplicate_actor(tous['Chasseur_1'])
@@ -47,6 +48,37 @@ for a, repos in zip(val['Betes'], val['AIdle']):
         k *= rapport
         a.set_actor_scale3d(unreal.Vector(k, k, k))
     tailles[a.get_actor_label()] = round(k, 3)
+# Le pelage de la première version est peint dans les sommets (en racine carrée) : la matière importée ne le montre
+# pas. On habille chaque bête d'une matière qui le relit.
+lib, ME = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
+F = '/Game/Glencairn/Faune'
+fabrique = unreal.AssetToolsHelpers.get_asset_tools()
+def actif(nom, classe, usine):
+    return unreal.load_asset(f'{F}/{nom}') if lib.does_asset_exist(f'{F}/{nom}') else fabrique.create_asset(nom, F, classe, usine)
+pelage = actif('M_Pelage', unreal.Material, unreal.MaterialFactoryNew())
+ME.delete_all_material_expressions(pelage)
+pelage.set_editor_property('used_with_skeletal_mesh', True)
+def noeud(classe, x, y, **props):
+    e = ME.create_material_expression(pelage, getattr(unreal, 'MaterialExpression' + classe), x, y)
+    for k, v in props.items():
+        e.set_editor_property(k, v)
+    return e
+couleur, puissance = noeud('VertexColor', -600, 0), noeud('Power', -300, 0)
+assert ME.connect_material_expressions(couleur, '', puissance, 'Base')
+assert ME.connect_material_expressions(noeud('ScalarParameter', -600, 250, parameter_name='Exposant', default_value=EXPOSANT), '', puissance, 'Exp')
+ME.connect_material_property(puissance, '', unreal.MaterialProperty.MP_BASE_COLOR)
+ME.connect_material_property(noeud('ScalarParameter', -300, 250, parameter_name='Rugosite', default_value=0.92), '', unreal.MaterialProperty.MP_ROUGHNESS)
+ME.recompile_material(pelage)
+lib.save_loaded_asset(pelage, False)
+oeil = actif('MI_Oeil', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+ME.set_material_instance_parent(oeil, pelage)
+ME.set_material_instance_scalar_parameter_value(oeil, 'Rugosite', 0.08)
+lib.save_loaded_asset(oeil, False)
+for a in val['Betes']:
+    c = a.skeletal_mesh_component
+    noms = [str(n) for n in c.get_material_slot_names()]
+    for i, n in enumerate(noms):
+        c.set_material(i, oeil if n == 'oeil' else pelage)
 # ils bougent sans arrêter personne
 for a in val['Betes'] + chasseurs:
     a.get_components_by_class(unreal.SkeletalMeshComponent)[0].set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)

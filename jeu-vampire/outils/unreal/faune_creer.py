@@ -20,7 +20,7 @@ def zone(x1, y1, x2, y2, v):
 for j in range(NY):
     for i in range(NX):
         x, y = X0 + (i + 0.5) * CASE, Y0 + (j + 0.5) * CASE
-        if x < -11200 or x > 11200 or y < -11900 or y > 10500 or ((x + 7400) / 1700) ** 2 + ((y + 4200) / 1400) ** 2 < 1.44:  # bord du domaine, loch
+        if x < -11200 or x > 11200 or y < -11900 or y > 10500:  # bord du domaine
             marquer(i, j, 1)
 for r in ((-3400, -3100, 3400, 2500), (4400, 3200, 9600, 7600), (-9000, 4800, -5800, 7800)):  # château, village, camp
     zone(*r, 1)
@@ -52,6 +52,17 @@ for j in range(HY):
         if t is None:
             manques += 1
         haut.append(0.0 if t is None else float(t[0].z))
+
+# ---- le loch : sa nappe (44 x 36 m, à 40 cm) se voit partout où le sol passe dessous ; personne n'y va
+for j in range(NY):
+    for i in range(NX):
+        x, y = X0 + (i + 0.5) * CASE, Y0 + (j + 0.5) * CASE
+        if abs(x + 7400) < 2300 and abs(y + 4200) < 1900:
+            u, v = (x - X0) / PAS_SOL, (y - Y0) / PAS_SOL
+            a, b = int(u), int(v)
+            coins = [haut[(b + q) * HX + a + p] for p in (0, 1) for q in (0, 1)]
+            if min(coins) < 45:
+                marquer(i, j, 1)
 
 # ---- matières des marques (unies et lumineuses)
 def actif(nom, dossier, classe, usine):
