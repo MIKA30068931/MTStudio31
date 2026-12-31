@@ -137,7 +137,7 @@ ev('Suivre', f'''{mettre("T", "(+ $T dt)")}
 
 ev('Guetter', f'''{mettre("Attente", "(- $Attente dt)")}
 (bind p {J})
-(bind pres (and (< (%d2 p $Centre) 330.0) (< (%abs (- (.z p) (+ (.z $Siege) 96.0))) 120.0) {LIBRE}))
+(bind pres (and (< (%d2 p $Centre) 370.0) (< (%abs (- (.z p) (+ (.z $Siege) 96.0))) 120.0) {LIBRE}))
 (if (and pres (not $Proche))
   {dire('"E : prendre le bain de sang"', 3.5)})
 {mettre("Proche", "pres")}''', '(dt :type Float)')
