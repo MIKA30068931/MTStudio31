@@ -35,7 +35,7 @@ for nom, scene in data['scenes'].items():
     loin = math.hypot(vise.x - debut.x, vise.y - debut.y)
     rot = unreal.Rotator(roll=0, pitch=math.degrees(math.atan2(vise.z - debut.z, loin)), yaw=math.degrees(math.atan2(vise.y - debut.y, vise.x - debut.x)))
     (l1, c1, f1), (l2, c2, f2), (l3, c3, f3) = LUMIERES[nom]
-    for k, v in (('Titre', scene['titre']), ('Victimes', [tous[n] for n in VICTIMES[nom]]), ('AvecGardes', nom == 'chasseur'),
+    for k, v in (('Titre', scene['titre']), ('Victimes', [] if nom == 'chasseur' else [tous[n] for n in VICTIMES[nom]]), ('AvecGardes', nom == 'chasseur'),
                  ('MeshComte', maille('comte')), ('MeshVictime', maille(nom)),
                  ('AnimComte', unreal.load_asset(f'/Game/Glencairn/Morsures/{nom}_comte')),
                  ('AnimVictime', unreal.load_asset(f'/Game/Glencairn/Morsures/{nom}_{nom}')), ('Bruit', bruit),

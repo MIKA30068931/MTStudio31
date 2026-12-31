@@ -30,7 +30,7 @@ portee.set_editor_property('attenuation', r)
 lib.save_loaded_asset(portee, False)
 
 T, ref, liste = BEL.get_basic_type_by_name, BEL.get_object_reference_type, BEL.get_array_type
-jeu, orgue = unreal.load_asset(f'{D}/BP_Jeu'), unreal.load_asset(f'{D}/BP_Orgue')
+jeu, orgue, faune = (unreal.load_asset(f'{D}/BP_{n}') for n in ('Jeu', 'Orgue', 'Faune'))
 chemin = f'{D}/BP_Sons'
 if lib.does_asset_exist(chemin):
     bp = unreal.load_asset(chemin)
@@ -45,7 +45,7 @@ seuls = {'SonNuit': 'nuit', 'SonTraque': 'traque', 'SonVent': 'vent', 'SonGrillo
 groupes = {'Herbes': ('herbe', 4), 'Pierres': ('pierre', 4), 'Notes': ('note', 4), 'Loups': ('loup', 2), 'Chouettes': ('chouette', 2),
            'Morsures': ('morsure', 2), 'Coups': ('coup', 2), 'Souffles': ('souffle', 2)}
 son_ref = ref(unreal.SoundBase)
-variables = {'Joueur': ref(unreal.Character), 'Maitre': ref(jeu.generated_class()), 'Orgue': ref(orgue.generated_class()), 'Lointain': ref(unreal.SoundAttenuation)}
+variables = {'Joueur': ref(unreal.Character), 'Maitre': ref(jeu.generated_class()), 'Orgue': ref(orgue.generated_class()), 'Faune': ref(faune.generated_class()), 'Lointain': ref(unreal.SoundAttenuation)}
 variables.update({n: son_ref for n in seuls})
 variables.update({n: liste(son_ref) for n in groupes})
 variables.update({n: ref(unreal.AudioComponent) for n in ('Nuit', 'Traque', 'Vent', 'Grillons', 'Feu')})

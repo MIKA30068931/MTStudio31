@@ -3,6 +3,7 @@
 from commun import E, nommer_cibles
 
 JEU, CIEL, ORGUE = '/Game/Glencairn/Jeu/BP_Jeu', '/Game/Glencairn/Jeu/BP_Ciel', '/Game/Glencairn/Jeu/BP_Orgue'
+FAUNE = '/Game/Glencairn/Jeu/BP_Faune'
 graphes, entrees = [], []
 def ev(nom, corps, params=''):
     graphes.append(f'(event `{nom}`' + (f' (params {params})' if params else '') + '\n' + corps + ')')
@@ -31,7 +32,8 @@ ev('Ambiances', f'''(bind p (%pos $Joueur))
   (bind musique_orgue (`{ORGUE}.Joue` $Orgue))
   (bind haut (select `bool` chauve :`false` 0.0 :`true` (%clamp (/ (.z p) 2500.0) 0.0 1.0)))
   (bind alerte (and (== {lire("Piece")} 3) (or (> (`|GetArrayItem` {lire("GAlerte")} 0) 0.02) (> (`|GetArrayItem` {lire("GAlerte")} 1) 0.02) (> (`|GetArrayItem` {lire("GAlerte")} 2) 0.02))))
-  {mettre("Danger", "(select `bool` alerte :`false` (%max 0.0 (- $Danger dt)) :`true` 4.0)")}
+  (bind traque (or alerte (`{FAUNE}.Traque` $Faune)))
+  {mettre("Danger", "(select `bool` traque :`false` (%max 0.0 (- $Danger dt)) :`true` 4.0)")}
   (bind couvert (select `bool` cine :`false` 1.0 :`true` 0.45))
   (bind muet (select `bool` (or film musique_orgue) :`false` 1.0 :`true` 0.0))
   (bind gm (* couvert muet))
@@ -48,6 +50,7 @@ ev('Ambiances', f'''(bind p (%pos $Joueur))
     (for i (range 150)
       (if (< i (%len $Feux))
         {mettre("DFeu", "(%min $DFeu (`KismetMathLibrary.Vector_Distance` $Feux[i] p))")})))
+  {mettre("DFeu", f"(%min $DFeu (+ (`{FAUNE}.DTorche` $Faune) 100.0))")}
   {boucle("Feu", "(* muet (* 0.5 (`KismetMathLibrary.MultiplyMultiply_FloatFloat` (%max 0.0 (- 1.0 (/ $DFeu 900.0))) 1.5)))", "4.0")}''', '(dt :type Float)')
 
 # ---------------------------------------------------------------- les pas, les ailes, le cœur et la nuit au loin
@@ -159,6 +162,7 @@ entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   {mettre("Joueur", "(cast `Character` (`GameplayStatics.GetPlayerCharacter` 0))")}
   {mettre("Maitre", f'(cast `{JEU}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{JEU}.BP_Jeu_C"))')}
   {mettre("Orgue", f'(cast `{ORGUE}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{ORGUE}.BP_Orgue_C"))')}
+  {mettre("Faune", f'(cast `{FAUNE}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{FAUNE}.BP_Faune_C"))')}
   {mettre("Accord", "4")}
   {mettre("TLoin", "12.0")}
   {mettre("AvantSang", "100.0")}
