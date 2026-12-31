@@ -504,7 +504,7 @@
       (`Actor.K2_SetActorLocationAndRotation` (`KismetMathLibrary.MakeVector` (.x qa) (.y qa) (`self.Z`)) (`KismetMathLibrary.MakeRotator` :`Yaw` (+ lacet (* (`KismetMathLibrary.NormalizeAxis` (- (- (`|GetArrayItem` (`self.HCap`) h) 90.0) lacet)) (`KismetMathLibrary.FMin` 1.0 (* dt 10.0))))) false true :`self` a))))
 
 (event `Mordre`
-(if (and (not (`self.Chauve`)) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))))
+(if (and (not (`self.Chauve`)) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))))
     (set `self.Choisi` -1)
     (for h (range 4)
       (if (and (< (`self.Choisi`) 0) (and (not (`|GetArrayItem` (`self.HMort`) h)) (< (`KismetMathLibrary.Vector_Distance2D` (`Actor.K2_GetActorLocation` :`self` (`|GetArrayItem` (`self.Chasseurs`) h)) (`self.PJ`)) 220.0)))
@@ -650,6 +650,7 @@
 
 (event `self.ReceiveTick` (params (DeltaSeconds))
   (if (and (`KismetSystemLibrary.IsValid` (`self.Joueur`)) (`KismetSystemLibrary.IsValid` (`self.Maitre`)))
-    (`self.Vivre` (`KismetMathLibrary.FMin` DeltaSeconds 0.05))))
+    (if (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`)))
+      (`self.Vivre` (`KismetMathLibrary.FMin` DeltaSeconds 0.05)))))
 
 (event `Key|E` :consume false (:`Pressed` (`self.Mordre`)))

@@ -421,6 +421,7 @@ entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
     {mettre("TMsg", "(- $TMsg DeltaSeconds)")}
     {mettre("Voile", "(- $Voile DeltaSeconds)")}
     {mettre("Immunite", "(- $Immunite DeltaSeconds)")}
+    (if (not $EnDefi)
     (`self.MajPiece`)
     (`self.MajChauve`)
     (`self.MajCave` DeltaSeconds)
@@ -439,11 +440,11 @@ entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
     (if (< (.z (%pos $Joueur)) -1500.0)
       (%goto $Joueur (0 1500 100)))
     (if (and (<= $Sang 0.0) (not $Presentation))
-      (`self.Torpeur`))
+      (`self.Torpeur`)))
     (`self.MajHud`)))'''))
-entrees.append(E('(event `Key|E` :consume false (:`Pressed` (if (not $Presentation) (`self.Agir`))))'))
+entrees.append(E('(event `Key|E` :consume false (:`Pressed` (if (and (not $Presentation) (not $EnDefi)) (`self.Agir`))))'))
 # pour devenir chauve-souris, BP_Reveil montre d'abord la vidéo de l'envol (il guette DemandeChauve)
-entrees.append(E('(event `Key|F` :consume false (:`Pressed` (if (not $Presentation) (if (and (not $Chauve) (>= $Sang 10.0)) (set `self.DemandeChauve` true) (else (`self.Transformer`))))))'))
+entrees.append(E('(event `Key|F` :consume false (:`Pressed` (if (and (not $Presentation) (not $EnDefi)) (if (and (not $Chauve) (>= $Sang 10.0)) (set `self.DemandeChauve` true) (else (`self.Transformer`))))))'))
 entrees.append('(event `Key|SpaceBar` :consume false (:`Pressed` (set `self.Monte` true)) (:`Released` (set `self.Monte` false)))')
 entrees.append('(event `Key|C` :consume false (:`Pressed` (set `self.Descend` true)) (:`Released` (set `self.Descend` false)))')
 

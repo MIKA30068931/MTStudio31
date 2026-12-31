@@ -453,6 +453,7 @@
     (set `self.TMsg` (- (`self.TMsg`) DeltaSeconds))
     (set `self.Voile` (- (`self.Voile`) DeltaSeconds))
     (set `self.Immunite` (- (`self.Immunite`) DeltaSeconds))
+    (if (not (`self.EnDefi`))
     (`self.MajPiece`)
     (`self.MajChauve`)
     (`self.MajCave` DeltaSeconds)
@@ -471,12 +472,12 @@
     (if (< (.z (`Actor.K2_GetActorLocation` :`self` (`self.Joueur`))) -1500.0)
       (`Actor.K2_SetActorLocation` (0 1500 100) :`self` (`self.Joueur`)))
     (if (and (<= (`self.Sang`) 0.0) (not (`self.Presentation`)))
-      (`self.Torpeur`))
+      (`self.Torpeur`)))
     (`self.MajHud`)))
 
-(event `Key|E` :consume false (:`Pressed` (if (not (`self.Presentation`)) (`self.Agir`))))
+(event `Key|E` :consume false (:`Pressed` (if (and (not (`self.Presentation`)) (not (`self.EnDefi`))) (`self.Agir`))))
 
-(event `Key|F` :consume false (:`Pressed` (if (not (`self.Presentation`)) (if (and (not (`self.Chauve`)) (>= (`self.Sang`) 10.0)) (set `self.DemandeChauve` true) (else (`self.Transformer`))))))
+(event `Key|F` :consume false (:`Pressed` (if (and (not (`self.Presentation`)) (not (`self.EnDefi`))) (if (and (not (`self.Chauve`)) (>= (`self.Sang`) 10.0)) (set `self.DemandeChauve` true) (else (`self.Transformer`))))))
 
 (event `Key|SpaceBar` :consume false (:`Pressed` (set `self.Monte` true)) (:`Released` (set `self.Monte` false)))
 

@@ -114,7 +114,7 @@
 (event `Guetter` (params (dt :type Float))
 (set `self.Attente` (- (`self.Attente`) dt))
 (bind p (`Actor.K2_GetActorLocation` :`self` (`self.Joueur`)))
-(bind pres (and (< (`KismetMathLibrary.Vector_Distance2D` p (`self.Centre`)) 370.0) (< (`KismetMathLibrary.Abs` (- (.z p) (+ (.z (`self.Siege`)) 96.0))) 120.0) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))))))
+(bind pres (and (< (`KismetMathLibrary.Vector_Distance2D` p (`self.Centre`)) 370.0) (< (`KismetMathLibrary.Abs` (- (.z p) (+ (.z (`self.Siege`)) 96.0))) 120.0) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))))))
 (if (and pres (not (`self.Proche`)))
   (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "E : prendre le bain de sang" 3.5 :`self` (`self.Maitre`)))
 (set `self.Proche` pres))
@@ -124,7 +124,7 @@
   (if (> (`self.T`) 0.8)
     (`self.Finir`))
   (else
-    (if (and (`self.Proche`) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`)))))
+    (if (and (`self.Proche`) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`)))))
       (if (> (`self.Attente`) 0.0)
         (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "Laissez la vasque se remplir…" 2.0 :`self` (`self.Maitre`))
         (else

@@ -555,7 +555,7 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
    '(h :type Integer) (dt :type Float)')
 
 # ---------------------------------------------------------------- la morsure (touche E)
-ev('Mordre', f'''(if (and (not $Chauve) (not {lire("Presentation")}))
+ev('Mordre', f'''(if (and (not $Chauve) (not {lire("Presentation")}) (not {lire("EnDefi")}))
     {mettre("Choisi", "-1")}
     (for h (range {NB_CHASSEURS})
       (if (and (< $Choisi 0) (and (not $HMort[h]) (< {d2("(%pos $Chasseurs[h])", "$PJ")} 220.0)))
@@ -678,7 +678,8 @@ entrees.append(E(f'''(event `self.ReceiveBeginPlay`{depart}
     (`self.AnimerH` h 0 1.0)))'''))
 entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
   (if (and (`KismetSystemLibrary.IsValid` $Joueur) (`KismetSystemLibrary.IsValid` $Maitre))
-    (`self.Vivre` (%min DeltaSeconds 0.05))))'''))
+    (if (not {lire("EnDefi")})
+      (`self.Vivre` (%min DeltaSeconds 0.05)))))'''))
 entrees.append('(event `Key|E` :consume false (:`Pressed` (`self.Mordre`)))')
 
 def distincts(texte):

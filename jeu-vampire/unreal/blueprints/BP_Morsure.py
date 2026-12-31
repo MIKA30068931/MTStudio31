@@ -121,7 +121,7 @@ ev('Passer', '''(if (and $Joue (> $T 0.6))
   (`self.Finir`))''')
 
 ev('Appui', f'''(if (and (not $Joue) (<= $Attente 0.0))
-  (if (and (not {lire("Presentation")}) (not {lire("Chauve")}))
+  (if (and (not {lire("EnDefi")}) (not {lire("Presentation")}) (not {lire("Chauve")}))
     (for i (range 8)
       (if (< i (%len $Victimes))
         (bind v $Victimes[i])

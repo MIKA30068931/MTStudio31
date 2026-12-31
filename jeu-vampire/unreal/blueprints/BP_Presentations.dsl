@@ -4,7 +4,7 @@
 (for i (range 17)
   (bind a (`|GetArrayItem` (`self.RectMin`) i))
   (bind b (`|GetArrayItem` (`self.RectMax`) i))
-  (if (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`|GetArrayItem` (`self.Vu`) i)) (>= (.x p) (.x a)) (<= (.x p) (.x b)) (>= (.y p) (.y a)) (<= (.y p) (.y b)) (>= pied (.z a)) (< pied (.z b)))
+  (if (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))) (not (`|GetArrayItem` (`self.Vu`) i)) (>= (.x p) (.x a)) (<= (.x p) (.x b)) (>= (.y p) (.y a)) (<= (.y p) (.y b)) (>= pied (.z a)) (< pied (.z b)))
     (set `self.Piece` i)
     (`self.Lancer`))))
 

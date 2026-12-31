@@ -162,11 +162,12 @@
 
 (event `self.ReceiveTick` (params (DeltaSeconds))
   (if (and (`KismetSystemLibrary.IsValid` (`self.Joueur`)) (`KismetSystemLibrary.IsValid` (`self.Maitre`)))
-    (`self.AvancerTemps` DeltaSeconds)
+    (if (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`)))
+      (`self.AvancerTemps` DeltaSeconds))
     (`self.MajParticules` DeltaSeconds)
     (`self.MajMeteo` DeltaSeconds)
     (`self.MajAstre`)
-    (if (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`)))
+    (if (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))))
       (`self.MajSoleil` DeltaSeconds))
     (`self.MajAffichage`)))
 

@@ -62,7 +62,7 @@
 
 (event `Guetter`
 (bind p (`Actor.K2_GetActorLocation` :`self` (`self.Joueur`)))
-(bind pres (and (< (`KismetMathLibrary.Vector_Distance2D` p (`self.Siege`)) 280.0) (< (`KismetMathLibrary.Abs` (- (.z p) (.z (`self.Siege`)))) 100.0) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))))))
+(bind pres (and (< (`KismetMathLibrary.Vector_Distance2D` p (`self.Siege`)) 280.0) (< (`KismetMathLibrary.Abs` (- (.z p) (.z (`self.Siege`)))) 100.0) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`))))))
 (if (and pres (not (`self.Proche`)))
   (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "E : jouer de l’orgue" 3.0 :`self` (`self.Maitre`)))
 (set `self.Proche` pres))
@@ -72,7 +72,7 @@
   (if (> (`self.T`) 0.6)
     (`self.Finir`))
   (else
-    (if (and (`self.Proche`) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`)))))
+    (if (and (`self.Proche`) (and (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Ciel.Dort` (`self.Ciel`)))))
       (`self.Commencer`)))))
 
 (event `Quitter`

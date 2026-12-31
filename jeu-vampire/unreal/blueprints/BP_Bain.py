@@ -18,7 +18,7 @@ def dire(texte, duree):
 J = '(%pos $Joueur)'
 MOUV = '(`Character.CharacterMovement` $Joueur)'
 CORPS = '(`Character.Mesh` $Joueur)'
-LIBRE = f'(and (not {lire("Presentation")}) (not {lire("Chauve")}) (not (`{CIEL}.Dort` $Ciel)))'
+LIBRE = f'(and (not {lire("EnDefi")}) (not {lire("Presentation")}) (not {lire("Chauve")}) (not (`{CIEL}.Dort` $Ciel)))'
 def reel(i):
     return f'(`KismetMathLibrary.Conv_IntToDouble` {i})'
 def frac(v):

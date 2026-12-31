@@ -27,7 +27,7 @@ ev('Guetter', f'''(bind p {J})
 (for i (range 17)
   (bind a $RectMin[i])
   (bind b $RectMax[i])
-  (if (and (not {PRES}) (not $Vu[i]) (>= (.x p) (.x a)) (<= (.x p) (.x b)) (>= (.y p) (.y a)) (<= (.y p) (.y b)) (>= pied (.z a)) (< pied (.z b)))
+  (if (and (not {PRES}) (not {lire("EnDefi")}) (not $Vu[i]) (>= (.x p) (.x a)) (<= (.x p) (.x b)) (>= (.y p) (.y a)) (<= (.y p) (.y b)) (>= pied (.z a)) (< pied (.z b)))
     {mettre("Piece", "i")}
     (`self.Lancer`)))''')
 

@@ -139,7 +139,7 @@
 
 (event `Appui`
 (if (and (not (`self.Joue`)) (<= (`self.Attente`) 0.0))
-  (if (and (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))
+  (if (and (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Maitre`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))
     (for i (range 8)
       (if (< i (`KismetArrayLibrary.Array_Length` (`self.Victimes`)))
         (bind v (`|GetArrayItem` (`self.Victimes`) i))
