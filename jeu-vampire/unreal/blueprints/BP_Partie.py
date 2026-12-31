@@ -106,6 +106,8 @@ ev('Nouvelle', f'''(if (> $TNouvelle 0.0)
     {mettre("TNouvelle", "4.0")}
     {dire('"Appuyez encore sur N pour effacer la partie et recommencer (les défis réussis sont gardés)."', 4.0)}))''')
 
+ev('Basculer', '(set `self.MapMode` (`KismetMathLibrary.Percent_IntInt` (+ (`self.MapMode`) 1) 3))')
+
 entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   {mettre("Joueur", "(cast `Character` (`GameplayStatics.GetPlayerCharacter` 0))")}
   {mettre("PC", "(`GameplayStatics.GetPlayerController` 0)")}
@@ -128,7 +130,7 @@ entrees.append(E('''(event `self.ReceiveTick` (params (DeltaSeconds))
       (else
         (`self.Charger`)))))'''))
 entrees.append('(event `self.ReceiveEndPlay` (params (EndPlayReason))\n  ' + E('(`self.Sauver`)') + ')')
-entrees.append('(event `Key|Tab` :consume false (:`Pressed` (set `self.MapMode` (`KismetMathLibrary.Percent_IntInt` (+ (`self.MapMode`) 1) 3))))')
+entrees.append('(event `Key|Tab` :consume false (:`Pressed` (`self.Basculer`)))')
 entrees.append(E(f'''(event `Key|P` :consume false (:`Pressed` (if (and (not {lire("EnDefi")}) (not {lire("Presentation")}))
   (`self.Sauver`)
   {dire('"Partie sauvegardée."', 2.0)})))'''))

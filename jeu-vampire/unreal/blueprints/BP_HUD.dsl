@@ -20,7 +20,7 @@
   (bind ay (`KismetMathLibrary.FClamp` (+ (`self.MY`) (* (/ (- (/ (+ y0 (`self.OY`)) (`self.SY`)) (`self.V0`)) (`self.UW`)) (`self.MH`))) (`self.MY`) (+ (`self.MY`) (`self.MH`))))
   (`HUD.DrawRect` :`RectColor` (`KismetMathLibrary.MakeColor` 0.55 0.36 0.04 0.34) :`ScreenX` ax :`ScreenY` ay :`ScreenW` (- (`KismetMathLibrary.FClamp` (+ (`self.MX`) (* (/ (- (/ (+ x1 (`self.OX`)) (`self.SX`)) (`self.U0`)) (`self.UW`)) (`self.MW`))) (`self.MX`) (+ (`self.MX`) (`self.MW`))) ax) :`ScreenH` (- (`KismetMathLibrary.FClamp` (+ (`self.MY`) (* (/ (- (/ (+ y1 (`self.OY`)) (`self.SY`)) (`self.V0`)) (`self.UW`)) (`self.MH`))) (`self.MY`) (+ (`self.MY`) (`self.MH`))) ay))
   (else
-    (`self.CartePoint` (* 0.5 (+ x0 x1)) (+ (* 0.5 (+ y0 y1)) 250.0) (* 2.0 (`self.TP`)) 0.8 0.05 0.04))))
+    (`self.CartePoint` (* 0.5 (+ x0 x1)) (+ (* 0.5 (+ y0 y1)) 250.0) (* 2.0 (`self.TP`)) 0.95 0.68 0.12))))
 
 (event `CarteGardes`
 (bind jeu (cast `/Game/Glencairn/Jeu/BP_Jeu` (`GameplayStatics.GetActorOfClass` :`ActorClass` "/Game/Glencairn/Jeu/BP_Jeu.BP_Jeu_C")))

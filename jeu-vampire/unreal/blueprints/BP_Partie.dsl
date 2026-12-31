@@ -76,6 +76,9 @@
     (set `self.TNouvelle` 4.0)
     (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "Appuyez encore sur N pour effacer la partie et recommencer (les défis réussis sont gardés)." 4.0 :`self` (`self.Jeu`)))))
 
+(event `Basculer`
+(set `self.MapMode` (`KismetMathLibrary.Percent_IntInt` (+ (`self.MapMode`) 1) 3)))
+
 (event `self.ReceiveBeginPlay`
   (set `self.Joueur` (cast `Character` (`GameplayStatics.GetPlayerCharacter` 0)))
   (set `self.PC` (`GameplayStatics.GetPlayerController` 0))
@@ -102,7 +105,7 @@
 (event `self.ReceiveEndPlay` (params (EndPlayReason))
   (`self.Sauver`))
 
-(event `Key|Tab` :consume false (:`Pressed` (set `self.MapMode` (`KismetMathLibrary.Percent_IntInt` (+ (`self.MapMode`) 1) 3))))
+(event `Key|Tab` :consume false (:`Pressed` (`self.Basculer`)))
 
 (event `Key|P` :consume false (:`Pressed` (if (and (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` (`self.Jeu`))) (not (`/Game/Glencairn/Jeu/BP_Jeu.Presentation` (`self.Jeu`))))
   (`self.Sauver`)

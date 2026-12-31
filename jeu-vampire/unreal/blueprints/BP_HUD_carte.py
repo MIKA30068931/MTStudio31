@@ -58,13 +58,13 @@ ev('CarteRegard', '''(`self.CarteTrait` x y (- cap demi) long r g b)
 (`self.CarteTrait` x y (+ cap demi) long r g b)''',
    f'(x :type Float) (y :type Float) (cap :type Float) (demi :type Float) (long :type Float) {COUL_PARAMS}')
 
-# une salle à sceau : dorée quand le sceau est pris, un point rouge tant qu'il reste à prendre
+# une salle à sceau : dorée quand le sceau est pris, un point doré tant qu'il reste à prendre
 ev('CarteSalle', f'''(if pris
   (bind ax {borne_x(ex("x0"))})
   (bind ay {borne_y(ey("y0"))})
   {rect(coul(0.55, 0.36, 0.04, 0.34), "ax", "ay", f"(- {borne_x(ex('x1'))} ax)", f"(- {borne_y(ey('y1'))} ay)")}
   (else
-    (`self.CartePoint` (* 0.5 (+ x0 x1)) (+ (* 0.5 (+ y0 y1)) 250.0) (* 2.0 $TP) 0.8 0.05 0.04)))''',
+    (`self.CartePoint` (* 0.5 (+ x0 x1)) (+ (* 0.5 (+ y0 y1)) 250.0) (* 2.0 $TP) 0.95 0.68 0.12)))''',
    '(x0 :type Float) (y0 :type Float) (x1 :type Float) (y1 :type Float) (pris :type Boolean)')
 
 SALLES = [(-3000, -2700, -1200, -900), (-3000, -900, -1200, 900), (-1200, -2700, 1200, -900), (1200, -900, 3000, 900), (1200, -2700, 3000, -900)]
