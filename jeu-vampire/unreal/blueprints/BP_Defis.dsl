@@ -365,7 +365,7 @@
           (`self.Mordre` c (`self.Morsure`)))))))
 
 (event `Hypnose`
-(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (<= (`self.CdH`) 0.0)))
+(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdH`) 0.0 (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))))
     (set `self.Fait` false)
     (`self.HypnoseDefi`)
     (if (not (`self.Fait`))
@@ -410,7 +410,7 @@
                   (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "Il dort debout. Approchez sans crainte." 2.0 :`self` (`self.Maitre`)))))))))))))
 
 (event `Brume`
-(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (<= (`self.CdB`) 0.0)))
+(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdB`) 0.0 (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))))
     (if (or (== (`self.Interdit`) 1) (or (== (`self.Defi`) 11) (`self.PasB`)))
       (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "La brume est scellée pour ce défi." 2.0 :`self` (`self.Maitre`))
       (elif (< (`/Game/Glencairn/Jeu/BP_Jeu.Sang` (`self.Maitre`)) 11.0)
@@ -423,7 +423,7 @@
           (`SceneComponent.SetVisibility` false false :`self` (`Character.Mesh` (`self.Joueur`))))))))
 
 (event `Bond`
-(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdS`) 0.0) (not (`self.QOuvert`)))))
+(if (and (== (`self.Phase`) 2) (and (< (`self.PriseFig`) 0) (and (<= (`self.CdS`) 0.0) (and (not (`self.QOuvert`)) (not (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`)))))))
     (if (== (`self.Defi`) 12)
       (`/Game/Glencairn/Jeu/BP_Jeu.Dire` "Un gentilhomme ne bondit pas." 1.5 :`self` (`self.Maitre`))
       (else
@@ -855,7 +855,7 @@
         (for b_n3 (range 7)
           (`InstancedStaticMeshComponent.UpdateInstanceTransform` (+ (* n 7) b_n3) (`KismetMathLibrary.MakeTransform` (`KismetMathLibrary.MakeVector` 0.0 0.0 -9000.0) (`KismetMathLibrary.MakeRotator` :`Yaw` 0.0) (0.0 0.0 0.0)) true true true :`self` (`self.IFumee`))))))
   (if (and (== (`self.Phase`) 2) (and (not (`self.PauseOuverte`)) (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))))
-    (`/Game/Glencairn/Jeu/BP_Jeu.MajChauve` dt :`self` (`self.Maitre`))))
+    (`/Game/Glencairn/Jeu/BP_Jeu.MajChauve` :`self` (`self.Maitre`))))
 
 (event `ViderPlus`
 (if (`/Game/Glencairn/Jeu/BP_Jeu.Chauve` (`self.Maitre`))

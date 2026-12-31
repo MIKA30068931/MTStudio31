@@ -107,7 +107,7 @@ ev('MajAmbiance', f'''(for h (range {NB_HERSES})
         (for b (range {NB_BOUFFEES})
           {cacher_instance("IFumee", f"(+ (* n {NB_BOUFFEES}) b)")}))))
   (if (and (== $Phase 2) (and (not $PauseOuverte) {lire("Chauve")}))
-    (`{JEU}.MajChauve` dt :`self` $Maitre))''', '(dt :type Float)')
+    (`{JEU}.MajChauve` :`self` $Maitre))''', '(dt :type Float)')
 
 ev('ViderPlus', f'''(if {lire("Chauve")}
     (`{JEU}.Transformer` :`self` $Maitre))
