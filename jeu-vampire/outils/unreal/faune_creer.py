@@ -178,7 +178,7 @@ reel, entier, bool_ = T('real'), T('int'), T('bool')
 simples = {'Joueur': ref(unreal.Character), 'Maitre': ref(jeu.generated_class()), 'Portee': ref(unreal.SoundAttenuation), 'PJ': struct,
            'HIdle': anim, 'HWalk': anim, 'HRun': anim, 'HPunch': anim, 'HDeath': anim,
            'SonLoup': son, 'SonGrogne': son, 'SonMorsure': son, 'SonAboie': son, 'SonCor': son, 'SonBois': son, 'SonSiffle': son, 'SonLame': son,
-           'Echelle': reel, 'Z': reel, 'V': reel, 'Vit': reel, 'Hauteur': reel, 'Treve': reel, 'Horloge': reel, 'Pres': reel, 'EssaiX': reel, 'EssaiY': reel,
+           'Z': reel, 'V': reel, 'Vit': reel, 'Hauteur': reel, 'Treve': reel, 'Horloge': reel, 'Pres': reel, 'EssaiX': reel, 'EssaiY': reel,
            'Reste': reel, 'Loin': reel, 'TEnCours': reel, 'DTorche': reel,
            'Case': entier, 'Vivants': entier, 'Premier': entier, 'Choisi': entier, 'Chef': entier, 'Prochain': entier, 'Retour': entier, 'EnCours': entier,
            'Charge': bool_, 'Trouve': bool_, 'Libre': bool_, 'Chauve': bool_, 'Dehors': bool_, 'Prevenu': bool_, 'Traque': bool_}
@@ -191,6 +191,7 @@ listes = {  # nom : (type, valeurs de départ)
     'Cap': (reel, [0.0] * B), 'Temps': (reel, [0.0] * B), 'Fuir': (reel, [0.0] * B), 'Souffle': (reel, [5.0] * B), 'Detour': (reel, [0.0] * B),
     'Sens': (reel, [0.0] * B), 'Etat': (entier, [0] * B), 'Anim': (entier, [-1] * B), 'Mort': (bool_, [False] * B), 'Bond': (entier, [0] * B),
     'TBond': (reel, [0.0] * B), 'Ronde': (reel, [1.0 if i % 2 else -1.0 for i in range(B)]),
+    'Taille': (reel, [1.0] * B),
     'MChasse': (bool_, [False] * 2), 'MT': (reel, [0.0] * 2), 'MDelai': (reel, [0.0] * 2),
     'HCap': (reel, [0.0] * H), 'HI': (entier, [1] * H), 'HSens': (entier, [1] * H), 'HEtat': (entier, [0] * H), 'HSoupcon': (reel, [0.0] * H),
     'HPause': (reel, [0.0] * H), 'HPerdu': (reel, [0.0] * H), 'HRecharge': (reel, [2.0] * H), 'HVisee': (reel, [0.0] * H), 'HCoup': (reel, [0.0] * H),
@@ -203,7 +204,7 @@ voulues.update({n: liste(t) for n, (t, v) in listes.items()})
 deja = [str(n) for n in BEL.list_member_variable_names(bp)]
 rates = [n for n, t in voulues.items() if n not in deja and not BEL.add_member_variable(bp, n, t)]
 # ce que faune_poser.py règle sur l'acteur posé dans le niveau
-for n in ('Betes', 'Chasseurs', 'Meute', 'Sang', 'Fuite', 'Pas', 'Foulee', 'Phrase', 'AIdle', 'AWalk', 'AGallop', 'AEat', 'ADeath', 'Echelle'):
+for n in ('Betes', 'Chasseurs', 'Meute', 'Sang', 'Fuite', 'Pas', 'Foulee', 'Phrase', 'AIdle', 'AWalk', 'AGallop', 'AEat', 'ADeath'):
     BEL.set_blueprint_variable_instance_editable(bp, n, True)
 BEL.compile_blueprint(bp)
 

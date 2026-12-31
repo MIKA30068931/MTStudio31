@@ -31,6 +31,22 @@ for nom, sang, fuite, pas, foulee, nb, dit in ESPECES:
         for k, f in (('AIdle', 'Idle'), ('AWalk', 'Walk'), ('AGallop', 'Gallop'), ('AEat', 'Eating'), ('ADeath', 'Death')):
             val[k].append(anims[f])
         n += 1
+# Les animations importées sont en vraie grandeur alors que la maille au repos est dans les unités compressées du
+# fichier : à l'échelle qui convient à la pose de repos, une bête animée mesure 3 cm et disparaît sous le sol.
+# On multiplie donc la taille de l'acteur par le rapport entre les deux (une seule fois).
+P = unreal.AnimPoseExtensions
+tailles = {}
+for a, repos in zip(val['Betes'], val['AIdle']):
+    k = a.get_actor_scale3d().x
+    if k < 0.05:
+        pose = P.get_anim_pose_at_time(repos, 0.0, unreal.AnimPoseEvaluationOptions())
+        os_ = P.get_bone_names(pose)[1]
+        rapport = (P.get_ref_bone_pose(pose, os_, unreal.AnimPoseSpaces.WORLD).scale3d.x
+                   / P.get_bone_pose(pose, os_, unreal.AnimPoseSpaces.WORLD).scale3d.x)
+        assert 10 < rapport < 200, (a.get_actor_label(), rapport)
+        k *= rapport
+        a.set_actor_scale3d(unreal.Vector(k, k, k))
+    tailles[a.get_actor_label()] = round(k, 3)
 # ils bougent sans arrêter personne
 for a in val['Betes'] + chasseurs:
     a.get_components_by_class(unreal.SkeletalMeshComponent)[0].set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
@@ -42,8 +58,7 @@ moi.set_actor_label('Faune_de_la_Foret')
 for k, v in val.items():
     moi.set_editor_property(k, v)
 moi.set_editor_property('Chasseurs', chasseurs)
-moi.set_editor_property('Echelle', float(val['Betes'][0].get_actor_scale3d().x))
 # en forêt, c'est désormais la forêt elle-même qui décide quand un chasseur peut être mordu
 tous['Morsure_Chasseur'].set_editor_property('Victimes', [])
 les.save_current_level()
-{'betes': len(val['Betes']), 'chasseurs': len(chasseurs), 'deja': len(deja)}
+{'betes': len(val['Betes']), 'chasseurs': len(chasseurs), 'deja': len(deja), 'tailles': tailles}

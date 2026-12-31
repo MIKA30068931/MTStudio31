@@ -30,7 +30,20 @@ def aller(x, y, vers=None):
         comte.set_actor_rotation(unreal.Rotator(roll=0, pitch=0, yaw=cap), True)
         pc.set_control_rotation(unreal.Rotator(roll=0, pitch=-12, yaw=cap))
 def photo():
-    unreal.SystemLibrary.execute_console_command(monde, 'Shot showui')
+    unreal.SystemLibrary.execute_console_command(monde, 'Shot')
+async def portrait(a, d):
+    # le Comte caché, la caméra regarde la bête par le côté, là où aucun tronc ne la masque
+    p = a.get_actor_location()
+    for angle in range(0, 360, 20):
+        dx, dy = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        if all(libre(p.x + r * dx, p.y + r * dy) for r in range(80, d + 250, 60)):
+            break
+    comte.set_actor_hidden_in_game(True)
+    aller(p.x + d * dx, p.y + d * dy, (p.x, p.y))
+    await asyncio.sleep(0.5)
+    photo()
+    await asyncio.sleep(0.3)
+    comte.set_actor_hidden_in_game(False)
 async def attendre(d, soigner=True):
     for _ in range(int(d * 10)):
         if soigner and jeu.get_editor_property('Sang') < 50:
@@ -41,19 +54,30 @@ def libre(x, y):
     return lire('Case') == 0
 
 try:
-    for _ in range(300):  # la vidéo du réveil et la présentation de la pièce d'abord
-        if not jeu.get_editor_property('Presentation'):
-            break
-        pr.call_method('Passer')
+    calme = 0
+    for _ in range(300):  # la vidéo du réveil puis la présentation de la pièce d'abord
+        if jeu.get_editor_property('Presentation'):
+            calme = 0
+            pr.call_method('Passer')
+        else:
+            calme += 1
+            if calme > 15:
+                break
         await asyncio.sleep(0.1)
     betes, chasseurs = lire('Betes'), lire('Chasseurs')
     # 1. au loin, chacun vit sa vie
     avant_b, avant_h = [pos(a) for a in betes], [pos(a) for a in chasseurs]
-    await attendre(6.0)
+    await attendre(14.0)
     res['errance'] = {'betes_qui_bougent': sum(1 for a, p in zip(betes, avant_b) if math.dist(pos(a)[:2], p[:2]) > 30),
                       'chasseurs_qui_bougent': sum(1 for a, p in zip(chasseurs, avant_h) if math.dist(pos(a)[:2], p[:2]) > 100),
                       'etats': list(lire('Etat')), 'ecart_sol': [round(pos(a)[2] - sol(*pos(a)[:2])) for a in betes[:6]]}
-    # 2. un cerf : on approche, il fuit
+    await portrait(betes[0], 250)
+    await portrait(betes[4], 250)
+    await portrait(betes[10], 200)
+    await portrait(betes[14], 250)
+    await portrait(chasseurs[1], 300)
+    await attendre(1.0)
+    # 2. un cerf : on marche vers lui, il fuit
     cerf = betes[0]
     c = pos(cerf)
     for d, a in ((700, a) for a in range(0, 360, 30)):
@@ -62,9 +86,11 @@ try:
             break
     aller(x, y, c)
     await attendre(0.6)
-    photo()
     d0 = math.dist(pos(cerf)[:2], pos(comte)[:2])
-    await attendre(2.0)
+    for i in range(200):
+        p, q = cerf.get_actor_location(), comte.get_actor_location()
+        comte.add_movement_input(unreal.Vector(p.x - q.x, p.y - q.y, 0).normal(), 1.0, False)
+        await asyncio.sleep(0.01)
     photo()
     res['cerf'] = {'distance_avant': round(d0), 'apres_2s': round(math.dist(pos(cerf)[:2], pos(comte)[:2])), 'fuit': round(lire('Fuir')[0], 1)}
     # 3. morsure d'une biche
