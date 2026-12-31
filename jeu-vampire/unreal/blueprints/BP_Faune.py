@@ -3,6 +3,8 @@
 # Distances en centimètres, caps en degrés (repère d'Unreal). Les personnages regardent vers +Y : lacet = cap - 90.
 # Les vitesses de fuite et de poursuite sont ramenées à celle du Comte (400 cm/s), sans quoi on ne pourrait ni
 # rattraper un cerf ni semer un chasseur.
+import re
+
 from commun import E, nommer_cibles
 
 JEU = '/Game/Glencairn/Jeu/BP_Jeu'
@@ -147,9 +149,9 @@ ev('MajMeute', f'''{mettre("Vivants", "0")}
             {mettre("Choisi", "-1")}
             (bind d0 (%hasardi 0 {NB_BETES - 1}))
             (for k (range {NB_BETES})
-              (bind l (`KismetMathLibrary.Percent_IntInt` (+ d0 k) {NB_BETES}))
-              (if (and (< $Choisi 0) (and (== $Meute[l] m) (and (not $Mort[l]) (< {d2("(%pos $Betes[l])", "$PJ")} 1000.0))))
-                {mettre("Choisi", "l")}))
+              (bind w (`KismetMathLibrary.Percent_IntInt` (+ d0 k) {NB_BETES}))
+              (if (and (< $Choisi 0) (and (== $Meute[w] m) (and (not $Mort[w]) (< {d2("(%pos $Betes[w])", "$PJ")} 1000.0))))
+                {mettre("Choisi", "w")}))
             (if (>= $Choisi 0)
               (%set $Bond $Choisi 1)
               (%set $TBond $Choisi 2.6)
@@ -441,14 +443,14 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
       {mettre("Retour", "0")}
       (for k (range 4)
         (if (< k nb)
-          (bind q $Route[(+ debut k)])
-          (if (> {d2("q", "$PJ")} $Loin)
-            {mettre("Loin", d2("q", "$PJ"))}
+          (bind qk $Route[(+ debut k)])
+          (if (> {d2("qk", "$PJ")} $Loin)
+            {mettre("Loin", d2("qk", "$PJ"))}
             {mettre("Retour", "k")})))
       (if (> $Loin 3500.0)
-        (bind q $Route[(+ debut $Retour)])
-        (`self.Sol` (.x q) (.y q))
-        (%goto a (%vec (.x q) (.y q) $Z))
+        (bind qr $Route[(+ debut $Retour)])
+        (`self.Sol` (.x qr) (.y qr))
+        (%goto a (%vec (.x qr) (.y qr) $Z))
         (`Actor.SetActorScale3D` (1 1 1) :`self` a)
         (%set $HMort h false)
         (%set $HEtat h 0)
@@ -533,8 +535,8 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
                   (%set $HCap h (+ $HCap[h] (* (%sin (* $HPause[h] 103.0)) (* 46.0 dt))))
                   (else
                     {mettre("V", "170.0")}
-                    (bind q $Route[(+ debut $HI[h])])
-                    (`self.Aller` h (.x q) (.y q) $V dt)
+                    (bind qc $Route[(+ debut $HI[h])])
+                    (`self.Aller` h (.x qc) (.y qc) $V dt)
                     (if (< $Reste 150.0)
                       (if (or (< (+ $HI[h] $HSens[h]) 0) (>= (+ $HI[h] $HSens[h]) nb))
                         (%set $HSens h (- 0 $HSens[h])))
@@ -546,10 +548,10 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
               (`self.AnimerH` h 1 1.12)
               (else
                 (`self.AnimerH` h 0 1.0))))))
-      (bind q (%pos a))
-      (`self.Sol` (.x q) (.y q))
+      (bind qa (%pos a))
+      (`self.Sol` (.x qa) (.y qa))
       (bind lacet (.yaw (`Actor.K2_GetActorRotation` :`self` a)))
-      (`Actor.K2_SetActorLocationAndRotation` (%vec (.x q) (.y q) $Z) (%rot :`Yaw` (+ lacet (* (%norm (- (- $HCap[h] 90.0) lacet)) (%min 1.0 (* dt 10.0))))) false true :`self` a)))''',
+      (`Actor.K2_SetActorLocationAndRotation` (%vec (.x qa) (.y qa) $Z) (%rot :`Yaw` (+ lacet (* (%norm (- (- $HCap[h] 90.0) lacet)) (%min 1.0 (* dt 10.0))))) false true :`self` a)))''',
    '(h :type Integer) (dt :type Float)')
 
 # ---------------------------------------------------------------- la morsure (touche E)
@@ -674,4 +676,27 @@ entrees.append(E(f'''(event `self.ReceiveTick` (params (DeltaSeconds))
     (`self.Vivre` (%min DeltaSeconds 0.05))))'''))
 entrees.append('(event `Key|E` :consume false (:`Pressed` (`self.Mordre`)))')
 
-print(nommer_cibles('\n\n'.join([E(g) for g in graphes] + entrees)))
+def distincts(texte):
+    nu = re.sub(r'"[^"]*"|`[^`]*`', lambda m: '_' * len(m.group()), texte)
+    vus, rang = {}, 0
+    while True:
+        m = re.compile(r'\(for (\w+) ').search(nu, rang)
+        if not m:
+            return texte
+        nom, prof, fin = m.group(1), 0, m.start()
+        while True:
+            prof += {'(': 1, ')': -1}.get(nu[fin], 0)
+            fin += 1
+            if prof == 0:
+                break
+        vus[nom] = vus.get(nom, 0) + 1
+        if vus[nom] > 1:
+            neuf = f'{nom}{vus[nom]}'
+            places = [x.start() for x in re.finditer(rf'(?<![\w.:]){nom}(?![\w.])', nu[m.start():fin])]
+            for p in reversed(places):
+                p += m.start()
+                texte = texte[:p] + neuf + texte[p + len(nom):]
+                nu = nu[:p] + neuf + nu[p + len(nom):]
+        rang = m.start() + 4
+
+print(nommer_cibles('\n\n'.join([distincts(E(g)) for g in graphes] + [distincts(e) for e in entrees])))
