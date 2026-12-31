@@ -305,15 +305,16 @@ ev('AnimerH', f'''(if (!= $HAnim[h] code)
 
 # le Comte est-il visible depuis ce point ? (murs et troncs de la carte)
 ev('Regarder', f'''{mettre("Libre", "true")}
-  (bind n {entier("(/ (%d2 de $PJ) 100.0)")})
+  (bind n {entier("(/ (%d2 (%pos $Chasseurs[h]) $PJ) 100.0)")})
   (for k (range 28)
     (if (and $Libre (and (> k 1) (< k (- n 1))))
       (bind t (/ (`KismetMathLibrary.Conv_IntToDouble` k) (`KismetMathLibrary.Conv_IntToDouble` n)))
-      (`self.Tester` (+ (.x de) (* (- (.x $PJ) (.x de)) t)) (+ (.y de) (* (- (.y $PJ) (.y de)) t)))
+      (`self.Tester` (+ (.x (%pos $Chasseurs[h])) (* (- (.x $PJ) (.x (%pos $Chasseurs[h]))) t)) (+ (.y (%pos $Chasseurs[h])) (* (- (.y $PJ) (.y (%pos $Chasseurs[h]))) t)))
       (if (>= $Case 2)
-        {mettre("Libre", "false")})))''', '(de :type "Vector")')
+        {mettre("Libre", "false")})))''', '(h :type Integer)')
 
 ev('Aller', f'''(bind p (%pos $Chasseurs[h]))
+  (bind but (%vec bx by 0.0))
   {mettre("Reste", d2("p", "but"))}
   (%set $HDetour h (- $HDetour[h] dt))
   (if (<= $HDetour[h] 0.0)
@@ -332,7 +333,7 @@ ev('Aller', f'''(bind p (%pos $Chasseurs[h]))
     (else
       (%goto $Chasseurs[h] (%vec nx ny (.z p)))
       (if (< $HDetour[h] -1.5)
-        (%set $HCote h 0.0))))''', '(h :type Integer) (but :type "Vector") (v :type Float) (dt :type Float)')
+        (%set $HCote h 0.0))))''', '(h :type Integer) (bx :type Float) (by :type Float) (v :type Float) (dt :type Float)')
 
 ev('Alerte', f'''(if (!= $HEtat[h] 2)
     (%set $HEtat h 2)
@@ -462,7 +463,7 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
       (bind cache (or (not $Dehors) (or (> $Treve 0.0) (> $Hauteur 700.0))))
       {mettre("Libre", "false")}
       (if (and (not cache) (< d 2800.0))
-        (`self.Regarder` p))
+        (`self.Regarder` h))
       (bind voit (and $Libre (select `bool` (== $HEtat[h] 2) :`false` (or (and (< d 1400.0) (< angle 34.0)) (< d (select `bool` (> $Vit 450.0) :`false` 160.0 :`true` 600.0))) :`true` (< d 2800.0))))
       {mettre("V", "0.0")}
       (if (== $HEtat[h] 2)
@@ -497,7 +498,7 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
                 {son("$SonLame", "p", "1.0")}
                 (else
                   {mettre("V", "360.0")}
-                  (`self.Aller` h $HBut[h] $V dt)
+                  (`self.Aller` h (.x $HBut[h]) (.y $HBut[h]) $V dt)
                   (if (< $Reste 60.0)
                     {mettre("V", "0.0")}))))))
         (if (> $HCoup[h] 1.3)
@@ -514,7 +515,7 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
               (%set $HCap h (+ $HCap[h] (* (%norm (- vers $HCap[h])) (%min 1.0 (* dt 3.0)))))
               (elif (== $HEtat[h] 1)
                 (if (== $HPerdu[h] 0.0)
-                  (`self.Aller` h $HBut[h] 300.0 dt)
+                  (`self.Aller` h (.x $HBut[h]) (.y $HBut[h]) 300.0 dt)
                   (%set $HLass h (+ $HLass[h] dt))
                   (if (or (< $Reste 120.0) (> $HLass[h] 14.0))
                     (%set $HPerdu h 0.01)
@@ -533,7 +534,7 @@ ev('MajChasseur', f'''(bind a $Chasseurs[h])
                   (else
                     {mettre("V", "170.0")}
                     (bind q $Route[(+ debut $HI[h])])
-                    (`self.Aller` h q $V dt)
+                    (`self.Aller` h (.x q) (.y q) $V dt)
                     (if (< $Reste 150.0)
                       (if (or (< (+ $HI[h] $HSens[h]) 0) (>= (+ $HI[h] $HSens[h]) nb))
                         (%set $HSens h (- 0 $HSens[h])))
