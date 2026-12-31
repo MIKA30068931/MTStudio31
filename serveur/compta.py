@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 DATA = os.environ.get('DATA', '/data')
 SITE = os.environ.get('SITE', os.path.join(os.path.dirname(__file__), '..', 'public_html'))
 UTILISATEUR = 'beatrice'
+REMISE_A_ZERO = '2026-12-31'  # changer cette date remet le mot de passe à zéro, une seule fois, au démarrage
 PARIS = ZoneInfo('Europe/Paris')
 MODES = ['Virement', 'Carte bancaire', 'Espèces', 'Chèque', 'PayPal', 'Autre']
 STATUTS = {'nouvelle': 'Nouvelle', 'confirmee': 'Confirmée', 'payee': 'Payée', 'annulee': 'Annulée'}
@@ -126,6 +127,14 @@ def mdp_correct(mdp):
     with base() as b:
         sel, attendu = b.execute("SELECT valeur FROM reglages WHERE cle='mdp'").fetchone()[0].split(':')
     return hmac.compare_digest(empreinte(mdp, sel), attendu)
+
+
+def remise_a_zero():
+    with base() as b:
+        fait = b.execute("SELECT valeur FROM reglages WHERE cle='remise'").fetchone()
+        if not fait or fait[0] != REMISE_A_ZERO:
+            b.execute("DELETE FROM reglages WHERE cle='mdp'")
+            b.execute("INSERT OR REPLACE INTO reglages VALUES('remise',?)", (REMISE_A_ZERO,))
 
 
 # ---------- limites anti-abus ----------
@@ -458,5 +467,6 @@ class Appli(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     initialiser()
+    remise_a_zero()
     mot_de_passe_initial()
     ThreadingHTTPServer(('0.0.0.0', int(os.environ.get('PORT', 8000))), Appli).serve_forever()
