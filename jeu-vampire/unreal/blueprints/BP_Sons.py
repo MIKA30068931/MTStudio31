@@ -157,8 +157,8 @@ ev('Evenements', f'''(bind sang {lire("Sang")})
 
 entrees.append(E(f'''(event `self.ReceiveBeginPlay`
   {mettre("Joueur", "(cast `Character` (`GameplayStatics.GetPlayerCharacter` 0))")}
-  {mettre("Maitre", f"(cast `{JEU}` (`GameplayStatics.GetActorOfClass` :`ActorClass` `{JEU}`))")}
-  {mettre("Orgue", f"(cast `{ORGUE}` (`GameplayStatics.GetActorOfClass` :`ActorClass` `{ORGUE}`))")}
+  {mettre("Maitre", f'(cast `{JEU}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{JEU}.BP_Jeu_C"))')}
+  {mettre("Orgue", f'(cast `{ORGUE}` (`GameplayStatics.GetActorOfClass` :`ActorClass` "{ORGUE}.BP_Orgue_C"))')}
   {mettre("Accord", "4")}
   {mettre("TLoin", "12.0")}
   {mettre("AvantSang", "100.0")}

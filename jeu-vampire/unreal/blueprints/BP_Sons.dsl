@@ -139,8 +139,8 @@
 
 (event `self.ReceiveBeginPlay`
   (set `self.Joueur` (cast `Character` (`GameplayStatics.GetPlayerCharacter` 0)))
-  (set `self.Maitre` (cast `/Game/Glencairn/Jeu/BP_Jeu` (`GameplayStatics.GetActorOfClass` :`ActorClass` `/Game/Glencairn/Jeu/BP_Jeu`)))
-  (set `self.Orgue` (cast `/Game/Glencairn/Jeu/BP_Orgue` (`GameplayStatics.GetActorOfClass` :`ActorClass` `/Game/Glencairn/Jeu/BP_Orgue`)))
+  (set `self.Maitre` (cast `/Game/Glencairn/Jeu/BP_Jeu` (`GameplayStatics.GetActorOfClass` :`ActorClass` "/Game/Glencairn/Jeu/BP_Jeu.BP_Jeu_C")))
+  (set `self.Orgue` (cast `/Game/Glencairn/Jeu/BP_Orgue` (`GameplayStatics.GetActorOfClass` :`ActorClass` "/Game/Glencairn/Jeu/BP_Orgue.BP_Orgue_C")))
   (set `self.Accord` 4)
   (set `self.TLoin` 12.0)
   (set `self.AvantSang` 100.0)
