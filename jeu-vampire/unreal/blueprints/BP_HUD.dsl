@@ -99,11 +99,12 @@
       (`HUD.DrawTexture` :`Texture` "/Game/Glencairn/Carte/T_carte_etage.T_carte_etage" :`ScreenX` (`self.MX`) :`ScreenY` (`self.MY`) :`ScreenW` (`self.MW`) :`ScreenH` (`self.MH`) :`TextureU` (`self.U0`) :`TextureV` (`self.V0`) :`TextureUWidth` (`self.UW`) :`TextureVHeight` (`self.UW`) :`BlendMode` "BLEND_Translucent")
       (else
         (`HUD.DrawTexture` :`Texture` "/Game/Glencairn/Carte/T_carte_rez.T_carte_rez" :`ScreenX` (`self.MX`) :`ScreenY` (`self.MY`) :`ScreenW` (`self.MW`) :`ScreenH` (`self.MH`) :`TextureU` (`self.U0`) :`TextureV` (`self.V0`) :`TextureUWidth` (`self.UW`) :`TextureVHeight` (`self.UW`) :`BlendMode` "BLEND_Translucent"))))
-  (if (`self.Dedans`)
-    (if (<= (.z p) 400.0)
-      (`self.CarteGardes`))
-    (else
-      (`self.CarteBois`)))
+  (if (not (`/Game/Glencairn/Jeu/BP_Jeu.EnDefi` jeu))
+    (if (`self.Dedans`)
+      (if (<= (.z p) 400.0)
+        (`self.CarteGardes`))
+      (else
+        (`self.CarteBois`))))
   (`self.CarteFigurants` (.z p))
   (bind cap (.yaw (`Actor.K2_GetActorRotation` :`self` joueur)))
   (bind px (+ (`self.MX`) (* (/ (- (/ (+ (.x p) (`self.OX`)) (`self.SX`)) (`self.U0`)) (`self.UW`)) (`self.MW`))))

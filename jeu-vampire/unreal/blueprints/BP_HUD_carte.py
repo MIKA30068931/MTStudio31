@@ -139,11 +139,12 @@ ev('DessinerCarte', f'''(bind partie {acteur(PARTIE)})
       {image("T_carte_etage", CARTE)}
       (else
         {image("T_carte_rez", CARTE)})))
-  (if $Dedans
-    (if (<= (.z p) 400.0)
-      (`self.CarteGardes`))
-    (else
-      (`self.CarteBois`)))
+  (if (not {v(JEU, "EnDefi", "jeu")})
+    (if $Dedans
+      (if (<= (.z p) 400.0)
+        (`self.CarteGardes`))
+      (else
+        (`self.CarteBois`))))
   (`self.CarteFigurants` (.z p))
   (bind cap (.yaw (`Actor.K2_GetActorRotation` :`self` joueur)))
   (bind px {ex("(.x p)")})
