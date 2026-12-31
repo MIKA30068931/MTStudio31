@@ -72,13 +72,13 @@ try:
     b = pos(biche)
     aller(b[0] - 150, b[1], b)
     jeu.set_editor_property('Sang', 40.0)
+    await asyncio.sleep(0.1)
     faune.call_method('Mordre')
     await attendre(0.8, False)
     photo()
     res['morsure'] = {'morte': lire('Mort')[4], 'sang': round(jeu.get_editor_property('Sang')), 'message': jeu.get_editor_property('Msg')}
     # 4. la meute
     jeu.set_editor_property('Sang', 100.0)
-    faune.set_editor_property('Treve', 0.0)
     loup = betes[14]
     l = pos(loup)
     for a in range(0, 360, 30):
@@ -103,12 +103,12 @@ try:
     for i in (14, 15):
         w = pos(betes[i])
         aller(w[0] - 120, w[1], w)
+        await asyncio.sleep(0.1)
         faune.call_method('Mordre')
         await attendre(0.3, False)
     res['meute'].update({'morts': list(lire('Mort'))[14:17], 'chasse_apres': list(lire('MChasse'))})
     # 5. un chasseur : de face, il repère, donne l'alerte et tire
     jeu.set_editor_property('Sang', 100.0)
-    faune.set_editor_property('Treve', 0.0)
     h = chasseurs[0]
     q, cap = pos(h), lire('HCap')[0]
     for d, ecart in ((d, e) for d in (900, 700, 500) for e in (0, 20, -20)):
@@ -134,11 +134,10 @@ try:
     res['abri'] = {'etat': list(lire('HEtat')), 'traque': lire('Traque')}
     # 7. surpris de dos : la morsure mise en scène
     h = chasseurs[2]
-    faune.set_editor_property('Treve', 30.0)  # qu'il ne nous voie pas pendant qu'on se place
-    await attendre(0.3)
     q, cap = pos(h), lire('HCap')[2]
     aller(q[0] - 140 * math.cos(math.radians(cap)), q[1] - 140 * math.sin(math.radians(cap)), q)
     jeu.set_editor_property('Sang', 50.0)
+    await asyncio.sleep(0.05)  # le temps que la forêt voie où l'on est
     faune.call_method('Mordre')
     await attendre(3.0, False)
     photo()
