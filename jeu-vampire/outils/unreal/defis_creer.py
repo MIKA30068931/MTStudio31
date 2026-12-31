@@ -181,9 +181,9 @@ ajouter(vecteur, 'AvantPos Depart But PlanA PlanB PlanC PlanD VaseBut ArgP ArgQ'
 ajouter(rotation, 'AvantRot')
 ajouter(texte, 'HObj HJ1 HJ2 ResTitre ResTexte')
 ajouter(entier, 'Serie Heurts Vague QNum IR AvantMeteo NProchain')
-ajouter(bool_, 'PasH PasB QOuvert Dedans Vole Cle Cachee Traine Accule RatsSortis')
+ajouter(bool_, 'PasH PasB QOuvert Dedans Vole Cle Cachee Traine Accule RatsSortis Saute')
 ajouter(reel, 'Frein Soif BondF BondH TSuite SerieSang Doute TFixe THeurt Frenesie Volonte Pic Vanne Noir TCape TVague TFumi TFoudre '
-              'TGriffe TTir Fuite TVal')
+              'TGriffe TTir Fuite TVal SautX SautZ')
 ajouter(texte, 'Tard MortTexte QTitre QTexte QA QB QC')
 ajouter(acteur, 'CamDefi')
 ajouter(son, 'SonMorsure SonCor SonLame SonSiffle SonBois SonCoeur SonGrille SonGlas SonTonnerre SonBrule SonNote SonSouffle SonAiles')

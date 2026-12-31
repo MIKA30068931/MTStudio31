@@ -573,6 +573,7 @@ installer[3] = '\n'.join([
 ])
 maj[3] = '\n'.join([
     '(bind j (%pos $Joueur))',
+    '(`self.MajSaut` dt)',
     mettre('TFoudre', '(- $TFoudre dt)'),
     f'(if (< $TFoudre 0.0)\n  {mettre("TFoudre", "(%hasard 2.5 6.0)")}\n  {son("Tonnerre", 1.0, 1.0)})',
     mettre('TCape', '(- $TCape dt)'),
@@ -595,7 +596,7 @@ maj[3] = '\n'.join([
     (`self.Trait` 9.0 -1)))''',
     jauge(2, 'Distance parcourue', '(%min 1.0 (/ (- -5200.0 (.x j)) 4200.0))'),
     '(if (and (< (.z j) 100.0) (> (.x j) -9500.0))\n  (`self.Echouer` "Les eaux noires du loch vous engloutissent."))',
-    f'''(if (or (and (< (.x j) -9500.0) (< (.z j) 395.0)) (< (.x j) -9750.0))
+    f'''(if (and (not $Saute) (or (and (< (.x j) -9500.0) (< (.z j) 260.0)) (< (.x j) -10000.0)))
   {sans_rond(0)}
   {son("Bois", 1.4, 0.5)}
   (`self.Reussir` "Vous roulez dans la boue de l’autre rive. Le voile rouge se dissipe, votre cœur se tait enfin."))''',
@@ -604,10 +605,31 @@ apresmort[3] = f'''(if (== i {ARCHER})
   {mettre("Etape", "1")}
   {objectif("Le pont-levis se lève : courez et sautez (C) !")}
   {dire("Le sang de l’archer brûle dans vos jambes. SAUTEZ (C) !", 4.0)})'''
-# le grand bond, une fois le sang de l'archer bu
-ev('GrandSaut', f'''(if (== $Etape 1)
+# le grand bond, une fois le sang de l'archer bu : une trajectoire guidée, sous l'arche (x −88) puis par-dessus le
+# pont-levis relevé (un saut libre heurterait l'une ou l'autre)
+def trajectoire(x):
+    marches = ((-8400, 450, 88), (-8850, 350, 100), (-9200, 250, 100), (-9450, 200, -160), (-9650, 150, -360))
+    z = '432.0'
+    for depart_x, longueur, montee in marches:
+        z = f'(+ {z} (* {montee:.1f} (%clamp (/ (- {depart_x:.1f} {x}) {longueur:.1f}) 0.0 1.0)))'
+    return z
+ev('GrandSaut', f'''(bind j (%pos $Joueur))
+  (if (and (== $Etape 1) (and (not $Saute) (and (< (.x j) -8300.0) (and (> (.x j) -9350.0) (< (.x {AVANT}) -0.5)))))
     {mettre("Fait", "true")}
-    (`Character.LaunchCharacter` (+ (* {AVANT} 1500.0) (%vec 0.0 0.0 750.0)) true true :`self` $Joueur))''')
+    {mettre("SautX", "(.x j)")}
+    {mettre("SautZ", "(- " + trajectoire("(.x j)") + " (.z j))")}
+    (`MovementComponent.StopMovementImmediately` :`self` {MOUV})
+    (`CharacterMovementComponent.DisableMovement` :`self` {MOUV})
+    {mettre("Saute", "true")})''')
+ev('MajSaut', f'''(if $Saute
+    (bind j (%pos $Joueur))
+    (bind nx (- (.x j) (* 1100.0 dt)))
+    (bind reste (%max 0.0 (- 1.0 (/ (- $SautX nx) 150.0))))
+    (bind nz (- {trajectoire("nx")} (* $SautZ reste)))
+    (%goto $Joueur (%vec nx (.y j) nz))
+    (if (< nx -9800.0)
+      {mettre("Saute", "false")}
+      (`CharacterMovementComponent.SetMovementMode` "MOVE_Falling" :`self` {MOUV})))''', '(dt :type Float)')
 
 # ------------------------------------------------------------------ 17. Le retour au tombeau (dernière nuit)
 LOUPS = [(25, 52, 80), (26, 30, 58), (21, 6, 38), (22, -3, 30)]

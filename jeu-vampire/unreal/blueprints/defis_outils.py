@@ -142,7 +142,7 @@ ev('ViderPlus', f'''(if {lire("Chauve")}
     (%set $FX i 0.0)
     (%set $FY i 0.0)
     (%set $FCp i 0.0))''' + ''.join(f'\n  {mettre(v, "0")}' for v in ('Heurts', 'Vague', 'QNum', 'IR', 'NProchain'))
-   + ''.join(f'\n  {mettre(v, "false")}' for v in ('Dedans', 'Vole', 'Cle', 'Cachee', 'Traine', 'Accule'))
+   + ''.join(f'\n  {mettre(v, "false")}' for v in ('Dedans', 'Vole', 'Cle', 'Cachee', 'Traine', 'Accule', 'Saute'))
    + ''.join(f'\n  {mettre(v, "0.0")}' for v in ('Doute', 'TFixe', 'THeurt', 'Frenesie', 'Pic', 'Vanne', 'Noir', 'TCape', 'TVague', 'TFumi',
                                                   'TFoudre', 'TGriffe', 'TTir', 'Fuite', 'TVal'))
    + f'\n  {mettre("Volonte", "1.0")}')

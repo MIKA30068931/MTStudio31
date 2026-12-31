@@ -705,6 +705,7 @@ ev('Quitter', f'''(if (> $Defi 0)
     (`self.Ranger`)
     {mettre("PauseOuverte", "false")}
     (`self.Decor` false)
+    (`{JEU}.CacherRats` :`self` $Maitre)
     {poser("EnDefi", "false")}
     {poser("Presentation", "false")}
     {poser("CarteNom", '""')}
