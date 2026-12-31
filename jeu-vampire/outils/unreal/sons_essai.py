@@ -13,6 +13,8 @@ une = lambda n: unreal.GameplayStatics.get_actor_of_class(monde, unreal.load_ass
 jeu, pr, sons = une('BP_Jeu'), une('BP_Presentations'), une('BP_Sons')
 comte = unreal.GameplayStatics.get_player_character(monde, 0)
 res = {}
+# la fenêtre n'a pas le focus pendant l'essai : Unreal couperait alors le son de la partie (rétabli à la fin)
+unreal.SystemLibrary.execute_console_command(monde, 'au.DisableAppVolume 1')
 try:
     for _ in range(300):  # la vidéo du réveil et la présentation de la pièce d'abord
         if not jeu.get_editor_property('Presentation'):
@@ -45,5 +47,6 @@ try:
     unreal.AudioMixerLibrary.stop_recording_output(monde, unreal.AudioRecordingExportType.WAV_FILE, 'essai_sons', 'glencairn')
     await asyncio.sleep(2.0)
 finally:
+    unreal.SystemLibrary.execute_console_command(monde, 'au.DisableAppVolume 0')
     niveau.editor_request_end_play()
 res
