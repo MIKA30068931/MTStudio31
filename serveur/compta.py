@@ -43,15 +43,84 @@ def catalogue():
 
 
 def articles_ajoutes():
-    """Les articles créés par la créatrice dans la gestion, encore en boutique."""
+    """Les articles créés par la créatrice dans la gestion, en vente ou retirés."""
     with base() as b:
-        return b.execute('SELECT * FROM articles WHERE actif=1 ORDER BY rowid').fetchall()
+        return b.execute('SELECT * FROM articles ORDER BY rowid').fetchall()
+
+
+def retires():
+    """Les articles retirés de la boutique, qu'on peut remettre en vente."""
+    with base() as b:
+        return {l[0] for l in b.execute('SELECT piece FROM retires')}
 
 
 def familles():
     with open(os.path.join(SITE, 'script.js'), encoding='utf-8') as f:
         liste = re.search(r'const FAMILLES=\[(.*?)\]', f.read(), re.S).group(1)
-    return re.findall(r"'([^']+)'", liste)
+    with base() as b:
+        ajoutees = [l[0] for l in b.execute('SELECT nom FROM categories ORDER BY rowid')]
+    return re.findall(r"'([^']+)'", liste) + ajoutees
+
+
+def ajouter_categorie(nom):
+    nom = ' '.join(nom.split())
+    if not 0 < len(nom) <= 40 or any(c in nom for c in '|<>"\''):
+        raise ValueError('catégorie')
+    if nom.casefold() not in {x.casefold() for x in familles()}:
+        with base() as b:
+            b.execute('INSERT INTO categories VALUES(?)', (nom,))
+
+
+def familles_des_pieces():
+    with open(os.path.join(SITE, 'script.js'), encoding='utf-8') as f:
+        d = dict(re.findall(r"\{id:'([^']+)',famille:'([^']*)'", f.read()))
+    d.update({a['id']: a['famille'] for a in articles_ajoutes()})
+    return d
+
+
+def modifier_article(f):
+    ident, action = f['id'], f['action']
+    if ident not in catalogue()[0]:
+        raise ValueError('article')
+    with base() as b:
+        if action == 'retirer':
+            b.execute('INSERT OR IGNORE INTO retires VALUES(?,?)', (ident, maintenant().isoformat(timespec='minutes')))
+        elif action == 'remettre':
+            quantite = f.get('quantite', '')
+            if quantite:
+                if not 0 <= int(quantite) <= 999:
+                    raise ValueError('quantité')
+                vendus = b.execute("SELECT COALESCE(SUM(n),0) FROM lignes JOIN ventes ON ventes.id=vente_id WHERE piece=? AND statut!='annulee'", (ident,)).fetchone()[0]
+                b.execute('INSERT OR REPLACE INTO stock VALUES(?,?)', (ident, int(quantite) + vendus))
+            b.execute('DELETE FROM retires WHERE piece=?', (ident,))
+        else:
+            prix = centimes(f['prix'])
+            if not prix:
+                raise ValueError('prix')
+            b.execute('UPDATE articles SET prix=? WHERE id=?', (prix, ident))
+
+
+def section_creations():
+    pieces, rayons, hors, ajoutes = catalogue()[0], familles_des_pieces(), retires(), {a['id']: a for a in articles_ajoutes()}
+    with base() as b:
+        stock = etat_stock(b)
+
+    def ligne(i):
+        photo = f'<img src="/api/photo/{e(ajoutes[i]["photo"])}.jpg" alt="" style="width:44px;vertical-align:middle"> ' if i in ajoutes else ''
+        if i in hors:
+            champs = (f'<label>Quantité disponible<input type="number" name="quantite" min="0" max="999" value="{max(1, stock[i][0]) if i in stock else ""}" placeholder="illimité" style="width:7em"></label>'
+                      '<button name="action" value="remettre">Remettre en vente</button>')
+        else:
+            prix = f'<input name="prix" inputmode="decimal" size="5" aria-label="Prix" value="{ajoutes[i]["prix"] / 100:.2f}"> € <button name="action" value="prix">Changer le prix</button> ' if i in ajoutes else ''
+            champs = prix + '<button name="action" value="retirer">Retirer de la boutique</button>'
+        return (f'<form method="post" action="/gestion/article-modifier" style="border-bottom:1px solid #e4d9c9;padding:6px 0"><input type="hidden" name="id" value="{e(i)}">'
+                f'{photo}<b>{e(pieces[i][0])}</b> <span class="s">{e(rayons.get(i, ""))}</span> {champs}</form>')
+
+    en_vente = ''.join(f'<details><summary>{e(f)} ({len(ids)})</summary>{"".join(map(ligne, ids))}</details>'
+                       for f in familles() for ids in [[i for i in pieces if rayons.get(i) == f and i not in hors]] if ids)
+    archive = ''.join(ligne(i) for i in pieces if i in hors) or '<p class="s">Aucun article retiré.</p>'
+    return f'''<section><h2>Mes créations en boutique</h2>{en_vente}</section>
+<section><h2>Articles retirés ({len(hors & set(pieces))})</h2><p class="s">Ils sont gardés ici avec leur photo et leur prix. Vous pouvez les remettre en vente à tout moment.</p>{archive}</section>'''
 
 
 def dossier_photos():
@@ -92,16 +161,14 @@ def ajouter_article(f):
 def section_articles():
     choix = ''.join(f'<option value="{e(v)}">{e(n)}</option>' for f in familles() for v, n in
                     ([(f + '|Grands cercles', f + ' – grand cercle'), (f + '|Petits cercles', f + ' – petit cercle')] if f == 'Fleurs séchées' else [(f, f)]))
-    liste = ''.join(f'''<form class="carte" method="post" action="/gestion/article-modifier"><input type="hidden" name="id" value="{e(a['id'])}">
-<img src="/api/photo/{e(a['photo'])}.jpg" alt="" style="width:90px"><br><b>{e(a['nom'])}</b><br><small>{e(a['famille'])}</small>
-<label>Prix (€)<input name="prix" inputmode="decimal" size="6" value="{a['prix'] / 100:.2f}"></label><button name="action" value="prix">Changer le prix</button>
-<button class="retour" name="action" value="retirer" onclick="return confirm('Retirer cet article de la boutique ?')">Retirer de la boutique</button></form>''' for a in articles_ajoutes())
     return f'''<section><h2>Ajouter un article dans la boutique</h2><form id="art" method="post" action="/gestion/article">
 <label>Photo<input type="file" id="fichier" accept="image/*" required></label><input type="hidden" name="photo">
 <label>Nom<input name="nom" required maxlength="80"></label><label>Catégorie<select name="famille">{choix}</select></label>
 <label>Description<input name="desc" maxlength="200" size="34"></label><label>Prix de vente (€)<input name="prix" required inputmode="decimal" size="6"></label>
 <label>Quantité en stock<input type="number" name="quantite" required min="0" max="999" value="1"></label><label>&nbsp;<button>Ajouter à la boutique</button></label>
-<p class="s" id="etat" role="status"></p></form><div class="colonnes">{liste}</div></section><script>{ENVOI_PHOTO}</script>'''
+<p class="s" id="etat" role="status"></p></form>
+<form method="post" action="/gestion/categorie"><label>Nouvelle catégorie<input name="nom" required maxlength="40"></label><label>&nbsp;<button>Créer la catégorie</button></label></form>
+<p class="s">Une nouvelle catégorie apparaît sur le site dès qu’elle contient un article.</p></section><script>{ENVOI_PHOTO}</script>'''
 
 
 # La photo est réduite dans le navigateur (carré, fond crème, sans rien couper), puis envoyée en morceaux
@@ -159,7 +226,11 @@ def initialiser():
         CREATE TABLE IF NOT EXISTS lignes(vente_id INTEGER NOT NULL, piece TEXT NOT NULL, n INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS stock(piece TEXT PRIMARY KEY, total INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS articles(id TEXT PRIMARY KEY, famille TEXT NOT NULL, groupe TEXT NOT NULL, nom TEXT NOT NULL,
-          descr TEXT NOT NULL, prix INTEGER NOT NULL, photo TEXT NOT NULL, cree TEXT NOT NULL, actif INTEGER NOT NULL);''')
+          descr TEXT NOT NULL, prix INTEGER NOT NULL, photo TEXT NOT NULL, cree TEXT NOT NULL, actif INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS categories(nom TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS retires(piece TEXT PRIMARY KEY, le TEXT NOT NULL);
+        INSERT OR IGNORE INTO retires SELECT id,cree FROM articles WHERE actif=0;
+        UPDATE articles SET actif=1;''')
     with base() as b:
         deja = {c[1] for c in b.execute('PRAGMA table_info(ventes)')}
         if 'suivi' not in deja:
@@ -248,12 +319,14 @@ def commander(d):
     lignes = d.get('lignes')
     if transport not in ports or not isinstance(lignes, list) or not 0 < len(lignes) <= 60:
         raise ValueError('Commande incomplète : rechargez la page et recommencez.')
-    detail, total, devis, voulu = [], 0, 0, {}
+    detail, total, devis, voulu, hors = [], 0, 0, {}, retires()
     for l in lignes:
         ident, _, option = str(l.get('cle', ''))[:80].partition('|')
         n = l.get('n')
         if ident not in pieces or not isinstance(n, int) or not 0 < n <= 99:
             raise ValueError('Une pièce du panier n’existe plus : rechargez la page.')
+        if ident in hors:
+            raise ValueError('Une pièce du panier n’est plus en vente : rechargez la page.')
         nom, prix = pieces[ident]
         voulu[ident] = voulu.get(ident, 0) + n
         detail.append(f'{n} × {nom}' + (f' « {option} »' if option else '') + (' (prix à confirmer)' if prix is None else ''))
@@ -371,6 +444,7 @@ def page_gestion(annee, message):
 {tableau_suivi(ventes)}
 {tableau_stock()}
 {section_articles()}
+{section_creations()}
 <h2>Paiements à traiter ({len(attente)})</h2>{''.join(map(fiche, attente)) or '<section>Aucune commande en attente.</section>'}
 <section><h2>Ajouter une vente faite hors du site</h2><form method="post" action="/gestion/ajout">
 <label>Date<input type="date" name="paye_le" required value="{maintenant().date()}"></label><label>Client<input name="client" required maxlength="80"></label>
@@ -463,6 +537,8 @@ class Appli(BaseHTTPRequestHandler):
         if u.path == '/api/stock':
             with base() as b:
                 return self.envoyer(200, json.dumps({i: r for i, (r, _) in etat_stock(b).items()}), 'application/json')
+        if u.path == '/api/retires':
+            return self.envoyer(200, json.dumps(sorted(retires())), 'application/json')
         if u.path == '/api/articles':
             return self.envoyer(200, json.dumps([{'id': a['id'], 'famille': a['famille'], 'groupe': a['groupe'] or None, 'nom': a['nom'], 'desc': a['descr'],
                                 'prix': a['prix'] / 100, 'img': f"/api/photo/{a['photo']}.jpg", 'carre': True} for a in articles_ajoutes()]), 'application/json')
@@ -517,14 +593,9 @@ class Appli(BaseHTTPRequestHandler):
             if chemin == '/gestion/article':
                 ajouter_article(f)
             elif chemin == '/gestion/article-modifier':
-                with base() as b:
-                    if f['action'] == 'retirer':
-                        b.execute('UPDATE articles SET actif=0 WHERE id=?', (f['id'],))
-                    else:
-                        prix = centimes(f['prix'])
-                        if not prix:
-                            raise ValueError('prix')
-                        b.execute('UPDATE articles SET prix=? WHERE id=?', (prix, f['id']))
+                modifier_article(f)
+            elif chemin == '/gestion/categorie':
+                ajouter_categorie(f.get('nom', ''))
             elif chemin == '/gestion/annee':
                 ajouter_annee(int(f['annee']))
                 return self.envoyer(303, entetes=(('Location', f"/gestion?annee={int(f['annee'])}&ok=1"),))

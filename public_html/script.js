@@ -125,11 +125,12 @@ menu.addEventListener('click',e=>{if(e.target.closest('a'))basculer(false)});
 const qte={},tabs=$('#tabs'),onglets=FAMILLES;
 // clé du panier : id, ou id|valeur choisie (ex : la lettre)
 const lignes=()=>Object.keys(qte).filter(k=>qte[k]>0).map(k=>{const [id,v]=k.split('|'),p=CREATIONS.find(x=>x.id===id);return{p,n:qte[k],nom:p.nom+(v?' « '+v+' »':'')}});
-onglets.forEach((f,i)=>{
+const onglet=(f,i)=>{
   const b=el('button','tab',f);b.type='button';b.id='tab'+i;b.setAttribute('role','tab');b.setAttribute('aria-controls','shop');
-  b.addEventListener('click',()=>montrer(i));tabs.append(b)});
+  b.addEventListener('click',()=>montrer(i));tabs.append(b)};
+onglets.forEach(onglet);
 tabs.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;
-  const i=(+document.activeElement.id.slice(3)+d+onglets.length)%onglets.length;montrer(i);tabs.children[i].focus()});
+  let i=+document.activeElement.id.slice(3);do i=(i+d+onglets.length)%onglets.length;while(tabs.children[i].hidden);montrer(i);tabs.children[i].focus()});
 let courant=0;
 function montrer(i){
   courant=i;
@@ -137,9 +138,13 @@ function montrer(i){
   $('#shop').setAttribute('aria-labelledby','tab'+i);
   majCartes=[];
   let groupe;
-  $('#shop').replaceChildren(...CREATIONS.filter(p=>p.famille===onglets[i]).flatMap(p=>{
+  // les articles d'un même groupe restent ensemble, même ajoutés plus tard
+  const liste=CREATIONS.filter(p=>p.famille===onglets[i]),rang=[...new Set(liste.map(p=>p.groupe||''))];
+  liste.sort((a,b)=>rang.indexOf(a.groupe||'')-rang.indexOf(b.groupe||''));
+  groupe='';
+  $('#shop').replaceChildren(...liste.flatMap(p=>{
     const c=carte(p);if(p.groupe)c.classList.add(p.groupe==='Grands cercles'?'grand':'petit');
-    if(p.groupe===groupe)return[c];groupe=p.groupe;return[el('li','groupe',groupe),c]}))}
+    if((p.groupe||'')===groupe)return[c];groupe=p.groupe||'';return[el('li','groupe',groupe),c]}))}
 // Stock maximum d'une ligne du panier (99 quand la pièce n'est pas limitée)
 const maxi=p=>{const r=reste(p);return r==null?99:r};
 const borne=(k,n)=>{const p=CREATIONS.find(x=>x.id===k.split('|')[0]),v=p?Math.min(maxi(p),Math.max(0,Math.floor(n)||0)):0;if(v)qte[k]=v;else delete qte[k]};
@@ -264,10 +269,16 @@ Object.entries(garde).forEach(([k,n])=>borne(k,n));
 montrer(0);panier();
 // Stock réel : les boutons et le panier sont ajustés dès que le serveur répond
 async function lireStock(){
-  try{const [r,a]=await Promise.all([fetch('/api/stock'),fetch('/api/articles').catch(()=>null)]);
-    // Articles ajoutés depuis la gestion
-    if(a&&a.ok)(await a.json()).forEach(p=>{const i=CREATIONS.findIndex(x=>x.id===p.id);i<0?CREATIONS.push(p):CREATIONS[i]=p});
-    if(!r.ok)return;EN_STOCK=await r.json()}catch(e){return}
+  try{const lire=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()},
+      [stock,ajouts,retires]=await Promise.all(['/api/stock','/api/articles','/api/retires'].map(lire));
+    EN_STOCK=stock;
+    // Articles et catégories ajoutés depuis la gestion ; les articles retirés disparaissent
+    ajouts.forEach(p=>{const i=CREATIONS.findIndex(x=>x.id===p.id);i<0?CREATIONS.push(p):CREATIONS[i]=p});
+    for(let i=CREATIONS.length-1;i>=0;i--)if(retires.includes(CREATIONS[i].id))CREATIONS.splice(i,1);
+  }catch(e){return}
+  CREATIONS.forEach(p=>{if(!onglets.includes(p.famille)){onglets.push(p.famille);onglet(p.famille,onglets.length-1)}});
+  onglets.forEach((f,i)=>tabs.children[i].hidden=!CREATIONS.some(p=>p.famille===f));
+  if(tabs.children[courant].hidden)courant=Math.max(0,[...tabs.children].findIndex(b=>!b.hidden));
   Object.keys({...garde,...qte}).forEach(k=>borne(k,Math.max(qte[k]||0,garde[k]||0)));garde={};
   montrer(courant);panier();
 }
