@@ -249,26 +249,43 @@ def fiche(v):
 <label>&nbsp;<button>Enregistrer</button></label>{'<br><small>Prix à vérifier : pièce sur devis ou port non calculé.</small>' if v['sur_devis'] else ''}</form></article>'''
 
 
+def annees_ajoutees():
+    with base() as b:
+        l = b.execute("SELECT valeur FROM reglages WHERE cle='annees'").fetchone()
+    return {int(x) for x in l[0].split()} if l else set()
+
+
+def ajouter_annee(annee):
+    if not 2026 <= annee <= 2099:
+        raise ValueError('année')
+    with base() as b:
+        b.execute("INSERT OR REPLACE INTO reglages VALUES('annees',?)", (' '.join(map(str, sorted(annees_ajoutees() | {annee}))),))
+
+
 def page_gestion(annee, message):
     with base() as b:
         ventes = b.execute('SELECT * FROM ventes ORDER BY id DESC').fetchall()
-    payees = [v for v in ventes if v['statut'] == 'payee' and v['paye_le'].startswith(str(annee))]
+    encaissees = [v for v in ventes if v['statut'] == 'payee']
+    payees = [v for v in encaissees if v['paye_le'].startswith(str(annee))]
+    avant = [v for v in encaissees if v['paye_le'].startswith(str(annee - 1))]
+    total = lambda liste: euros(sum(v['articles'] + v['port'] for v in liste))
     lignes = ''
     for i, nom in enumerate(MOIS, 1):
         m = [v for v in payees if int(v['paye_le'][5:7]) == i]
         a, p = sum(v['articles'] for v in m), sum(v['port'] for v in m)
-        lignes += f'<tr><td>{nom}</td><td>{len(m)}</td><td>{euros(a)}</td><td>{euros(p)}</td><td><b>{euros(a + p)}</b></td></tr>'
+        lignes += f'<tr><td>{nom}</td><td>{len(m)}</td><td>{euros(a)}</td><td>{euros(p)}</td><td><b>{euros(a + p)}</b></td><td class="s">{total([v for v in avant if int(v['paye_le'][5:7]) == i])}</td></tr>'
     a, p = sum(v['articles'] for v in payees), sum(v['port'] for v in payees)
     attente = [v for v in ventes if v['statut'] in ('nouvelle', 'confirmee')]
-    annees = sorted({maintenant().year, annee} | {int(v['paye_le'][:4]) for v in ventes if v['paye_le']}, reverse=True)
+    annees = sorted({maintenant().year, annee} | annees_ajoutees() | {int(v['paye_le'][:4]) for v in ventes if v['paye_le']}, reverse=True)
     autres = [v for v in ventes if v['statut'] in ('payee', 'annulee')][:50]
     return f'''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Gestion – Au Grès des Envies</title><style>{STYLE}</style><main>
 <h1>Gestion des ventes</h1>{f'<section><b>{e(message)}</b></section>' if message else ''}
 <section><h2>Recettes {annee}</h2><p>{' '.join(f'<a href="/gestion?annee={x}">{x}</a>' for x in annees)}</p>
-<div class="defile"><table><tr><th>Mois</th><th>Ventes</th><th>Articles</th><th>Port</th><th>Total encaissé</th></tr>{lignes}
-<tr><th>Année</th><th>{len(payees)}</th><th>{euros(a)}</th><th>{euros(p)}</th><th>{euros(a + p)}</th></tr></table></div>
+<div class="defile"><table><tr><th>Mois</th><th>Ventes</th><th>Articles</th><th>Port</th><th>Total encaissé</th><th>Total {annee - 1}</th></tr>{lignes}
+<tr><th>Année</th><th>{len(payees)}</th><th>{euros(a)}</th><th>{euros(p)}</th><th>{euros(a + p)}</th><th class="s">{total(avant)}</th></tr></table></div>
 <p class="s">Seules les ventes « Payées » comptent, au mois de la date de paiement.</p>
+<form method="post" action="/gestion/annee"><input type="hidden" name="annee" value="{annees[0] + 1}"><button>Ajouter l’année {annees[0] + 1}</button></form><br>
 <a class="b" href="/gestion/export.csv?annee={annee}">Télécharger le livre des recettes {annee}</a></section>
 {tableau_suivi(ventes)}
 {tableau_stock()}
@@ -399,7 +416,10 @@ class Appli(BaseHTTPRequestHandler):
             brut = {k: v[0] for k, v in parse_qs(self.corps(), keep_blank_values=True).items()}
             f = {k: v.strip() for k, v in brut.items()}
             f['mdp'] = brut.get('mdp', '')  # un mot de passe est gardé tel que saisi, espaces compris
-            if chemin == '/gestion/suivi':
+            if chemin == '/gestion/annee':
+                ajouter_annee(int(f['annee']))
+                return self.envoyer(303, entetes=(('Location', f"/gestion?annee={int(f['annee'])}&ok=1"),))
+            elif chemin == '/gestion/suivi':
                 if f['suivi'] not in SUIVI:
                     raise ValueError('Étape inconnue.')
                 with base() as b:
