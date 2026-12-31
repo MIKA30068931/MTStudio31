@@ -18,6 +18,16 @@ def libre(x, y):
     return faune.get_editor_property('Case') == 0
 res = []
 try:
+    # une bête restée sur une case interdite au lever de rideau : on essaie de la déplacer, et on dit pourquoi pas
+    for i, b in enumerate(faune.get_editor_property('Betes')):
+        p = b.get_actor_location()
+        faune.call_method('Tester', args=(p.x, p.y))
+        case = faune.get_editor_property('Case')
+        if case:
+            faune.call_method('Placer', args=(i,))
+            q = b.get_actor_location()
+            res.append(('deplacee', b.get_actor_label(), 'case', case, 'trouve', faune.get_editor_property('Trouve'),
+                        [round(p.x), round(p.y)], [round(q.x), round(q.y)]))
     calme = 0
     for _ in range(300):
         if jeu.get_editor_property('Presentation'):
@@ -30,7 +40,7 @@ try:
         await asyncio.sleep(0.1)
     betes = faune.get_editor_property('Betes')
     comte.set_actor_hidden_in_game(True)
-    for i, d in ((0, 260), (4, 240), (10, 170), (14, 230)):
+    for i, d in ((0, 420), (4, 380), (10, 330), (14, 350)):
         p = betes[i].get_actor_location()
         for angle in range(0, 360, 20):
             dx, dy = math.cos(math.radians(angle)), math.sin(math.radians(angle))
