@@ -40,7 +40,7 @@ button:focus-visible{outline:3px solid #fff}
 <div id="ecran">
   <h1 id="titre">Gloup, le dévoreur<br>d'univers</h1>
   <p id="texte">Tu te réveilles dans un château de vampires avec une faim terrible. Avale plus petit que toi pour grossir : les vampires, les meubles, le château, la ville… jusqu'à l'univers entier.</p>
-  <p><small>Flèches, ZQSD ou souris maintenue. Sur téléphone : glisse le doigt. Un anneau vert marque ce que tu peux avaler. Évite les vampires rouges, et fuis le diablotin jaune qui te traque.</small></p>
+  <p><small>Flèches, ZQSD ou souris maintenue. Sur téléphone : glisse le doigt. Un anneau vert marque ce que tu peux avaler. Évite les vampires rouges, et fuis le diablotin jaune qui te traque. Bouloche, le bleu, te défend.</small></p>
   <button id="jouer">Jouer</button>
 </div>
 <script>(() => {
@@ -28777,11 +28777,11 @@ void main() {
   var L = 0.66;
   var levreHaute = (x) => -0.22 + (x / L) ** 2 * 0.28;
   var levreBasse = (x) => -0.66 + (x / L) ** 2 * 0.72;
-  function bouche() {
+  function bouche(L2, haut, bas) {
     const nx = 24, ny = 8, pos = [], idx = [];
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
-      const x = -L + 2 * L * i / nx;
-      pos.push(...surFace(x, levreBasse(x) + (levreHaute(x) - levreBasse(x)) * j / ny, 1.012));
+      const x = -L2 + 2 * L2 * i / nx;
+      pos.push(...surFace(x, bas(x) + (haut(x) - bas(x)) * j / ny, 1.012));
     }
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
       const a = i * (ny + 1) + j, b = a + ny + 1;
@@ -28794,22 +28794,25 @@ void main() {
     geo.computeVertexNormals();
     return geo;
   }
-  function diablotin(racine) {
+  function tete(racine) {
     const pivot = new Group(), g = new Group();
     pivot.position.y = 1;
     pivot.rotation.x = -0.45;
     g.position.y = -1;
     pivot.add(g);
     racine.add(pivot);
-    const piece = (geo, matiere2, position = [0, 0, 0], echelle = [1, 1, 1]) => {
+    return (geo, matiere2, position = [0, 0, 0], echelle = [1, 1, 1]) => {
       const x = new Mesh(geo, matiere2);
       x.position.set(...position);
       x.scale.set(...echelle);
       g.add(x);
       return x;
     };
+  }
+  function diablotin(racine) {
+    const piece = tete(racine);
     piece(new SphereGeometry(1, 48, 36), PEAU, [0, 1, 0]);
-    piece(bouche(), NOIR);
+    piece(bouche(L, levreHaute, levreBasse), NOIR);
     for (const x of [-0.42, -0.15, 0.13, 0.41])
       piece(new ConeGeometry(0.085, 0.2, 10), DENT, surFace(x, levreHaute(x) - 0.08, 1.035)).rotation.x = Math.PI;
     for (const x of [-0.27, 0, 0.27])
@@ -28822,7 +28825,27 @@ void main() {
       piece(new CylinderGeometry(0.05, 0.05, 0.42, 10), CORNE, surFace(s * 0.33, 0.6, 1.04)).rotation.set(0, s * 0.3, Math.PI / 2 + s * 0.45);
     }
   }
+  var BLEU = Object.assign(lisse(3121092), { emissive: new Color(407626) });
+  var ROUGE = lisse(14239803, 0.4);
+  var BLANC = lisse(13223624, 0.3);
+  function bouloche(racine) {
+    const piece = tete(racine);
+    const large = 0.52;
+    const haut = (x) => -0.2 - (x / large) ** 2 * 0.2;
+    const bas = (x) => -0.66 + (x / large) ** 2 * 0.26;
+    piece(new SphereGeometry(1, 48, 36), BLEU, [0, 1, 0]);
+    piece(bouche(large, haut, bas), NOIR);
+    piece(geos.boule, ROUGE, surFace(0, -0.57, 1.01), [0.23, 0.085, 0.09]);
+    for (const s of [-1, 1]) {
+      piece(new ConeGeometry(0.065, 0.2, 10), BLANC, surFace(s * 0.27, haut(0.27) - 0.08, 1.035)).rotation.x = Math.PI;
+      piece(new ConeGeometry(0.2, 0.55, 16), ROUGE, [s * 0.62, 1.9, 0]).rotation.z = -s * 0.42;
+      piece(geos.boule, BLANC, surFace(s * 0.36, 0.3, 0.95), [0.27, 0.31, 0.15]);
+      piece(geos.boule, NOIR, surFace(s * 0.33, 0.27, 1.085), [0.13, 0.16, 0.06]);
+      piece(geos.boule, BLANC, surFace(s * 0.38, 0.33, 1.15), [0.04, 0.04, 0.025]);
+    }
+  }
   var MODELES = {
+    bouloche,
     diablotin,
     vampire: (g) => vampire(g),
     seigneur: (g) => vampire(g, 9047839, 1705224),
@@ -30970,6 +30993,41 @@ void main() {
     if (n.isMesh) n.castShadow = !n.material.isMeshBasicMaterial;
   });
   scene.add(heros);
+  var bouloche2 = fabriquer("bouloche");
+  scene.add(bouloche2);
+  function defendre(dt) {
+    const ami = etat.ami, R = etat.rayon, r = R * 0.75;
+    const fatigue = etat.temps < ami.repos;
+    let menace = null, mieux = 10 + R * 3;
+    for (const o of etat.objets) {
+      if (fatigue || !o.vivant || !o.ennemi || mangeable(o) || etat.temps < o.pause) continue;
+      const d2 = Math.hypot(o.x - etat.x, o.z - etat.z) - o.r;
+      if (d2 < mieux) {
+        menace = o;
+        mieux = d2;
+      }
+    }
+    const cible = menace ?? { x: etat.x - (R + r) * 1.05, z: etat.z + R * 0.6 };
+    const dx = cible.x - ami.x, dz = cible.z - ami.z, d = Math.hypot(dx, dz);
+    const pas = Math.min(d, (9 + R * 1.25) * (menace ? 1.3 : 1.1) * dt);
+    if (d > 0.01) {
+      ami.x += dx / d * pas;
+      ami.z += dz / d * pas;
+    }
+    ami.cap = menace || d > 1 ? Math.atan2(dx, dz) : 0;
+    if (menace && d < r + menace.r * 0.8) {
+      const vx = menace.x - etat.x, vz = menace.z - etat.z, n = Math.hypot(vx, vz) || 1;
+      menace.x = MathUtils.clamp(menace.x + vx / n * (10 + R), -DEMI + 1, DEMI - 1);
+      menace.z = MathUtils.clamp(menace.z + vz / n * (10 + R), -DEMI + 1, DEMI - 1);
+      menace.mesh.position.set(menace.x, 0, menace.z);
+      menace.pause = etat.temps + 3;
+      ami.repos = etat.temps + 8;
+      secousse = 0.8;
+      eclats.lancer(ami.x, ami.z, r, [4170674, 16777215, 14239803]);
+      son(220, 0.2, "triangle");
+      message(`Bouloche repousse ${menace.traqueur ? "le diablotin" : "un seigneur vampire"} !`, 1.8);
+    }
+  }
   var anneaux = new InstancedMesh(
     new RingGeometry(0.86, 1.08, 28).rotateX(-Math.PI / 2),
     new MeshBasicMaterial({ color: 7208880, transparent: true, opacity: 0.6, depthWrite: false }),
@@ -31057,6 +31115,7 @@ void main() {
     const niv = NIVEAUX[i];
     Object.assign(etat, { niveau: i, rayon: 1, x: 0, z: 0, objets: [], invincible: 0 });
     zoom = 1;
+    etat.ami = { x: -4, z: 2, cap: 0, repos: 0 };
     scene.background = habillage.fond;
     scene.fog = habillage.brume === null ? null : new Fog(habillage.brume, 100, 400);
     const l = habillage.lumiere;
@@ -31142,6 +31201,7 @@ void main() {
     etat.x = MathUtils.clamp(etat.x + dir[0] * vitesse * dt, -DEMI + 1, DEMI - 1);
     etat.z = MathUtils.clamp(etat.z + dir[1] * vitesse * dt, -DEMI + 1, DEMI - 1);
     if (dir[0] || dir[1]) heros.rotation.y = Math.atan2(dir[0], dir[1]);
+    defendre(dt);
     for (const o of etat.objets) {
       if (!o.vivant) {
         if (o.retour && etat.temps > o.retour) {
@@ -31153,7 +31213,7 @@ void main() {
       }
       if (o.traqueur) traquer(o, dt);
       const dx = o.x - etat.x, dz = o.z - etat.z, d = Math.hypot(dx, dz);
-      if (o.mobile || o.ennemi && !o.traqueur) {
+      if (o.mobile || o.ennemi && !o.traqueur && !(etat.temps < o.pause)) {
         const proche = d < 14 + etat.rayon;
         if (proche) o.cap = o.ennemi && !mangeable(o) ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
         else o.cap += (Math.random() - 0.5) * dt * 3;
@@ -31166,7 +31226,7 @@ void main() {
       if (d > etat.rayon + o.r * 0.55) continue;
       if (mangeable(o)) avaler(o);
       else if (o.ennemi) {
-        if (o.traqueur && etat.temps < o.pause) continue;
+        if (etat.temps < o.pause) continue;
         mordu(dx, dz, o.traqueur ? "Le diablotin" : "Un seigneur vampire");
         if (o.traqueur) o.pause = etat.temps + 4;
       } else {
@@ -31252,6 +31312,10 @@ void main() {
     heros.position.set(etat.x, Math.abs(Math.sin(etat.temps * 7)) * etat.rayon * 0.12, etat.z);
     heros.scale.setScalar(etat.rayon);
     heros.visible = etat.invincible <= 0 || Math.floor(etat.temps * 10) % 2 === 0;
+    const ami = etat.ami, ra = etat.rayon * 0.75, fatigue = etat.temps < ami.repos;
+    bouloche2.position.set(ami.x, fatigue ? 0 : Math.abs(Math.sin(etat.temps * 6 + 1.5)) * ra * 0.15, ami.z);
+    bouloche2.scale.setScalar(ra);
+    bouloche2.rotation.y = ami.cap;
     heros.userData.bouche.scale.y = 0.55 + Math.abs(Math.sin(etat.temps * 9)) * 0.7;
     const niv = NIVEAUX[etat.niveau];
     const besoin = RAYON_FINAL / 0.95;

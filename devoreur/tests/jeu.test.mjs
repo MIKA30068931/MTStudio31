@@ -66,11 +66,25 @@ const chasse = await page.evaluate(() => {
   etat.rayon = 3;
   const d = etat.objets.find((o) => o.traqueur);
   etat.objets = [d];
+  etat.ami.repos = Infinity; // sans son garde du corps
   const avant = Math.hypot(d.x - etat.x, d.z - etat.z);
   for (let i = 0; i < 600 && etat.rayon === 3; i++) avancer(1 / 30, [0, 0]);
   return { avant, apres: Math.hypot(d.x - etat.x, d.z - etat.z), rayon: etat.rayon };
 });
 assert.ok(chasse.apres < chasse.avant && chasse.rayon < 3, 'le diablotin rattrape et mord');
+
+// Avec Bouloche, le diablotin est repoussé avant d'atteindre Gloup.
+const garde = await page.evaluate(() => {
+  const { etat, avancer, charger } = window.__jeu;
+  charger(0);
+  etat.mode = 'jeu';
+  etat.rayon = 3;
+  const d = etat.objets.find((o) => o.traqueur);
+  etat.objets = [d];
+  for (let i = 0; i < 600 && !etat.ami.repos; i++) avancer(1 / 30, [0, 0]);
+  return { intervenu: etat.ami.repos > 0, rayon: etat.rayon, distance: Math.hypot(d.x - etat.x, d.z - etat.z) };
+});
+assert.ok(garde.intervenu && garde.rayon === 3 && garde.distance > 10, 'Bouloche protège Gloup');
 
 // Écran de téléphone : toucher et glisser.
 const tel = await navigateur.newPage({ ...playwright.devices['iPhone 13'] });

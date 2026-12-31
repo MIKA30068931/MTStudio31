@@ -47,6 +47,39 @@ const heros = gloup();
 heros.traverse((n) => { if (n.isMesh) n.castShadow = !n.material.isMeshBasicMaterial; });
 scene.add(heros);
 
+// Bouloche : suit Gloup et repousse ceux qui veulent le mordre.
+const bouloche = fabriquer('bouloche');
+scene.add(bouloche);
+function defendre(dt) {
+  const ami = etat.ami, R = etat.rayon, r = R * 0.75;
+  const fatigue = etat.temps < ami.repos;
+  // La menace la plus proche de Gloup, si elle entre dans la zone de garde.
+  let menace = null, mieux = 10 + R * 3;
+  for (const o of etat.objets) {
+    if (fatigue || !o.vivant || !o.ennemi || mangeable(o) || etat.temps < o.pause) continue;
+    const d = Math.hypot(o.x - etat.x, o.z - etat.z) - o.r;
+    if (d < mieux) { menace = o; mieux = d; }
+  }
+  const cible = menace ?? { x: etat.x - (R + r) * 1.05, z: etat.z + R * 0.6 };
+  const dx = cible.x - ami.x, dz = cible.z - ami.z, d = Math.hypot(dx, dz);
+  const pas = Math.min(d, (9 + R * 1.25) * (menace ? 1.3 : 1.1) * dt);
+  if (d > 0.01) { ami.x += (dx / d) * pas; ami.z += (dz / d) * pas; }
+  ami.cap = menace || d > 1 ? Math.atan2(dx, dz) : 0;
+  if (menace && d < r + menace.r * 0.8) {
+    // Coup de tête : l'ennemi est projeté au loin et reste sonné.
+    const vx = menace.x - etat.x, vz = menace.z - etat.z, n = Math.hypot(vx, vz) || 1;
+    menace.x = THREE.MathUtils.clamp(menace.x + (vx / n) * (10 + R), -DEMI + 1, DEMI - 1);
+    menace.z = THREE.MathUtils.clamp(menace.z + (vz / n) * (10 + R), -DEMI + 1, DEMI - 1);
+    menace.mesh.position.set(menace.x, 0, menace.z);
+    menace.pause = etat.temps + 3;
+    ami.repos = etat.temps + 8;
+    secousse = 0.8;
+    eclats.lancer(ami.x, ami.z, r, [0x3fa3b2, 0xffffff, 0xd9483b]);
+    son(220, 0.2, 'triangle');
+    message(`Bouloche repousse ${menace.traqueur ? 'le diablotin' : 'un seigneur vampire'} !`, 1.8);
+  }
+}
+
 // Anneaux verts sous tout ce que Gloup peut avaler.
 const anneaux = new THREE.InstancedMesh(
   new THREE.RingGeometry(0.86, 1.08, 28).rotateX(-Math.PI / 2),
@@ -142,6 +175,7 @@ function charger(i) {
   const niv = NIVEAUX[i];
   Object.assign(etat, { niveau: i, rayon: 1, x: 0, z: 0, objets: [], invincible: 0 });
   zoom = 1;
+  etat.ami = { x: -4, z: 2, cap: 0, repos: 0 };
   scene.background = habillage.fond;
   scene.fog = habillage.brume === null ? null : new THREE.Fog(habillage.brume, 100, 400);
   const l = habillage.lumiere;
@@ -222,6 +256,8 @@ function avancer(dt, dir = direction()) {
   etat.z = THREE.MathUtils.clamp(etat.z + dir[1] * vitesse * dt, -DEMI + 1, DEMI - 1);
   if (dir[0] || dir[1]) heros.rotation.y = Math.atan2(dir[0], dir[1]);
 
+  defendre(dt);
+
   for (const o of etat.objets) {
     if (!o.vivant) {
       if (o.retour && etat.temps > o.retour) {
@@ -233,7 +269,7 @@ function avancer(dt, dir = direction()) {
     }
     if (o.traqueur) traquer(o, dt);
     const dx = o.x - etat.x, dz = o.z - etat.z, d = Math.hypot(dx, dz);
-    if (o.mobile || (o.ennemi && !o.traqueur)) {
+    if (o.mobile || (o.ennemi && !o.traqueur && !(etat.temps < o.pause))) {
       const proche = d < 14 + etat.rayon;
       // Les petits fuient ; les ennemis plus gros que Gloup le poursuivent.
       if (proche) o.cap = o.ennemi && !mangeable(o) ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
@@ -247,7 +283,7 @@ function avancer(dt, dir = direction()) {
     if (d > etat.rayon + o.r * 0.55) continue;
     if (mangeable(o)) avaler(o);
     else if (o.ennemi) {
-      if (o.traqueur && etat.temps < o.pause) continue;
+      if (etat.temps < o.pause) continue;
       mordu(dx, dz, o.traqueur ? 'Le diablotin' : 'Un seigneur vampire');
       if (o.traqueur) o.pause = etat.temps + 4; // il savoure avant de repartir
     }
@@ -343,6 +379,10 @@ function dessiner(dt) {
   heros.position.set(etat.x, Math.abs(Math.sin(etat.temps * 7)) * etat.rayon * 0.12, etat.z);
   heros.scale.setScalar(etat.rayon);
   heros.visible = etat.invincible <= 0 || Math.floor(etat.temps * 10) % 2 === 0;
+  const ami = etat.ami, ra = etat.rayon * 0.75, fatigue = etat.temps < ami.repos;
+  bouloche.position.set(ami.x, fatigue ? 0 : Math.abs(Math.sin(etat.temps * 6 + 1.5)) * ra * 0.15, ami.z);
+  bouloche.scale.setScalar(ra);
+  bouloche.rotation.y = ami.cap;
   heros.userData.bouche.scale.y = 0.55 + Math.abs(Math.sin(etat.temps * 9)) * 0.7;
 
   const niv = NIVEAUX[etat.niveau];

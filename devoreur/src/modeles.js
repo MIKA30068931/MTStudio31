@@ -68,11 +68,11 @@ const L = 0.66;
 const levreHaute = (x) => -0.22 + (x / L) ** 2 * 0.28;
 const levreBasse = (x) => -0.66 + (x / L) ** 2 * 0.72;
 
-function bouche() {
+function bouche(L, haut, bas) {
   const nx = 24, ny = 8, pos = [], idx = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
     const x = -L + (2 * L * i) / nx;
-    pos.push(...surFace(x, levreBasse(x) + ((levreHaute(x) - levreBasse(x)) * j) / ny, 1.012));
+    pos.push(...surFace(x, bas(x) + ((haut(x) - bas(x)) * j) / ny, 1.012));
   }
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
     const a = i * (ny + 1) + j, b = a + ny + 1;
@@ -86,23 +86,27 @@ function bouche() {
   return geo;
 }
 
-function diablotin(racine) {
-  // Tête relevée autour de son centre, pour que le sourire se voie d'en haut.
+// Tête relevée autour de son centre, pour que le sourire se voie d'en haut.
+function tete(racine) {
   const pivot = new THREE.Group(), g = new THREE.Group();
   pivot.position.y = 1;
   pivot.rotation.x = -0.45;
   g.position.y = -1;
   pivot.add(g);
   racine.add(pivot);
-  const piece = (geo, matiere, position = [0, 0, 0], echelle = [1, 1, 1]) => {
+  return (geo, matiere, position = [0, 0, 0], echelle = [1, 1, 1]) => {
     const x = new THREE.Mesh(geo, matiere);
     x.position.set(...position);
     x.scale.set(...echelle);
     g.add(x);
     return x;
   };
+}
+
+function diablotin(racine) {
+  const piece = tete(racine);
   piece(new THREE.SphereGeometry(1, 48, 36), PEAU, [0, 1, 0]);
-  piece(bouche(), NOIR);
+  piece(bouche(L, levreHaute, levreBasse), NOIR);
   for (const x of [-0.42, -0.15, 0.13, 0.41])
     piece(new THREE.ConeGeometry(0.085, 0.2, 10), DENT, surFace(x, levreHaute(x) - 0.08, 1.035)).rotation.x = Math.PI;
   for (const x of [-0.27, 0, 0.27])
@@ -117,7 +121,28 @@ function diablotin(racine) {
   }
 }
 
+// ---------- Bouloche, le garde du corps, d'après l'image fournie par le joueur ----------
+const BLEU = Object.assign(lisse(0x2f9fc4), { emissive: new THREE.Color(0x06384a) }), ROUGE = lisse(0xd9483b, 0.4), BLANC = lisse(0xc9c6c8, 0.3);
+
+function bouloche(racine) {
+  const piece = tete(racine);
+  const large = 0.52;
+  const haut = (x) => -0.2 - (x / large) ** 2 * 0.2;
+  const bas = (x) => -0.66 + (x / large) ** 2 * 0.26;
+  piece(new THREE.SphereGeometry(1, 48, 36), BLEU, [0, 1, 0]);
+  piece(bouche(large, haut, bas), NOIR);
+  piece(geos.boule, ROUGE, surFace(0, -0.57, 1.01), [0.23, 0.085, 0.09]);
+  for (const s of [-1, 1]) {
+    piece(new THREE.ConeGeometry(0.065, 0.2, 10), BLANC, surFace(s * 0.27, haut(0.27) - 0.08, 1.035)).rotation.x = Math.PI;
+    piece(new THREE.ConeGeometry(0.2, 0.55, 16), ROUGE, [s * 0.62, 1.9, 0]).rotation.z = -s * 0.42;
+    piece(geos.boule, BLANC, surFace(s * 0.36, 0.3, 0.95), [0.27, 0.31, 0.15]);
+    piece(geos.boule, NOIR, surFace(s * 0.33, 0.27, 1.085), [0.13, 0.16, 0.06]);
+    piece(geos.boule, BLANC, surFace(s * 0.38, 0.33, 1.15), [0.04, 0.04, 0.025]);
+  }
+}
+
 export const MODELES = {
+  bouloche,
   diablotin,
   vampire: (g) => vampire(g),
   seigneur: (g) => vampire(g, 0x8a0f1f, 0x1a0508),
