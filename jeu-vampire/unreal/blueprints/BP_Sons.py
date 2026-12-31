@@ -107,13 +107,13 @@ ev('Evenements', f'''(bind sang {lire("Sang")})
   (bind dehors (or (> (%abs (.x p)) 3100.0) (< (.y p) -2800.0) (> (.y p) 2200.0)))
   (bind gain (- sang $AvantSang))
   (if (> sceaux $AvantSceaux)
-    {jouer("$Glas", "0.36", "0.9")}
+    {jouer("$Glas", "0.24", "0.9")}
     {mettre("Accord", "0")}
     {mettre("TAccord", "0.15")})
   (if (< $Accord 4)
     {mettre("TAccord", "(- $TAccord dt)")}
     (if (<= $TAccord 0.0)
-      {jouer("$Notes[$Accord]", "0.8", "1.0")}
+      {jouer("$Notes[$Accord]", "0.3", "1.0")  }
       {mettre("Accord", "(+ $Accord 1)")}
       {mettre("TAccord", "0.16")}))
   (if (or (> rats $AvantRats) (> gardes $AvantGardes))
@@ -141,7 +141,7 @@ ev('Evenements', f'''(bind sang {lire("Sang")})
   (for i (range 4)
     (bind e (`|GetArrayItem` {lire("Eclats")} i))
     (if (> e (+ $AvantEclats[i] 0.1))
-      {jouer("$Notes[i]", "0.8", "1.0")})
+      {jouer("$Notes[i]", "0.55", "1.0")})
     (%set $AvantEclats i e))
   (bind alerte (> $Danger 3.5))
   (if (and alerte (not $AvantAlerte))
