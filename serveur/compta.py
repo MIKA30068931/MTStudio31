@@ -387,7 +387,9 @@ class Appli(BaseHTTPRequestHandler):
                 return self.envoyer(404)
             if not self.autorise():
                 return
-            f = {k: v[0].strip() for k, v in parse_qs(self.corps(), keep_blank_values=True).items()}
+            brut = {k: v[0] for k, v in parse_qs(self.corps(), keep_blank_values=True).items()}
+            f = {k: v.strip() for k, v in brut.items()}
+            f['mdp'] = brut.get('mdp', '')  # un mot de passe est gardé tel que saisi, espaces compris
             if chemin == '/gestion/suivi':
                 if f['suivi'] not in SUIVI:
                     raise ValueError('Étape inconnue.')
